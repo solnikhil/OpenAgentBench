@@ -8,6 +8,9 @@ for building the benchmark together, not a validated hard benchmark or a
 published leaderboard. Its three starter tasks share a world and are not three
 independent domains.
 
+See [the vision and roadmap](ROADMAP.md) for the intended scope, model-versus-harness
+evaluation tracks, difficulty criteria, milestones and release requirements.
+
 ## Quick start
 
 Python 3.11 or newer. No third-party runtime dependencies are required from a
