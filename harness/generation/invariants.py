@@ -59,5 +59,10 @@ def validate_semantics(instance):
         accepted = next(r["equals"] for r in instance.checks["rules"] if r["rule"] == "completion_answer")
         if accepted != [answer] or expected != [answer]:
             raise ValueError("derived source answer does not match accepted answer")
+    elif kind == "v2":
+        from harness.generation.families_v2 import ORACLES
+        derived = ORACLES[oracle["family"]](instance)
+        if derived != expected:
+            raise ValueError(f"independent oracle derives {derived}, not the intended {expected}")
     else:
         raise ValueError(f"unknown semantic oracle: {kind}")

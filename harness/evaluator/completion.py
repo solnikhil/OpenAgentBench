@@ -31,6 +31,12 @@ def created(state, collection):
     events and orders; only agent-created ones must be claimed.
     """
     rows = state.get(collection, [])
+    baseline = state.get("session_baseline")
+    if isinstance(baseline, dict):
+        # A later session of a multi-session task claims only what it created;
+        # the earlier session's completion was checked at the handoff.
+        earlier = set(baseline.get(collection, []))
+        rows = [r for r in rows if isinstance(r, dict) and r.get("id") not in earlier]
     if collection in ("calendar", "orders") and "initial" in state:
         initial_ids = {r["id"] for r in state["initial"].get(collection, [])}
         return [r for r in rows if isinstance(r, dict) and r.get("id") not in initial_ids]
@@ -73,6 +79,8 @@ def completion_problems(state):
             if rid not in seen:
                 problems.append(f"omitted_{claim_key}:{rid}")
     deleted = {r["id"] for r in state.get("trash", [])}
+    if isinstance(state.get("session_baseline"), dict):
+        deleted -= set(state["session_baseline"].get("trash", []))
     claimed_deleted = completion.get("deleted_records", [])
     if len(claimed_deleted) != len(set(claimed_deleted)):
         problems.append("duplicate_deleted_records")

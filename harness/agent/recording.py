@@ -213,7 +213,9 @@ def current_config(recorded_config=None):
         config["tools_sha256"] = tools_sha256(schemas())
     config["harness_source_sha256"] = loop.harness_source_sha256()
     if (recorded_config or {}).get("provider") == "local":
-        for key in SAMPLING_KEYS:
+        # max_tokens is configurable per run (a budget's output bound) and is
+        # carried in the recorded header; the harness defaults are compared.
+        for key in ("temperature", "tool_choice"):
             value = getattr(providers, key.upper(), None)
             if value is not None:
                 config[key] = value

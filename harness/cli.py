@@ -154,8 +154,7 @@ def main(argv=None):
     from harness.generation import cli as generation_cli
     generation_cli.add_commands(commands)
     args = parser.parse_args(argv)
-    if args.command in {
-            "generate", "validate-generators", "split", "export-bundle", "import-bundle"}:
+    if args.command in generation_cli.COMMANDS:
         return generation_cli.dispatch(args)
     if args.command == "compare":
         result = reporting.compare_cohorts(args.runs_dir, args.left, args.right)

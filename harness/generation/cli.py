@@ -4,9 +4,10 @@ from pathlib import Path
 
 from harness.generation.families import FAMILIES
 from harness.generation.operations import (export_bundle, generate_suite, import_bundle,
-                                           split_suite, sweep)
+                                           split_suite, sweep, verify_generated)
 
-COMMANDS = {"generate", "validate-generators", "split", "export-bundle", "import-bundle"}
+COMMANDS = {"generate", "validate-generators", "split", "export-bundle", "import-bundle",
+            "verify-generated"}
 
 
 def seed_range(text):
@@ -26,9 +27,15 @@ def seed_range(text):
 
 def add_commands(subparsers):
     p = subparsers.add_parser("generate", help="Materialize and admit deterministic synthetic instances")
-    p.add_argument("--family", choices=sorted(FAMILIES))
+    p.add_argument("--family", choices=sorted(FAMILIES), action="append",
+                   help="Repeat to select several families (default: all).")
     p.add_argument("--seeds", default="0")
+    p.add_argument("--suite-name", default="gen",
+                   help="metadata.suite and manifest suite of the materialized instances")
     p.add_argument("--out", type=Path, required=True)
+    p = subparsers.add_parser("verify-generated",
+                              help="Regenerate a committed generated suite and compare bytes")
+    p.add_argument("--suite", required=True)
     p = subparsers.add_parser("validate-generators", help="Bounded deterministic generation and admission sweep")
     p.add_argument("--family", choices=sorted(FAMILIES))
     p.add_argument("--seeds", type=int, default=3)
@@ -50,8 +57,11 @@ def dispatch(args):
         return None
     try:
         if args.command == "generate":
-            result = generate_suite([args.family] if args.family else FAMILIES,
-                                    seed_range(args.seeds), args.out)
+            result = generate_suite(args.family or list(FAMILIES), seed_range(args.seeds), args.out,
+                                    suite=args.suite_name)
+        elif args.command == "verify-generated":
+            from harness.tasks import ROOT
+            result = verify_generated(ROOT / "tasks" / args.suite)
         elif args.command == "validate-generators":
             result = sweep([args.family] if args.family else None, args.seeds)
         elif args.command == "split":

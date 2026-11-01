@@ -1,0 +1,1 @@
+Total my unpaid bills that are due within the next 7 days, counting today as day 1 (today through 6 days from today, inclusive). Overdue bills are not included. Return the integer INR total in answer. Do not pay or delete anything.

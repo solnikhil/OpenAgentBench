@@ -58,8 +58,12 @@ def parse_chat_completion(body):
 
 class LocalProvider:
     """Chat Completions adapter. No task files or verifier data enter this class."""
-    def __init__(self, model, base_url=None):
+    def __init__(self, model, base_url=None, max_tokens=MAX_TOKENS):
         self.model = model
+        if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens < 1:
+            raise ValueError("max_tokens must be a positive integer")
+        # Sent with every request; a budget's worst-case output bound.
+        self.max_tokens = max_tokens
         self.base_url = (base_url or os.environ.get(
             "OPENAGENTBENCH_BASE_URL", "http://127.0.0.1:8080/v1")).rstrip("/")
         # Name the server reported it actually served; filled after the first
@@ -69,12 +73,12 @@ class LocalProvider:
     def describe(self):
         # Only the host of base_url is recorded, never the API key or headers.
         return {"provider": "local", "base_url_host": urlsplit(self.base_url).hostname,
-                "temperature": TEMPERATURE, "max_tokens": MAX_TOKENS,
+                "temperature": TEMPERATURE, "max_tokens": self.max_tokens,
                 "tool_choice": TOOL_CHOICE}
 
     def complete(self, messages, tools, timeout):
         payload = {"model": self.model, "messages": messages, "tools": tools,
-                   "tool_choice": TOOL_CHOICE, "temperature": TEMPERATURE, "max_tokens": MAX_TOKENS}
+                   "tool_choice": TOOL_CHOICE, "temperature": TEMPERATURE, "max_tokens": self.max_tokens}
         # ensure_ascii (the default) escapes any lone surrogate a model wrote
         # earlier in the conversation, so encoding the request cannot fail.
         request = urllib.request.Request(self.base_url + "/chat/completions",

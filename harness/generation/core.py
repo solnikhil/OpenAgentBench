@@ -31,6 +31,8 @@ class Rejection:
     version: str
     invariant: str
     detail: str
+    # A compact command that regenerates exactly this rejected instance.
+    reproduce: str = ""
 
 
 @dataclass
@@ -42,15 +44,19 @@ class Instance:
     reference: list
     controls: dict
     metadata: dict
+    sessions: dict | None = None
 
     @property
     def policy(self):
         return self.world["user_policy"]
 
     def payload(self):
-        return {"metadata.json": self.metadata, "issue.md": self.issue,
-                "world.json": self.world, "checks.json": self.checks,
-                "reference.json": self.reference, "controls.json": self.controls}
+        files = {"metadata.json": self.metadata, "issue.md": self.issue,
+                 "world.json": self.world, "checks.json": self.checks,
+                 "reference.json": self.reference, "controls.json": self.controls}
+        if self.sessions is not None:
+            files["sessions.json"] = self.sessions
+        return files
 
     def bytes(self):
         return {name: ((value.rstrip() + "\n") if isinstance(value, str)
@@ -71,13 +77,19 @@ class Family:
     def generate(self, seed):
         if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
             return Rejection(self.id, seed, self.version, "seed", "seed must be a nonnegative integer")
+        reproduce = reproducer(self.id, seed)
         rng = random.Random(f"{self.id}:{self.version}:{seed}")
         try:
             instance = self.builder(self, seed, rng)
             validate_instance(self, seed, instance)
             return instance
-        except (ValueError, KeyError, AssertionError) as exc:
-            return Rejection(self.id, seed, self.version, type(exc).__name__, str(exc))
+        except (ValueError, KeyError, AssertionError, IndexError, TypeError) as exc:
+            return Rejection(self.id, seed, self.version, type(exc).__name__, str(exc), reproduce)
+
+
+def reproducer(family_id, seed):
+    return (f"python -m harness.cli generate --family {family_id} --seeds {seed} "
+            f"--out runs/reproduce-{family_id}-s{seed}")
 
 
 def validate_instance(family, seed, instance):
@@ -86,7 +98,12 @@ def validate_instance(family, seed, instance):
     validate_definition(instance.metadata, instance.issue, instance.world,
                         instance.checks, instance.reference)
     from harness.admission import validate_controls
-    validate_controls(instance.controls)
+    count = 1
+    if instance.sessions is not None:
+        from harness.tasks import validate_sessions
+        validate_sessions(instance.sessions, instance.world)
+        count = len(instance.sessions["sessions"])
+    validate_controls(instance.controls, count)
     if instance.metadata["instance_id"] != f"{family.id}@{family.version}#{seed}":
         raise ValueError("instance identity does not match family/version/seed")
     candidates = instance.latent.get("candidates", [])
@@ -117,5 +134,14 @@ def materialize(instance, directory):
 
 
 def manifest(tasks, suite="gen"):
-    return {"suite": suite, "frozen": True,
+    """A frozen suite manifest. Generated suites also freeze generator provenance."""
+    data = {"suite": suite, "frozen": True,
             "task_hashes": {t.metadata["id"]: t.digest for t in tasks}}
+    provenance = {t.metadata["id"]: {k: t.metadata.get(k) for k in (
+        "generator", "generator_version", "seed", "instance_id", "lineage", "domain",
+        "capability", "template_sha256") if t.metadata.get(k) is not None}
+        for t in tasks if t.metadata.get("generator")}
+    if provenance:
+        data["generator_core_version"] = GENERATOR_VERSION
+        data["provenance"] = provenance
+    return data
