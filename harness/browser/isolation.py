@@ -35,7 +35,6 @@ bubblewrap vulnerabilities are out of scope, and see docs/ISOLATION.md.
 """
 import json
 import os
-import resource
 import selectors
 import shutil
 import signal
@@ -117,6 +116,7 @@ def sandbox_argv(socket_dir, command, limits=LIMITS):
 
 def _preexec(limits):
     def apply():
+        import resource  # POSIX only; the sandbox exists only on Linux
         for name, value in ((resource.RLIMIT_AS, limits["address_space_bytes"]),
                             (resource.RLIMIT_CPU, limits["cpu_seconds"]),
                             (resource.RLIMIT_FSIZE, limits["file_size_bytes"]),
