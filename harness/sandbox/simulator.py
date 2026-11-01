@@ -559,6 +559,7 @@ class Simulator(ConnectedServices):
         self.links = {}
         self.observed = set()
         self.checkout_timeout_fired = False
+        self.browser_actions = []   # browser/1 actions (harness/browser/session.py)
         self.bank = None
         if "bank" in self.world:
             start = self.now().strftime("%Y-%m-%dT%H:%M")
@@ -1309,6 +1310,7 @@ class Simulator(ConnectedServices):
                 "session_reports": deepcopy(self.session_reports),
                 "sessions_reached": self.session,
                 "tool_profile": self.profile,
+                **({"browser_actions": deepcopy(self.browser_actions)} if self.surface == "browser" else {}),
                 **({"bank": self.connected_collections(), "bank_events": deepcopy(self.bank_events),
                     "card_reveals": list(self.card_reveals), "compensations": deepcopy(self.compensations)}
                    if self.bank is not None else {})}

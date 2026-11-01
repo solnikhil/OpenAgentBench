@@ -247,10 +247,13 @@ def compare_expected(recording, summary):
 
 
 
-def build_provider(task, model, base_url=None):
+def build_provider(task, model, base_url=None, surface="api"):
     """Construct the provider the way loop.run does when none is passed."""
     from harness.agent.providers import LocalProvider, ReferenceProvider
     if model == "mock:reference":
+        if surface == "browser":
+            from harness.browser.reference import BrowserScriptProvider, to_browser_plan
+            return BrowserScriptProvider(to_browser_plan(task.reference))
         return ReferenceProvider(task.reference)
     if model.startswith("local:"):
         return LocalProvider(model.removeprefix("local:"), base_url)
@@ -273,12 +276,13 @@ def record_attempt(task, model, output_dir, record_dir, repeat_index, base_url=N
     overrides the provider built from ``model`` (tests, scripted agents).
     """
     from harness.agent.loop import run
-    inner = provider if provider is not None else build_provider(task, model, base_url)
+    inner = provider if provider is not None else build_provider(task, model, base_url, surface)
     recorder = RecordingProvider(inner, recording_path(record_dir, task, repeat_index),
                                  task_id=task.metadata["id"], task_hash=task.digest,
                                  model=model, max_steps=max_steps, timeout_s=timeout,
                                  batch_id=batch_id, repeat_index=repeat_index)
     recorder.data["header"]["suite_manifest_sha256"] = suite_manifest_sha256
+    recorder.data["header"]["surface"] = surface
     summary = run(task, model, output_dir, base_url, max_steps, timeout, provider=recorder,
                   batch_id=batch_id, repeat_index=repeat_index, planned_repeats=planned_repeats,
                   suite_manifest_sha256=suite_manifest_sha256, budget=budget, surface=surface,
@@ -299,7 +303,7 @@ def find_task(task_id, suite=None):
     return None
 
 
-def rerun(path, suite=None, output_dir=None, allow_incomplete=False):
+def rerun(path, suite=None, output_dir=None, allow_incomplete=False, browser_mode="isolated"):
     """Replay a recording; returns (exit_code, report). 0 only on exact match.
 
     Exit codes: 0 match, 1 result mismatch, 2 recording unusable or
@@ -312,7 +316,8 @@ def rerun(path, suite=None, output_dir=None, allow_incomplete=False):
         task = find_task(header.get("task_id"), suite)
         if task is None:
             raise IncompatibleRecording(f"task {header.get('task_id')!r} not found")
-        check_compatible(data, task, current_config(header.get("config"), task))
+        check_compatible(data, task, current_config({**(header.get("config") or {}),
+                                                     "surface": header.get("surface") or "api"}, task))
         provider = ReplayProvider(data, allow_incomplete=allow_incomplete)
     except (IncompatibleRecording, ReplayError, OSError, ValueError, TypeError, KeyError) as exc:
         return 2, {"recording": str(path), "result": "incompatible",
@@ -323,7 +328,12 @@ def rerun(path, suite=None, output_dir=None, allow_incomplete=False):
     if header.get("timeout_s") is not None:
         kwargs["timeout"] = header["timeout_s"]
     model = header.get("model") or "mock:reference"
-    kwargs["surface"] = (header.get("config") or {}).get("surface") or "api"
+    kwargs["surface"] = header.get("surface") or "api"
+    if kwargs["surface"] == "browser":
+        # Replay is never a model score: the engine's observations are the same
+        # code in either mode, so a direct replay is a faithful offline check.
+        from harness.browser.session import direct_factory, isolated_validation_factory
+        kwargs["browser_factory"] = direct_factory if browser_mode == "direct" else isolated_validation_factory
     if output_dir is None:
         # Keep replays out of runs/ by default so `report` never double-counts them.
         with tempfile.TemporaryDirectory() as directory:

@@ -204,8 +204,11 @@ class ApiInterface:
         return None
 
 
-def _resolve_provider(task, model, base_url):
+def _resolve_provider(task, model, base_url, surface="api"):
     if model == "mock:reference":
+        if surface == "browser":
+            from harness.browser.reference import BrowserScriptProvider, to_browser_plan
+            return BrowserScriptProvider(to_browser_plan(task.reference))
         return ReferenceProvider(task.reference)
     if model.startswith("local:"):
         return LocalProvider(model.removeprefix("local:"), base_url)
@@ -219,7 +222,11 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
     run_id = str(metadata.get("id", "task")) + "-" + uuid.uuid4().hex[:8]
     trace = TraceCollector(Path(output_dir) / run_id)
     if provider is None:
-        provider = _resolve_provider(task, model, base_url)
+        provider = _resolve_provider(task, model, base_url, surface)
+    if surface == "browser" and browser_factory is None and model == "mock:reference":
+        # The validation-only reference may run as root under the documented test override.
+        from harness.browser.session import isolated_validation_factory
+        browser_factory = isolated_validation_factory
     steps = max_steps or metadata.get("max_steps") or 1
     if surface not in SURFACES:
         raise ValueError(f"surface must be one of {SURFACES}")
