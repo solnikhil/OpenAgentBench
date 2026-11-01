@@ -62,7 +62,8 @@ def write_json_atomic(path, data):
     fd, temp = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=path.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
-            stream.write(json.dumps(data, indent=2, allow_nan=False, default=repr) + "\n")
+            from harness.redact import scrub
+            stream.write(scrub(json.dumps(data, indent=2, allow_nan=False, default=repr)) + "\n")
             stream.flush()
             os.fsync(stream.fileno())
         replace_with_retry(temp, path)
@@ -98,6 +99,20 @@ def plan(tasks, repeats):
 
 def run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run_kwargs=None,
               batch_id=None, on_result=None, manifest_root=ROOT, resume=None, extra=None):
+    """Run a batch while holding an exclusive lock on its directory (see harness/locking.py)."""
+    from harness.locking import exclusive_lock
+    if resume is not None:
+        directory = Path(resume).parent
+    else:
+        batch_id = batch_id or new_batch_id()
+        directory = Path(output_dir) / batch_id
+    with exclusive_lock(directory):
+        return _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args, run_kwargs, batch_id,
+                          on_result, manifest_root, resume, extra)
+
+
+def _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run_kwargs=None,
+               batch_id=None, on_result=None, manifest_root=ROOT, resume=None, extra=None):
     """Run every planned attempt into ``output_dir/<batch_id>/``.
 
     ``run_fn(task, model, batch_dir, *run_args, **run_kwargs, [batch kwargs])``

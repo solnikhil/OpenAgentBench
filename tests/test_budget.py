@@ -241,7 +241,8 @@ class PlanExecution(unittest.TestCase):
                 "pricing": {"pricing_version": "test-2026-11", "source": "test fixture",
                             "effective_date": "2026-11-01"},
                 "models": [{"model": f"model-{i}", "base_url": "http://127.0.0.1:9/v1", "role": roles[i],
-                            "input_per_mtok": 1, "output_per_mtok": 2} for i in range(models)],
+                            "input_per_mtok": 1, "output_per_mtok": 2, "capabilities": CAPABILITIES}
+                           for i in range(models)],
                 "repeats": 2, "max_steps": 12, "timeout_s": 60, "max_input_tokens_per_call": 20000,
                 "max_output_tokens_per_call": 64, "spending_limit_usd": 5}
 
@@ -306,6 +307,11 @@ class PlanExecution(unittest.TestCase):
         spec["models"][0]["model"] = "<strong-model>"
         with self.assertRaises(ValueError):
             plan_evaluation(spec)
+
+
+CAPABILITIES = {"protocol": "openai-chat-completions/1", "tool_calling": "openai-functions",
+                "usage": "prompt_completion_tokens", "max_tokens_enforced": True,
+                "reasoning_tokens": "none", "cached_input": "none", "hidden_prompt_tokens_max": 0}
 
 
 class PilotTemplates(unittest.TestCase):

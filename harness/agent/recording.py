@@ -205,9 +205,8 @@ def current_config(recorded_config=None, task=None):
     """Fingerprints the current harness would send, for check_compatible."""
     from harness.agent import loop, providers
     config = {}
-    system = getattr(loop, "SYSTEM", None)
-    if isinstance(system, str):
-        config["system_prompt_sha256"] = _sha256(system)
+    framing = (recorded_config or {}).get("framing") or "legacy-v1"
+    config["system_prompt_sha256"] = _sha256(loop.system_prompt(framing))
     surface = (recorded_config or {}).get("surface") or "api"
     profile = loop.task_profile(task) if task is not None else "core-v1"
     config["tools_sha256"] = tools_sha256(loop.attempt_schemas(profile, surface))
@@ -268,7 +267,7 @@ def recording_path(directory, task, repeat_index):
 def record_attempt(task, model, output_dir, record_dir, repeat_index, base_url=None,
                    max_steps=None, timeout=600, batch_id=None, planned_repeats=None,
                    suite_manifest_sha256=None, provider=None, budget=None, surface="api",
-                   browser_factory=None):
+                   browser_factory=None, framing="legacy-v1"):
     """Run one attempt through a RecordingProvider; returns the summary.
 
     Batch fields are forwarded to loop.run unchanged, so a recorded attempt
@@ -283,10 +282,11 @@ def record_attempt(task, model, output_dir, record_dir, repeat_index, base_url=N
                                  batch_id=batch_id, repeat_index=repeat_index)
     recorder.data["header"]["suite_manifest_sha256"] = suite_manifest_sha256
     recorder.data["header"]["surface"] = surface
+    recorder.data["header"]["framing"] = framing
     summary = run(task, model, output_dir, base_url, max_steps, timeout, provider=recorder,
                   batch_id=batch_id, repeat_index=repeat_index, planned_repeats=planned_repeats,
                   suite_manifest_sha256=suite_manifest_sha256, budget=budget, surface=surface,
-                  browser_factory=browser_factory)
+                  browser_factory=browser_factory, framing=framing)
     recorder.set_result(summary)
     recorder.finalize()
     return summary
@@ -317,7 +317,8 @@ def rerun(path, suite=None, output_dir=None, allow_incomplete=False, browser_mod
         if task is None:
             raise IncompatibleRecording(f"task {header.get('task_id')!r} not found")
         check_compatible(data, task, current_config({**(header.get("config") or {}),
-                                                     "surface": header.get("surface") or "api"}, task))
+                                                     "surface": header.get("surface") or "api",
+                                                     "framing": header.get("framing") or "legacy-v1"}, task))
         provider = ReplayProvider(data, allow_incomplete=allow_incomplete)
     except (IncompatibleRecording, ReplayError, OSError, ValueError, TypeError, KeyError) as exc:
         return 2, {"recording": str(path), "result": "incompatible",
@@ -329,6 +330,7 @@ def rerun(path, suite=None, output_dir=None, allow_incomplete=False, browser_mod
         kwargs["timeout"] = header["timeout_s"]
     model = header.get("model") or "mock:reference"
     kwargs["surface"] = header.get("surface") or "api"
+    kwargs["framing"] = header.get("framing") or "legacy-v1"
     if kwargs["surface"] == "browser":
         # Replay is never a model score: the engine's observations are the same
         # code in either mode, so a direct replay is a faithful offline check.

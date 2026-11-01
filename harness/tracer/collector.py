@@ -14,6 +14,7 @@ import json
 from datetime import datetime, timezone
 
 from harness.batch import write_json_atomic
+from harness.redact import scrub
 
 ENCODING = "utf-8"
 ERRORS = "backslashreplace"
@@ -25,7 +26,7 @@ def dumps(data, ensure_ascii=False, **kwargs):
 
 
 def write_text(path, text):
-    path.write_text(text, encoding=ENCODING, errors=ERRORS)
+    path.write_text(scrub(text), encoding=ENCODING, errors=ERRORS)
 
 
 class TraceCollector:
@@ -39,7 +40,7 @@ class TraceCollector:
         event = {"ts": datetime.now(timezone.utc).isoformat(),
                  "step": len(self.events) + 1, "type": kind, "data": data}
         self.events.append(event)
-        line = dumps(event) + "\n"
+        line = scrub(dumps(event)) + "\n"
         with self.path.open("a", encoding=ENCODING, errors=ERRORS) as stream:
             stream.write(line)
 

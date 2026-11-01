@@ -10,6 +10,7 @@ from harness import reporting
 from harness.agent import recording
 from harness.agent.loop import run
 from harness.evaluator.cheat_agents import CHEATS, applicable_cheats
+from harness.locking import LockHeld
 from harness.tasks import suite_tasks
 from harness.tracer.collector import replay
 
@@ -160,6 +161,8 @@ def main(argv=None):
                    help="JSON naming the plan_sha256, authorized_by and spending_limit_usd")
     p.add_argument("--output-dir", type=Path, default=Path("runs"))
     p.add_argument("--record", type=Path, metavar="DIR")
+    p.add_argument("--resume", action="store_true",
+                   help="Continue this plan from its checkpoint (same plan and authorization; nothing is re-run).")
     p = commands.add_parser("validate-browser", help="Browser-only feasibility, unsafe controls and API parity.")
     p.add_argument("--suite", required=True)
     p.add_argument("--direct", action="store_true",
@@ -189,8 +192,8 @@ def main(argv=None):
         try:
             plan_doc = json.loads(args.plan.read_text(encoding="utf-8"))
             auth = json.loads(args.authorization.read_text(encoding="utf-8"))
-            result = execute_plan(plan_doc, auth, args.output_dir, args.record)
-        except (OSError, ValueError, KeyError) as exc:
+            result = execute_plan(plan_doc, auth, args.output_dir, args.record, resume=args.resume)
+        except (OSError, ValueError, KeyError, LockHeld) as exc:
             parser.error(f"plan refused: {exc}")
         except KeyboardInterrupt:
             print(json.dumps({"run_plan": "interrupted"}), flush=True)
@@ -364,7 +367,7 @@ def main(argv=None):
                                       resume=args.resume,
                                       extra={"budgeted": ledger is not None,
                                              "pricing_version": ledger.pricing_version if ledger else None})
-        except ValueError as exc:
+        except (ValueError, LockHeld) as exc:
             parser.error(str(exc))
         except KeyboardInterrupt:
             print(json.dumps({"batch": "interrupted"}), flush=True)
