@@ -430,6 +430,14 @@ TASK_FILES = {"metadata.json": "task-metadata", "world.json": "task-world", "che
               "reference.json": "task-reference", "controls.json": "task-controls", "sessions.json": "task-sessions"}
 
 
+def _strip_nulls(value):
+    if isinstance(value, dict):
+        return {k: _strip_nulls(v) for k, v in value.items() if v is not None}
+    if isinstance(value, list):
+        return [_strip_nulls(v) for v in value]
+    return value
+
+
 def validate_repository(root):
     """Validate every committed task file, manifest and pilot document; returns a report."""
     root = Path(root)
@@ -452,7 +460,10 @@ def validate_repository(root):
             if "models" not in data:
                 continue  # assignment templates are documented in docs/HUMAN_PROTOCOL.md
             kind = "plan-spec"
-        problems = [p for p in validate(data, load(kind)) if "got NoneType" not in p and "does not match" not in p]
+        # Templates leave operator choices null on purpose: nulls are unset fields
+        # here (plan_evaluation refuses them), but every other field must conform.
+        problems = [p for p in validate(_strip_nulls(data), load(kind))
+                    if "missing required field" not in p and "does not match" not in p]
         if problems:
             errors[str(path.relative_to(root))] = problems[:5]
     return {"ok": not errors, "checked": checked, "errors": errors}

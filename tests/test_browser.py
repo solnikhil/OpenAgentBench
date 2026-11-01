@@ -171,9 +171,19 @@ class InterfaceTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("bwrap"), "bubblewrap not installed")
 class IsolationTests(unittest.TestCase):
-    def test_probes(self):
+    """Skipped only when the sandbox cannot start on this host, unless the CI
+    isolation job sets OPENAGENTBENCH_REQUIRE_ISOLATION_TESTS=1 (then it fails)."""
+
+    def setUp(self):
         from harness.browser.isolation import run_probes
-        report = run_probes()
+        self.report = run_probes()
+        if "sandbox_started" in self.report["checks"]:
+            if os.environ.get("OPENAGENTBENCH_REQUIRE_ISOLATION_TESTS") == "1":
+                self.fail(f"bubblewrap could not start: {self.report['raw']}")
+            self.skipTest("bubblewrap cannot create namespaces on this host")
+
+    def test_probes(self):
+        report = self.report
         self.assertTrue(report["ok_except_process_limit"], report["checks"])
         if os.getuid() != 0:
             self.assertTrue(report["ok"], report)

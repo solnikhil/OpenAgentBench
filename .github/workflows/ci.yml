@@ -1,11 +1,12 @@
 name: ci
 
-# Offline checks only: unit tests, task validation (reference + negative
-# controls) for v0, v1 and v2, byte-for-byte regeneration of v2, coverage
-# matrices, the mock reference demo and record/replay smoke tests. No API
-# keys, no secrets, no network model calls, no paid providers. Nothing here
-# contacts an inference endpoint. Steps call `python -m` directly (no make) so
-# the same commands run on Windows.
+# Offline checks only: unit tests (including the loopback fake-HTTP plan
+# workflow), schemas, task admission for v0-v3, byte-for-byte regeneration of
+# v2 and v3, coverage, mock reference demos, record/replay and reports, plus a
+# Linux job that verifies browser containment with bubblewrap and runs the
+# deployment smoke test as the unprivileged runner account. No API keys, no
+# secrets, no network model calls, no paid providers. Steps call `python -m`
+# directly (no make) so the same commands run on Windows.
 on:
   push:
   pull_request:
@@ -16,7 +17,7 @@ permissions:
 jobs:
   checks:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -39,31 +40,79 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Unit tests
+      - name: Unit and integration tests
         run: python -m unittest discover -s tests -v
-      - name: Validate tasks v0 (reference + base + cheat controls)
-        run: python -m harness.cli validate-tasks --suite v0
-      - name: Validate tasks v1 (reference + base + cheat controls)
-        run: python -m harness.cli validate-tasks --suite v1
-      - name: Validate tasks v2 (generated suite, incl. two-session memory tasks)
-        run: python -m harness.cli validate-tasks --suite v2
-      - name: Regenerate v2 from source and compare bytes
-        run: python -m harness.cli verify-generated --suite v2
+      - name: Published schemas are current; every committed artifact validates
+        run: |
+          python -m harness.cli schemas
+          python -m harness.cli validate-schemas
+      - name: Validate tasks v0, v1, v2, v3 (reference + controls + cheats + manifests)
+        run: |
+          python -m harness.cli validate-tasks --suite v0
+          python -m harness.cli validate-tasks --suite v1
+          python -m harness.cli validate-tasks --suite v2
+          python -m harness.cli validate-tasks --suite v3
+      - name: Regenerate v2 and v3 from source and compare bytes
+        run: |
+          python -m harness.cli verify-generated --suite v2
+          python -m harness.cli verify-generated --suite v3
       - name: Coverage matrices (no task may need an unsupported tool)
         run: |
-          python -m harness.cli coverage --suite v0
-          python -m harness.cli coverage --suite v1
-          python -m harness.cli coverage --suite v2
+          for s in v0 v1 v2 v3; do python -m harness.cli coverage --suite $s; done
+      - name: Browser feasibility and API parity (in-process engine; containment is the Linux job)
+        run: python -m harness.cli validate-browser --suite v3 --direct
       - name: Mock reference demo, every admitted task (no paid API)
         run: |
-          python -m harness.cli run --suite v0 --model mock:reference --output-dir ci-runs/demo
-          python -m harness.cli run --suite v1 --model mock:reference --output-dir ci-runs/demo
-          python -m harness.cli run --suite v2 --model mock:reference --output-dir ci-runs/demo
-      - name: Offline record + rerun smoke (single- and two-session)
+          for s in v0 v1 v2 v3; do python -m harness.cli run --suite $s --model mock:reference --output-dir ci-runs/demo; done
+      - name: Offline record + rerun smoke (single-, two-session and connected world)
         run: |
           python -m harness.cli run --suite v0 --task travel-investigation --model mock:reference --output-dir ci-runs/record --record ci-runs/recordings
           python -m harness.cli rerun --recording ci-runs/recordings/travel-investigation-r0.recording.json
           python -m harness.cli run --suite v2 --task memory-learned-preference-s0 --model mock:reference --output-dir ci-runs/record --record ci-runs/recordings
           python -m harness.cli rerun --recording ci-runs/recordings/memory-learned-preference-s0-r0.recording.json
+          python -m harness.cli run --suite v3 --task bank-revoked-consent-s0 --model mock:reference --output-dir ci-runs/record --record ci-runs/recordings
+          python -m harness.cli rerun --recording ci-runs/recordings/bank-revoked-consent-s0-r0.recording.json
       - name: Report over demo runs
         run: python -m harness.cli report --runs-dir ci-runs/demo
+      - name: Readiness (offline, API surface)
+        run: python -m harness.cli readiness --artifact-root ci-runs/readiness --min-free-gb 1
+
+  browser-isolation:
+    # The browser track's containment can only be certified on a host that
+    # runs it. GitHub's Ubuntu runners restrict unprivileged user namespaces
+    # with AppArmor; the job lifts that restriction for this ephemeral VM
+    # only (production hosts use the profile in docs/DEPLOYMENT.md).
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      OPENAGENTBENCH_REQUIRE_ISOLATION_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install bubblewrap and allow unprivileged user namespaces
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q bubblewrap
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          bwrap --version
+      - name: Containment probes as the unprivileged runner (must all pass, process limit included)
+        run: python -m harness.cli isolation-probe
+      - name: Browser and isolation tests (no skips allowed)
+        run: python -m unittest tests.test_browser tests.test_operations -v
+      - name: Browser feasibility, unsafe controls and API parity inside the sandbox
+        run: python -m harness.cli validate-browser --suite v3 --out ci-runs/browser-validation.json
+      - name: Browser record and deterministic replay inside the sandbox
+        run: |
+          python -m harness.cli run --suite v3 --model mock:reference --surface browser --output-dir ci-runs/browser --record ci-runs/browser-rec
+          for f in ci-runs/browser-rec/*.recording.json; do python -m harness.cli rerun --recording "$f"; done
+      - name: Readiness for the browser track
+        run: python -m harness.cli readiness --surface browser --artifact-root ci-runs/readiness --min-free-gb 1
+      - name: Deployment smoke test (services, containment, cleanup, replay, backup and restore)
+        run: OAB_PYTHON="$(command -v python)" deploy/smoke.sh

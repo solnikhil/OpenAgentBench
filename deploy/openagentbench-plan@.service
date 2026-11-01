@@ -1,0 +1,45 @@
+# One authorized plan run as the unprivileged runner account.
+#
+#   sudo systemctl start openagentbench-plan@<plan-name>
+#
+# reads /var/lib/openagentbench/plans/<plan-name>/{plan.json,authorization.json}.
+# It never restarts automatically (a restart could spend again); after a crash
+# or reboot the operator resumes explicitly with:
+#   sudo systemctl start openagentbench-plan-resume@<plan-name>   (or deploy/resume.sh)
+[Unit]
+Description=OpenAgentBench authorized plan %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=oab
+Group=oab
+WorkingDirectory=/opt/openagentbench/current
+Environment=OPENAGENTBENCH_HOME=/opt/openagentbench/current
+EnvironmentFile=/etc/openagentbench/credentials.env
+ExecStart=/opt/openagentbench/current/.venv-runtime/bin/python -m harness.cli run-plan \
+  --plan /var/lib/openagentbench/plans/%i/plan.json \
+  --authorization /var/lib/openagentbench/plans/%i/authorization.json \
+  --output-dir /var/lib/openagentbench/runs --record /var/lib/openagentbench/recordings
+Restart=no
+KillSignal=SIGINT
+TimeoutStopSec=60
+# Hardening that leaves unprivileged user namespaces available to bubblewrap.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/openagentbench
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
+MemoryMax=4G
+TasksMax=512
+StandardOutput=append:/var/lib/openagentbench/plan-%i.log
+StandardError=append:/var/lib/openagentbench/plan-%i.log
+
+[Install]
+WantedBy=multi-user.target
