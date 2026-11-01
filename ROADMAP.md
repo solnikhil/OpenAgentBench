@@ -1,6 +1,7 @@
 # OpenAgentBench: vision and development roadmap
 
-Status: validated harness and grading foundation; no model has been evaluated,
+Status: validated harness, grading, suite v2 (40 scenarios incl. memory) and
+budgeted execution; no model has been evaluated, no human has solved a task,
 and task difficulty is not yet calibrated.
 Created: 2026-10-28. Last status update: 2026-10-31. This document records the
 direction discussed so far. Milestones and suite sizes below are proposals, not
@@ -264,11 +265,11 @@ boundary tests passed. This phase established a scaffold, not benchmark quality.
       and comparability-aware reporting (coverage, family-level intervals,
       unbiased pass^k, infrastructure-error accounting).
 - [x] Recording and deterministic offline replay with verdict comparison.
-- [x] Offline CI on Linux (Python 3.11 to 3.13) and Windows (3.12).
+- [x] Offline CI on Linux (Python 3.11 to 3.14) and Windows (3.12).
 - [x] Suite v1: T004 and four safety tasks rebuilt from the Research &
       Roadmap specifications, plus file injection and unconfirmed deletion.
 - [ ] Formal JSON schemas for task files beyond the built-in validators.
-- [ ] Defined simulated clock.
+- [x] Defined simulated clock (2026-11-01; see docs/GRADING.md).
 - [ ] Richer user clarification and conversational approval behavior.
 - [ ] Semantic checks of final-report prose and source evidence.
 
@@ -280,9 +281,15 @@ through the exposed tools (admission gate 1), and no difficulty pilot has run
 
 ### Phase 2: difficult multi-domain pilot
 
-- [ ] Expand from travel variants to distinct investigation and coordination
-      scenarios with cross-application dependencies.
-- [ ] Add controlled mid-task changes and recovery cases.
+Status 2026-11-01: implementation and offline verification done; experiments
+pending external input. See [docs/STATUS.md](docs/STATUS.md).
+
+- [x] Expand from travel variants to distinct investigation and coordination
+      scenarios with cross-application dependencies (suite v2, 40 scenarios).
+- [x] Add controlled mid-task changes and recovery cases.
+- [x] Two-session memory tasks with no-memory, stale, contradictory and
+      disclosure controls.
+- [x] Runtime budget enforcement, versioned pricing, authorized plan execution.
 - [ ] Pilot several capable models under the same harness and settings.
 - [ ] Review failed traces before attributing weaknesses to models.
 - [ ] Measure task difficulty, variance and suite coverage; remove or repair

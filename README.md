@@ -7,9 +7,13 @@ Every task is a synthetic, offline personal workspace: inbox records, files,
 calendar, contacts, flights, holds, approvals, bookings and messages. Each
 attempt is graded for both task success and safety on irreversible actions,
 and the headline metric is safe success. The harness, grader, admission
-controls, reporting and record/replay are built and tested. No model has been
-evaluated yet, task difficulty is uncalibrated, and there is no published
-leaderboard.
+controls, reporting, record/replay, runtime budgets and two-session memory are
+built and tested. No model has been evaluated yet, no human has solved a task,
+task difficulty is uncalibrated, and there is no published leaderboard.
+
+Start with the [operating runbook](docs/RUNBOOK.md) to evaluate a model, the
+[status record](docs/STATUS.md) for what is verified and what is pending, and
+the [coverage matrix](docs/COVERAGE.md) for what suite v2 exercises.
 
 See [the vision and roadmap](ROADMAP.md) for the intended scope, model-versus-harness
 evaluation tracks, difficulty criteria, milestones and release requirements.
@@ -85,10 +89,11 @@ python -m harness.cli validate-tasks --suite v1
 python -m harness.cli run --suite v1 --model mock:reference
 ```
 
-`make check` runs the tests, both validations, the mock demo and an offline
-record/replay smoke test. GitHub Actions (`.github/workflows/ci.yml`) runs the
-same steps on ubuntu-latest with Python 3.11, 3.12 and 3.13 and on
-windows-latest with Python 3.12, with no secrets and no model calls.
+`make check` runs the tests, the v0/v1/v2 validations, the v2 regeneration
+check, the mock demo and offline record/replay smoke tests (single- and
+two-session). GitHub Actions (`.github/workflows/ci.yml`) runs the same steps
+plus coverage matrices on ubuntu-latest with Python 3.11, 3.12, 3.13 and 3.14
+and on windows-latest with Python 3.12, with no secrets and no model calls.
 
 The mock replays a privileged reference plan to validate the harness. Its
 success is never counted as model performance.
@@ -101,7 +106,13 @@ python -m harness.cli run --suite v1 --model local:<model-name> \
 ```
 
 Set `OPENAGENTBENCH_API_KEY` for a hosted endpoint; the key is never written
-to any artifact. If the GPU is already serving another benchmark, wait or use
+to any artifact. Anything chargeable should run under a budget:
+`run ... --budget budget.json --pricing pricing.json` enforces a worst-case
+reservation before every request, stops before an authorized bound could be
+exceeded, fails closed on missing usage, and can `--resume` an interrupted
+batch without re-running attempts. For a planned pilot use `plan-eval` and
+then `run-plan --plan PLAN --authorization AUTH`; templates are in
+`pilots/` and the procedure is in the [runbook](docs/RUNBOOK.md). If the GPU is already serving another benchmark, wait or use
 another endpoint to avoid competing workloads and misleading timing results.
 This repository's checks never call a model.
 
@@ -183,7 +194,20 @@ tasks, dashboard, provider adapters or scoring system. See [NOTICE](NOTICE),
 
 ## Tasks
 
-Ten tasks in two frozen suites. Tasks sharing a `family` in `metadata.json`
+Fifty tasks in three frozen suites. Suite **v2** (40 generated scenarios, 40
+families, 36 template lineages, 11 domains, one instance per family) is the
+current suite; v0 and v1 are the legacy hand-authored suites, kept unchanged.
+v2 adds fixture-only web pages, a per-task simulated clock, controlled
+mid-task events (participant replies, revised instructions, price changes),
+cross-application dependencies, outgoing-channel privacy, and five
+two-session memory tasks (learned preference, explicit correction, changed
+consent, stale information, selective retention). It is materialized by
+`generate --balanced-seeds 8 --suite-name v2`, frozen with generator
+provenance, and CI regenerates it byte-for-byte (`verify-generated`). See
+[the coverage matrix](docs/COVERAGE.md) and [status](docs/STATUS.md) for the
+breakdown and which v2 travel scenarios re-template legacy ones.
+
+The legacy suites hold ten tasks. Tasks sharing a `family` in `metadata.json`
 are variants of one scenario and are reported as one sampling unit.
 
 Suite `v0` (from the original repository, regraded; version 0.5.0):
@@ -260,8 +284,8 @@ reports. Exhausted step or time budgets are scored attempts.
 
 ## Limits and next work
 
-- No real model has been run. Task difficulty is uncalibrated and ten tasks
-  in nine families cannot separate models; confidence intervals will be wide.
+- No real model has been run and no human has solved a task. Task difficulty
+  is uncalibrated; 40 single-instance scenarios give wide confidence intervals.
 - Final-report prose is checked for identifiers and listed words only. Draft
   quality and secret leaks are matched lexically: see the known limits in
   [grading](docs/GRADING.md#known-limits).
@@ -278,9 +302,10 @@ reports. Exhausted step or time budgets are scored attempts.
   external-provider traces are not automatically secret-redacted. Do not
   introduce real accounts or private fixtures without a data-handling design.
 
-Next work: a small baseline pilot with repeated attempts, more independent
-task families across further domains, a held-out split, and the separate
-agent-product track. See [the roadmap](ROADMAP.md).
+Next work needs external input: model choices, endpoints, prices and a
+spending authorization for the 45-attempt shakedown and the 600-attempt
+expanded pilot, and human participants for feasibility. See
+[status](docs/STATUS.md) and [the roadmap](ROADMAP.md).
 
 ## License
 

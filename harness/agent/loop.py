@@ -177,8 +177,12 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
     steps = max_steps or metadata.get("max_steps") or 1
     config = run_config(provider, model, steps, timeout)
     if budget is not None:
+        # Caps that can change model behaviour belong to the cohort; the
+        # spending limit and who authorized it only decide whether an attempt
+        # runs, and are kept in the ledger, not the comparability config.
         config["budget"] = {k: budget.budget.get(k) for k in sorted(budget.budget)
-                            if k not in ("authorized_by", "authorization_note")}
+                            if k not in ("authorized_by", "authorization_note", "spending_limit_usd",
+                                         "max_total_tokens_per_batch")}
         config["pricing_version"] = budget.pricing_version
     validation_only = model == "mock:reference"
     replay = getattr(provider, "is_replay", False) is True

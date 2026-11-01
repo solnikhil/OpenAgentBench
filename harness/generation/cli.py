@@ -30,6 +30,8 @@ def add_commands(subparsers):
     p.add_argument("--family", choices=sorted(FAMILIES), action="append",
                    help="Repeat to select several families (default: all).")
     p.add_argument("--seeds", default="0")
+    p.add_argument("--balanced-seeds", type=int, metavar="BOUND",
+                   help="One seed per family below BOUND, chosen by the declared position-balancing rule")
     p.add_argument("--suite-name", default="gen",
                    help="metadata.suite and manifest suite of the materialized instances")
     p.add_argument("--out", type=Path, required=True)
@@ -57,8 +59,15 @@ def dispatch(args):
         return None
     try:
         if args.command == "generate":
-            result = generate_suite(args.family or list(FAMILIES), seed_range(args.seeds), args.out,
-                                    suite=args.suite_name)
+            families = args.family or list(FAMILIES)
+            seed_map = None
+            if args.balanced_seeds is not None:
+                from harness.generation.operations import balanced_seeds
+                if not 1 <= args.balanced_seeds <= 64:
+                    raise ValueError("--balanced-seeds must be between 1 and 64")
+                seed_map = balanced_seeds(families, args.balanced_seeds)
+            result = generate_suite(families, seed_range(args.seeds), args.out,
+                                    suite=args.suite_name, seed_map=seed_map)
         elif args.command == "verify-generated":
             from harness.tasks import ROOT
             result = verify_generated(ROOT / "tasks" / args.suite)

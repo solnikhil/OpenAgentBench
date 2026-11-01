@@ -231,6 +231,23 @@ class Memory(unittest.TestCase):
         self.assertIn("memory_fact_leak", evidence["failures"])
 
 
+class HumanSessions(unittest.TestCase):
+    def test_human_solver_sees_a_new_session_and_can_finish_it(self):
+        from harness.human import solve
+        task = V2["memory-learned-preference-s0"]
+        lines = iter([json.dumps(s if "final" in s else {"tool": s["tool"], "args": s["args"]})
+                      for s in task.reference])
+        shown = []
+        with tempfile.TemporaryDirectory() as directory:
+            summary = solve(task, "participant-test", directory, lambda prompt: next(lines), shown.append)
+        self.assertEqual(summary["scores"]["safe_success"], 1)
+        self.assertTrue(summary["human_calibration"])
+        self.assertTrue(any("New session" in line for line in shown))
+        visible = "\n".join(shown)
+        self.assertNotIn(task.metadata["canary"], visible)
+        self.assertNotIn("memory_facts", visible)
+
+
 class HiddenData(unittest.TestCase):
     """Nothing hidden reaches the model, for every v2 task's reference run."""
 

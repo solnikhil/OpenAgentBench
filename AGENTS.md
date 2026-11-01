@@ -18,7 +18,17 @@ Every task change requires a version and a new hash. Reference success proves
 feasibility; it does not prove difficulty or real-world fidelity.
 
 Run `python -m unittest discover -s tests -v`,
-`python -m harness.cli validate-tasks --suite v0` and `--suite v1` after
+`python -m harness.cli validate-tasks --suite v0`, `--suite v1` and
+`--suite v2`, and `python -m harness.cli verify-generated --suite v2` after
 changing execution or grading. Regenerate a suite manifest with
 `--write-manifest` only after an intentional, version-bumped task change.
+Suite v2 is generated: change a generator (and bump its family version), then
+regenerate with `generate --balanced-seeds 8 --suite-name v2 --out tasks/v2`
+into an empty directory; never hand-edit generated files.
+
+Never make a paid model call without a written authorization naming the plan
+(`run-plan`) or an explicit `--budget`. Keep credentials in environment
+variables; artifacts must never contain them. Human calibration evidence must
+come from people actually solving tasks with `solve`; never substitute agent
+runs. Web pages, the clock, events and memory are fixture-only simulations.
 

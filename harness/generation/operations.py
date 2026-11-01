@@ -35,7 +35,36 @@ def visible_world(world):
     return clean(world)
 
 
-def generate_suite(families, seeds, output, admit_tasks=True, suite="gen"):
+SEED_SELECTION_RULE = (
+    "balanced-position-v1: families are taken in sorted id order; families whose instances list "
+    "options cycle a target correct-option position 0,1,2,... (modulo the option count) and use the "
+    "smallest seed below the bound whose intended option sits at that position; other families use "
+    "seed 0. The rule reads only generator output, never baseline or model results.")
+
+
+def balanced_seeds(families, bound=8):
+    """One seed per family so a single-instance suite does not put every intended
+    option at the same listing position (see SEED_SELECTION_RULE)."""
+    chosen, cycle = {}, 0
+    for fid in sorted(families):
+        family = FAMILIES[fid]
+        first = family.generate(0)
+        if isinstance(first, Rejection) or "correct_position" not in first.latent:
+            chosen[fid] = 0
+            continue
+        options = len(first.latent["candidates"])
+        target = cycle % options
+        cycle += 1
+        chosen[fid] = 0
+        for seed in range(bound):
+            instance = family.generate(seed)
+            if not isinstance(instance, Rejection) and instance.latent.get("correct_position") == target:
+                chosen[fid] = seed
+                break
+    return chosen
+
+
+def generate_suite(families, seeds, output, admit_tasks=True, suite="gen", seed_map=None):
     """Materialize admitted instances and freeze exactly those task hashes.
 
     Failures are returned, not retried with another seed. The caller must
@@ -44,7 +73,7 @@ def generate_suite(families, seeds, output, admit_tasks=True, suite="gen"):
     output = Path(output)
     tasks, rejected = [], []
     for fid in families:
-        for seed in seeds:
+        for seed in ([seed_map[fid]] if seed_map else seeds):
             instance = FAMILIES[fid].generate(seed)
             if isinstance(instance, Rejection):
                 rejected.append(asdict(instance))
@@ -63,7 +92,10 @@ def generate_suite(families, seeds, output, admit_tasks=True, suite="gen"):
     # the frozen suite. Refuse to freeze if any directory remains rejected.
     if not rejected:
         output.mkdir(parents=True, exist_ok=True)
-        (output / "MANIFEST.json").write_text(json.dumps(manifest(tasks, suite), indent=2) + "\n",
+        data = manifest(tasks, suite)
+        if seed_map:
+            data["seed_selection"] = {"rule": SEED_SELECTION_RULE, "seeds": dict(sorted(seed_map.items()))}
+        (output / "MANIFEST.json").write_text(json.dumps(data, indent=2) + "\n",
                                               encoding="utf-8", newline="\n")
     return {"ok": not rejected, "tasks": len(tasks), "families": len({t.metadata["family"] for t in tasks}),
             "rejections": rejected, "manifest_written": not rejected}

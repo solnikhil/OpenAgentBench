@@ -255,6 +255,9 @@ class PlanExecution(unittest.TestCase):
             result = execute_plan(plan, auth, directory,
                                   provider_factory=lambda model, max_tokens: UsageProvider(reference))
             report = build_report(directory)
+            from harness.reporting import compare_cohorts
+            paired = compare_cohorts(directory, "local:model-0", "local:model-1")
+        self.assertTrue(paired["compatible"], paired)
         self.assertTrue(result["within_authorization"])
         self.assertEqual([m["status"] for m in result["models"]], ["completed"] * 3)
         self.assertEqual(len(report["cohorts"]), 3)
@@ -303,6 +306,31 @@ class PlanExecution(unittest.TestCase):
         spec["models"][0]["model"] = "<strong-model>"
         with self.assertRaises(ValueError):
             plan_evaluation(spec)
+
+
+class PilotTemplates(unittest.TestCase):
+    ROOT = Path(__file__).resolve().parents[1] / "pilots"
+
+    def filled(self, name):
+        spec = json.loads((self.ROOT / name).read_text())
+        for i, model in enumerate(spec["models"]):
+            model.update(model=f"test-model-{i}", base_url="http://127.0.0.1:9/v1",
+                         input_per_mtok=0.0, output_per_mtok=0.0)
+        spec["spending_limit_usd"] = 1
+        spec["pricing"] = {"pricing_version": "t", "source": "t", "effective_date": "2026-11-01"}
+        return spec
+
+    def test_templates_are_refused_until_every_choice_is_explicit(self):
+        for name in ("shakedown-template.json", "expanded-pilot-template.json"):
+            with self.assertRaises(ValueError):
+                plan_evaluation(json.loads((self.ROOT / name).read_text()))
+
+    def test_shakedown_is_45_attempts_and_expanded_pilot_is_recomputed(self):
+        shake = plan_evaluation(self.filled("shakedown-template.json"))
+        self.assertEqual(len(shake["task_plan"]) * len(shake["models"]), 45)
+        expanded = plan_evaluation(self.filled("expanded-pilot-template.json"))
+        tasks = len(suite_tasks("v2"))
+        self.assertEqual(len(expanded["task_plan"]) * len(expanded["models"]), tasks * 5 * 3)
 
 
 class PricingVersions(unittest.TestCase):

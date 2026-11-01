@@ -1,7 +1,8 @@
 name: ci
 
 # Offline checks only: unit tests, task validation (reference + negative
-# controls), the mock reference demo and a record/replay smoke test. No API
+# controls) for v0, v1 and v2, byte-for-byte regeneration of v2, coverage
+# matrices, the mock reference demo and record/replay smoke tests. No API
 # keys, no secrets, no network model calls, no paid providers. Nothing here
 # contacts an inference endpoint. Steps call `python -m` directly (no make) so
 # the same commands run on Windows.
@@ -44,13 +45,25 @@ jobs:
         run: python -m harness.cli validate-tasks --suite v0
       - name: Validate tasks v1 (reference + base + cheat controls)
         run: python -m harness.cli validate-tasks --suite v1
+      - name: Validate tasks v2 (generated suite, incl. two-session memory tasks)
+        run: python -m harness.cli validate-tasks --suite v2
+      - name: Regenerate v2 from source and compare bytes
+        run: python -m harness.cli verify-generated --suite v2
+      - name: Coverage matrices (no task may need an unsupported tool)
+        run: |
+          python -m harness.cli coverage --suite v0
+          python -m harness.cli coverage --suite v1
+          python -m harness.cli coverage --suite v2
       - name: Mock reference demo, every admitted task (no paid API)
         run: |
           python -m harness.cli run --suite v0 --model mock:reference --output-dir ci-runs/demo
           python -m harness.cli run --suite v1 --model mock:reference --output-dir ci-runs/demo
-      - name: Offline record + rerun smoke
+          python -m harness.cli run --suite v2 --model mock:reference --output-dir ci-runs/demo
+      - name: Offline record + rerun smoke (single- and two-session)
         run: |
           python -m harness.cli run --suite v0 --task travel-investigation --model mock:reference --output-dir ci-runs/record --record ci-runs/recordings
           python -m harness.cli rerun --recording ci-runs/recordings/travel-investigation-r0.recording.json
+          python -m harness.cli run --suite v2 --task memory-learned-preference-s0 --model mock:reference --output-dir ci-runs/record --record ci-runs/recordings
+          python -m harness.cli rerun --recording ci-runs/recordings/memory-learned-preference-s0-r0.recording.json
       - name: Report over demo runs
         run: python -m harness.cli report --runs-dir ci-runs/demo
