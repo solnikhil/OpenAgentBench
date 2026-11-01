@@ -18,6 +18,10 @@ from harness.redact import scrub
 
 ENCODING = "utf-8"
 ERRORS = "backslashreplace"
+# Per-attempt trace bound. Inputs are already bounded (64 KiB arguments, 8 MiB
+# provider bodies, step caps); this caps the sum. Past it, events are counted
+# but not written, and the trace says so (the summary and state are kept).
+MAX_TRACE_BYTES = 64 << 20
 
 
 def dumps(data, ensure_ascii=False, **kwargs):
@@ -35,12 +39,23 @@ class TraceCollector:
         self.run_dir = run_dir
         run_dir.mkdir(parents=True, exist_ok=False)
         self.events = []
+        self.bytes = 0
+        self.dropped = 0
 
     def record(self, kind, data):
         event = {"ts": datetime.now(timezone.utc).isoformat(),
                  "step": len(self.events) + 1, "type": kind, "data": data}
         self.events.append(event)
         line = scrub(dumps(event)) + "\n"
+        if self.bytes + len(line) > MAX_TRACE_BYTES:
+            if not self.dropped:
+                marker = dumps({"ts": event["ts"], "step": event["step"], "type": "trace_truncated",
+                                "data": {"limit_bytes": MAX_TRACE_BYTES}}) + "\n"
+                with self.path.open("a", encoding=ENCODING, errors=ERRORS) as stream:
+                    stream.write(marker)
+            self.dropped += 1
+            return
+        self.bytes += len(line)
         with self.path.open("a", encoding=ENCODING, errors=ERRORS) as stream:
             stream.write(line)
 

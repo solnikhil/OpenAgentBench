@@ -343,7 +343,23 @@ class ReportTests(ReportCase):
         self.assertAlmostEqual(fam["family_score"], 0.5, places=4)
         self.assertEqual(c["suite_score"]["families_scored"], 2)
         self.assertAlmostEqual(c["suite_score"]["value"], (0.5 + 0) / 2, places=4)
-        self.assertEqual(c["suite_score"]["sampling_unit"], "task family")
+        self.assertEqual(c["suite_score"]["sampling_unit"], "template lineage")
+
+    def test_families_sharing_a_lineage_count_once(self):
+        # Hand-calculated: lineage L1 = mean(fam-a 1.0, fam-b 0.0) = 0.5; lineage L2 = 1.0.
+        # Suite = (0.5 + 1.0) / 2 = 0.75, not the family mean 2/3.
+        for run_id, task, family, lineage, ok in (("a", "ta", "fam-a", "L1", 1), ("b", "tb", "fam-b", "L1", 0),
+                                                  ("c", "tc", "fam-c", "L2", 1)):
+            record = summary(run_id, task, family=family, ok=ok)
+            record["lineage"] = lineage
+            self.runs.summary(record)
+        c = self.only_cohort(self.runs.report())
+        score = c["suite_score"]
+        self.assertEqual((score["lineages_scored"], score["families_scored"]), (2, 3))
+        self.assertAlmostEqual(score["value"], 0.75, places=4)
+        self.assertAlmostEqual(score["family_mean_descriptive"], 2 / 3, places=3)
+        self.assertTrue(any("independent lineages" in q for q in score["qualifications"]))
+        self.assertIn("lineage", score["weighting"])
 
     def test_task_hashes_never_merged(self):
         self.runs.summary(summary("r1", "t1", task_hash="h1", ok=1))

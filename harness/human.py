@@ -6,6 +6,10 @@ the checkout: this is an experimental UI boundary, not a hostile-code sandbox.
 import json
 import time
 
+# Separate labels so infeasibility, task ambiguity and simulator defects are
+# never merged (provider defects do not arise for human sessions).
+NOTE_CATEGORIES = ("observation", "ambiguity", "infeasible", "simulator_defect", "interface_problem")
+
 
 class HumanProvider:
     def __init__(self, participant, input_fn=input, output_fn=print):
@@ -28,7 +32,8 @@ class HumanProvider:
             self.output_fn("Human calibration session. Use only the displayed workspace.")
             self.output_fn("Enter {\"tool\":\"name\",\"args\":{...}} to act; "
                            "{\"final\":\"report\"} to finish. Submit a structured completion first.")
-            self.output_fn("/note TEXT records ambiguity; /tools lists schemas; /quit abandons.")
+            self.output_fn("/note [CATEGORY:] TEXT records an observation (categories: "
+                           + ", ".join(NOTE_CATEGORIES) + "); /tools lists schemas; /quit abandons.")
             self.output_fn(json.dumps(tools, ensure_ascii=True, indent=2))
         if self.seen and id(messages) != self.conversation:
             # The harness opened a new session: only the workspace and memory persist.
@@ -48,8 +53,13 @@ class HumanProvider:
                 self.abandoned = True
                 return {"role": "assistant", "content": "Human session abandoned."}, None
             if line.startswith("/note "):
+                text = line[6:]
+                category, _, rest = text.partition(":")
+                category = category.strip().casefold()
+                if category not in NOTE_CATEGORIES or not rest.strip():
+                    category, rest = "observation", text
                 self.notes.append({"elapsed_s": round(time.monotonic() - self.started, 3),
-                                   "text": line[6:]})
+                                   "category": category, "text": rest.strip()})
                 continue
             if line == "/tools":
                 self.output_fn(json.dumps(tools, ensure_ascii=True, indent=2))
@@ -72,7 +82,8 @@ class HumanProvider:
                 "function": {"name": value["tool"], "arguments": json.dumps(value["args"])}}]}, None
 
 
-def solve(task, participant, output_dir, input_fn=input, output_fn=print):
+def solve(task, participant, output_dir, input_fn=input, output_fn=print, surface="api",
+          framing="legacy-v1", browser_factory=None):
     from pathlib import Path
     from datetime import datetime, timezone
     import uuid
@@ -82,10 +93,16 @@ def solve(task, participant, output_dir, input_fn=input, output_fn=print):
     session_path = Path(output_dir) / f"human-session-{uuid.uuid4().hex}.json"
     session = {"schema_version": "1", "participant": participant, "task_id": task.metadata["id"],
                "task_hash": task.digest, "human_calibration": True, "status": "running",
+               "condition": {"surface": surface, "framing": framing},
                "started_at": datetime.now(timezone.utc).isoformat()}
     write_json_atomic(session_path, session)
     try:
-        summary = run(task, f"human:{participant}", output_dir, provider=provider, timeout=3600)
+        if surface == "browser" and browser_factory is None:
+            # Same isolated websites as the model condition (unscored validation).
+            from harness.browser.session import isolated_validation_factory
+            browser_factory = isolated_validation_factory
+        summary = run(task, f"human:{participant}", output_dir, provider=provider, timeout=3600,
+                      surface=surface, framing=framing, browser_factory=browser_factory, max_steps=400)
     except KeyboardInterrupt:
         write_json_atomic(session_path, {**session, "status": "interrupted",
                                         "ambiguity_notes": provider.notes})
@@ -94,7 +111,8 @@ def solve(task, participant, output_dir, input_fn=input, output_fn=print):
     # model comparisons while retaining the grader disagreement evidence.
     summary.update({"validation_only": True, "human_calibration": True,
                     "participant": participant, "abandoned": provider.abandoned,
-                    "ambiguity_notes": provider.notes})
+                    "ambiguity_notes": provider.notes,
+                    "condition": {"surface": surface, "framing": framing}})
     write_json_atomic(Path(output_dir) / summary["run_id"] / "summary.json", summary)
     write_json_atomic(session_path, {**session, "status": "abandoned" if provider.abandoned else "finished",
                                     "run_id": summary["run_id"], "ambiguity_notes": provider.notes})

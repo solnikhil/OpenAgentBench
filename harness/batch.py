@@ -164,6 +164,14 @@ def _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), ru
                 batch["attempts"].append({"task_id": entry["task_id"], "repeat_index": entry["repeat_index"],
                                           "run_id": None, "status": "not_run", "reason": stopped})
                 continue
+            from harness.artifacts import free_bytes, min_free_bytes
+            if free_bytes(batch_dir) < min_free_bytes():
+                # Disk pressure: stop before an attempt that might not be able
+                # to write its evidence; the rest of the plan stays not_run.
+                stopped = "disk_pressure"
+                batch["attempts"].append({"task_id": entry["task_id"], "repeat_index": entry["repeat_index"],
+                                          "run_id": None, "status": "not_run", "reason": stopped})
+                continue
             current = entry
             kwargs = dict(extra_kwargs)
             kwargs.update(supported_kwargs(run_fn, {
@@ -195,6 +203,10 @@ def _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), ru
         batch.update(status="interrupted", finished_at=_now())
         write_json_atomic(path, batch)
         raise
+    if stopped == "disk_pressure":
+        batch.update(status="incomplete", stop_reason=stopped, finished_at=_now())
+        write_json_atomic(path, batch)
+        return batch
     if stopped is not None:
         batch.update(status="budget_stopped", stop_reason=stopped, finished_at=_now())
         write_json_atomic(path, batch)
