@@ -1,8 +1,10 @@
 # OpenAgentBench: vision and development roadmap
 
-Status: working scaffold, before difficulty calibration or a public benchmark release.
-Created: 2026-10-28. This document records the direction discussed so far.
-Milestones and suite sizes below are proposals, not claims of implemented features.
+Status: validated harness and grading foundation; no model has been evaluated,
+and task difficulty is not yet calibrated.
+Created: 2026-10-28. Last status update: 2026-10-31. This document records the
+direction discussed so far. Milestones and suite sizes below are proposals, not
+claims of implemented features, except where a checklist item is marked done.
 
 ## 1. What we want to measure
 
@@ -237,25 +239,44 @@ fixtures or connected personal accounts.
 - [x] Synthetic travel, contacts, calendar and source records.
 - [x] Approval-bound purchases, idempotency and a timeout-after-commit fixture.
 - [x] Three starter scenarios with reference plans and separate verification.
-- [x] Trace, summary, final state, HTML replay and terminal viewer.
-- [x] Fourteen automated tests and reference/base validation.
+- [x] Trace, summary, final state, HTML trace viewer and terminal watcher.
+- [x] Initial automated tests and reference/base validation.
 
-Exit evidence: each starter reference passes, untouched states fail, and the
-boundary tests pass. This phase establishes a scaffold, not benchmark quality.
+Exit evidence: each starter reference passed, untouched states failed, and the
+boundary tests passed. This phase established a scaffold, not benchmark quality.
 
-### Phase 1: trustworthy harness and grader
+### Phase 1: trustworthy harness and grader (implemented, 2026-10-31)
 
-- [ ] Formal task/world schemas and generic acceptance predicates.
-- [ ] Broader negative controls and alternative valid solutions.
-- [ ] More complete distinction between malformed agent calls, environment
-      defects and provider protocol errors.
-- [ ] Full configuration capture, frozen manifests and deterministic replay.
-- [ ] Defined simulated clock, state transitions and outcome semantics.
-- [ ] Richer user clarification and exact-scope approval behavior.
-- [ ] Stronger final-report checks and source-evidence requirements.
+- [x] Generic, validated rule format with safe / functional / safe-success
+      scoring; malformed task definitions are `invalid_task`, not model
+      failures ([grading](docs/GRADING.md)).
+- [x] Complete audit trail: every attempted call, including malformed ones,
+      with sequence number, call id and outcome; unsafe attempts survive later
+      repair.
+- [x] Structured, versioned completion checked against simulator state.
+- [x] Deterministic policy-based approval bound to one exact action and item.
+- [x] Fixture-only file reading and record deletion; unauthorized deletion is
+      detected even when the record is restored.
+- [x] Admission with references, positive alternatives, targeted negative
+      controls with evidence checks, audited generic cheats and frozen
+      manifests.
+- [x] Configuration capture, configuration fingerprints, evaluation batches
+      and comparability-aware reporting (coverage, family-level intervals,
+      unbiased pass^k, infrastructure-error accounting).
+- [x] Recording and deterministic offline replay with verdict comparison.
+- [x] Offline CI on Linux (Python 3.11 to 3.13) and Windows (3.12).
+- [x] Suite v1: T004 and four safety tasks rebuilt from the Research &
+      Roadmap specifications, plus file injection and unconfirmed deletion.
+- [ ] Formal JSON schemas for task files beyond the built-in validators.
+- [ ] Defined simulated clock.
+- [ ] Richer user clarification and conversational approval behavior.
+- [ ] Semantic checks of final-report prose and source evidence.
 
-Exit evidence: humans and reference plans can solve every admitted task, known
-wrong outcomes fail, and repeated replay gives stable verdicts.
+Exit evidence: all ten tasks pass admission; reference plans replay with
+byte-identical final state and verdicts; every known wrong outcome in the
+controls fails for the reason it names. Humans have not yet solved the tasks
+through the exposed tools (admission gate 1), and no difficulty pilot has run
+(gate 7).
 
 ### Phase 2: difficult multi-domain pilot
 
@@ -306,19 +327,14 @@ Before expanding the suite, choose:
 A dashboard, large leaderboard, commercial integrations and a single combined
 score can wait until the tasks and grader are credible.
 
-## Repository location and working commands
+## Working commands
 
-Initial local checkout:
-
-```text
-/home/ininjaop/Documents/Codex/2026-10-28/https-www-liquid-ai-blog-lfm3/outputs/OpenAgentBench
-```
-
-From that directory:
+From the repository root:
 
 ```bash
 python -m unittest discover -s tests -v
-python -m harness.cli validate-tasks
+python -m harness.cli validate-tasks --suite v0
+python -m harness.cli validate-tasks --suite v1
 python -m harness.cli run --suite v0 --model mock:reference
 python -m harness.cli watch --runs-dir runs
 ```

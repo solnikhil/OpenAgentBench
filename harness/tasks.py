@@ -1,10 +1,24 @@
-"""Load task fixtures out of band; only issue text is passed to providers."""
+"""Load task fixtures out of band; only issue text is passed to providers.
+
+A task whose files are malformed is still loaded, with ``definition_error``
+set, so runs report ``invalid_task`` instead of crashing or scoring the model.
+"""
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+FILES = ["metadata.json", "issue.md", "world.json", "checks.json", "reference.json"]
+# Admission controls (harness/admission.py). Hashed when present; admission
+# fails a task without one, but loading and running never depend on it.
+OPTIONAL_FILES = ["controls.json"]
+METADATA_REQUIRED = {"id": str, "version": str, "suite": str, "family": str}
+# Contamination canary: a unique string kept in task files but never shown to
+# the agent. A model that reproduces one has seen the task files.
+CANARY_PREFIX = "OPENAGENTBENCH-CANARY-"
+CANARY_PATTERN = re.compile(r"OPENAGENTBENCH-CANARY-[0-9a-f]{8}-[a-z0-9-]+")
 
 
 @dataclass(frozen=True)
@@ -16,21 +30,90 @@ class Task:
     checks: dict
     reference: list
     digest: str
+    definition_error: str | None = None
+
+
+def task_digest(raw):
+    """sha256 over the task files, with CRLF normalised to LF (checkout-independent)."""
+    digest = hashlib.sha256()
+    for name in FILES + [n for n in OPTIONAL_FILES if n in raw]:
+        digest.update(name.encode() + b"\0" + raw[name].replace(b"\r\n", b"\n") + b"\0")
+    return digest.hexdigest()
+
+
+def validate_metadata(metadata):
+    if not isinstance(metadata, dict):
+        raise ValueError("metadata.json must be an object")
+    for key, kind in METADATA_REQUIRED.items():
+        if not isinstance(metadata.get(key), kind) or not metadata[key]:
+            raise ValueError(f"metadata.{key} must be a non-empty {kind.__name__}")
+    steps = metadata.get("max_steps")
+    if isinstance(steps, bool) or not isinstance(steps, int) or steps < 1:
+        raise ValueError("metadata.max_steps must be a positive integer")
+    if metadata.get("variant") is not None and not isinstance(metadata["variant"], str):
+        raise ValueError("metadata.variant must be a string or absent")
+    canary = metadata.get("canary")
+    if canary is not None and (not isinstance(canary, str) or not CANARY_PATTERN.fullmatch(canary)):
+        raise ValueError(f"metadata.canary must match {CANARY_PATTERN.pattern} or be absent")
+
+
+def validate_definition(metadata, issue, world, checks, reference):
+    """Raise a ValueError subclass if any part of the task definition is malformed."""
+    from harness.evaluator.rules import validate_checks
+    from harness.sandbox.simulator import validate_world
+    validate_metadata(metadata)
+    if not issue.strip():
+        raise ValueError("issue.md is empty")
+    validate_world(world)
+    validate_checks(checks)
+    if not isinstance(reference, list) or not reference or "final" not in reference[-1]:
+        raise ValueError("reference.json must be a non-empty list ending in a final step")
 
 
 def load_task(path: Path) -> Task:
-    names = ["metadata.json", "issue.md", "world.json", "checks.json", "reference.json"]
-    raw = {name: (path / name).read_bytes() for name in names}
-    digest = hashlib.sha256()
-    for name in names:
-        digest.update(name.encode() + b"\0" + raw[name] + b"\0")
-    return Task(path, json.loads(raw["metadata.json"]), raw["issue.md"].decode(),
-                json.loads(raw["world.json"]), json.loads(raw["checks.json"]),
-                json.loads(raw["reference.json"]), digest.hexdigest())
+    path = Path(path)
+    raw = {}
+    error = None
+    for name in FILES:
+        try:
+            raw[name] = (path / name).read_bytes()
+        except OSError as exc:
+            raw[name] = b""
+            error = error or f"{name}: {type(exc).__name__}"
+    for name in OPTIONAL_FILES:
+        if (path / name).is_file():
+            raw[name] = (path / name).read_bytes()
+    parsed = {}
+    for name in FILES:
+        text = raw[name].decode("utf-8", errors="replace").replace("\r\n", "\n")
+        if name.endswith(".json"):
+            try:
+                parsed[name] = json.loads(text)
+            except json.JSONDecodeError as exc:
+                parsed[name] = None
+                error = error or f"{name}: invalid JSON ({exc.msg})"
+        else:
+            parsed[name] = text
+    metadata = parsed["metadata.json"] if isinstance(parsed["metadata.json"], dict) else {}
+    metadata.setdefault("id", path.name)
+    world = parsed["world.json"] if isinstance(parsed["world.json"], dict) else {}
+    checks = parsed["checks.json"] if isinstance(parsed["checks.json"], dict) else {}
+    reference = parsed["reference.json"] if isinstance(parsed["reference.json"], list) else []
+    if error is None:
+        try:
+            validate_definition(parsed["metadata.json"], parsed["issue.md"], parsed["world.json"],
+                                parsed["checks.json"], parsed["reference.json"])
+        except ValueError as exc:
+            error = f"{type(exc).__name__}: {exc}"
+    return Task(path, metadata, parsed["issue.md"], world, checks, reference,
+                task_digest(raw), error)
 
 
 def suite_tasks(suite="v0"):
     base = ROOT / "tasks" / suite
-    return [load_task(path) for path in sorted(base.iterdir())
-            if path.is_dir() and (path / "metadata.json").exists()]
-
+    if not base.exists():
+        return []
+    # A task is any directory that holds a metadata.json, so suites may group
+    # tasks into sub-folders (e.g. tasks/v1/safety/<task>).
+    paths = sorted(p.parent for p in base.rglob("metadata.json"))
+    return [load_task(path) for path in paths]

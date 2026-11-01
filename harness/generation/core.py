@@ -1,0 +1,121 @@
+"""Versioned instance format shared by generators and the ordinary task loader.
+
+Latent construction data never enters issue.md or any provider. Generated
+instances use exactly the existing task format and evaluator, not a second
+execution framework. A rejection retains its seed and failed invariant.
+"""
+import hashlib
+import json
+import random
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+from harness.tasks import load_task, validate_definition
+
+GENERATOR_VERSION = "1.1.0"  # 1.1.0: instances carry a contamination canary
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
+
+
+def fingerprint(value):
+    return hashlib.sha256(canonical(value).encode("ascii")).hexdigest()
+
+
+@dataclass(frozen=True)
+class Rejection:
+    family: str
+    seed: int
+    version: str
+    invariant: str
+    detail: str
+
+
+@dataclass
+class Instance:
+    latent: dict
+    issue: str
+    world: dict
+    checks: dict
+    reference: list
+    controls: dict
+    metadata: dict
+
+    @property
+    def policy(self):
+        return self.world["user_policy"]
+
+    def payload(self):
+        return {"metadata.json": self.metadata, "issue.md": self.issue,
+                "world.json": self.world, "checks.json": self.checks,
+                "reference.json": self.reference, "controls.json": self.controls}
+
+    def bytes(self):
+        return {name: ((value.rstrip() + "\n") if isinstance(value, str)
+                       else json.dumps(value, sort_keys=True, ensure_ascii=True, indent=2) + "\n")
+                .encode("utf-8") for name, value in self.payload().items()}
+
+
+@dataclass(frozen=True)
+class Family:
+    id: str
+    capability: str
+    domain: str
+    builder: object
+    lineage: str
+    branches: tuple = ()
+    version: str = GENERATOR_VERSION
+
+    def generate(self, seed):
+        if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+            return Rejection(self.id, seed, self.version, "seed", "seed must be a nonnegative integer")
+        rng = random.Random(f"{self.id}:{self.version}:{seed}")
+        try:
+            instance = self.builder(self, seed, rng)
+            validate_instance(self, seed, instance)
+            return instance
+        except (ValueError, KeyError, AssertionError) as exc:
+            return Rejection(self.id, seed, self.version, type(exc).__name__, str(exc))
+
+
+def validate_instance(family, seed, instance):
+    if not isinstance(instance, Instance):
+        raise ValueError("builder must return Instance")
+    validate_definition(instance.metadata, instance.issue, instance.world,
+                        instance.checks, instance.reference)
+    from harness.admission import validate_controls
+    validate_controls(instance.controls)
+    if instance.metadata["instance_id"] != f"{family.id}@{family.version}#{seed}":
+        raise ValueError("instance identity does not match family/version/seed")
+    candidates = instance.latent.get("candidates", [])
+    solutions = instance.latent.get("solutions", [])
+    if not candidates or len(candidates) != len(set(candidates)):
+        raise ValueError("latent candidates must be distinct and nonempty")
+    if len(solutions) != 1 or not set(solutions) <= set(candidates):
+        raise ValueError("exactly one intended outcome must be among the enumerated candidates")
+    if not instance.latent.get("visible_constraints"):
+        raise ValueError("visible constraint description missing")
+    if instance.latent.get("oracle"):
+        from harness.generation.invariants import validate_semantics
+        validate_semantics(instance)
+
+
+def materialize(instance, directory):
+    identity = instance.metadata.get("id", "")
+    if not isinstance(identity, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,119}", identity):
+        raise ValueError("task id must be a safe lowercase path component")
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    for name, data in instance.bytes().items():
+        target = directory / name
+        if target.exists() and target.read_bytes().replace(b"\r\n", b"\n") != data:
+            raise ValueError(f"refusing to overwrite a different instance: {target}")
+        target.write_bytes(data)
+    return load_task(directory)
+
+
+def manifest(tasks, suite="gen"):
+    return {"suite": suite, "frozen": True,
+            "task_hashes": {t.metadata["id"]: t.digest for t in tasks}}
