@@ -264,7 +264,7 @@ def recording_path(directory, task, repeat_index):
 
 def record_attempt(task, model, output_dir, record_dir, repeat_index, base_url=None,
                    max_steps=None, timeout=600, batch_id=None, planned_repeats=None,
-                   suite_manifest_sha256=None, provider=None):
+                   suite_manifest_sha256=None, provider=None, budget=None):
     """Run one attempt through a RecordingProvider; returns the summary.
 
     Batch fields are forwarded to loop.run unchanged, so a recorded attempt
@@ -280,7 +280,7 @@ def record_attempt(task, model, output_dir, record_dir, repeat_index, base_url=N
     recorder.data["header"]["suite_manifest_sha256"] = suite_manifest_sha256
     summary = run(task, model, output_dir, base_url, max_steps, timeout, provider=recorder,
                   batch_id=batch_id, repeat_index=repeat_index, planned_repeats=planned_repeats,
-                  suite_manifest_sha256=suite_manifest_sha256)
+                  suite_manifest_sha256=suite_manifest_sha256, budget=budget)
     recorder.set_result(summary)
     recorder.finalize()
     return summary

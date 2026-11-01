@@ -79,7 +79,8 @@ class CalibrationInterfaces(unittest.TestCase):
             first = plan_evaluation(self.spec())
             self.assertEqual(first, plan_evaluation(self.spec()))
         self.assertFalse(first["execution_authorized"])
-        self.assertFalse(first["runtime_budget_enforcement_verified"])
+        # Enforcement now lives in harness/budget.py; a plan still never authorizes spending.
+        self.assertIn("fails closed", first["runtime_budget_enforcement"])
         self.assertEqual(len(first["task_plan"]), 9)
 
     def test_plan_rejects_over_budget_or_credentials(self):

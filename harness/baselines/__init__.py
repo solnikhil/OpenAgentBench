@@ -41,10 +41,14 @@ class BaselineProvider:
                 "tool_choice": "scripted"}
 
     def complete(self, messages, tools, timeout):
+        if messages and messages[-1].get("role") == "user" and self.program is not None:
+            # A later session of a multi-session task opens a new conversation:
+            # the baseline starts over with only that session's request.
+            self.program, self.finished = None, None
         if self.finished is not None:
             return {"role": "assistant", "content": self.finished}, None
         if self.program is None:
-            issue = next(m["content"] for m in messages if m["role"] == "user")
+            issue = [m["content"] for m in messages if m["role"] == "user"][-1]
             self.session = Session(issue, self.seed, self.name)
             self.program = AGENTS[self.name](self.session)
             advance = lambda: next(self.program)

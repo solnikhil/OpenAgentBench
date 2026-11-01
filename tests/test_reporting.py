@@ -414,7 +414,7 @@ class ReportCliTests(ReportCase):
         prices.write_text(json.dumps({"local:x": {"input_per_mtok": 1, "output_per_mtok": 2}}), encoding="utf-8")
         code, raw = self.run_cli("--json", "--pricing", str(prices))
         self.assertEqual(code, 0)
-        self.assertEqual(json.loads(raw)["pricing"], "supplied")
+        self.assertEqual(json.loads(raw)["pricing"]["pricing_version"], "unversioned")
         prices.write_text(json.dumps({"local:x": {"input_per_mtok": "x"}}), encoding="utf-8")
         code, raw = self.run_cli("--pricing", str(prices))
         self.assertEqual(code, 1)
