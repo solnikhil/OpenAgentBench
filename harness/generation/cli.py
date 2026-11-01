@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from harness.generation.families import FAMILIES
+from harness.generation.families import CATALOGS, FAMILIES
 from harness.generation.operations import (export_bundle, generate_suite, import_bundle,
                                            split_suite, sweep, verify_generated)
 
@@ -28,7 +28,9 @@ def seed_range(text):
 def add_commands(subparsers):
     p = subparsers.add_parser("generate", help="Materialize and admit deterministic synthetic instances")
     p.add_argument("--family", choices=sorted(FAMILIES), action="append",
-                   help="Repeat to select several families (default: all).")
+                   help="Repeat to select several families (default: the --catalog families).")
+    p.add_argument("--catalog", choices=sorted(CATALOGS), default="v2",
+                   help="Default family set when --family is not given (v2: frozen catalog; v3: connected world).")
     p.add_argument("--seeds", default="0")
     p.add_argument("--balanced-seeds", type=int, metavar="BOUND",
                    help="One seed per family below BOUND, chosen by the declared position-balancing rule")
@@ -40,6 +42,7 @@ def add_commands(subparsers):
     p.add_argument("--suite", required=True)
     p = subparsers.add_parser("validate-generators", help="Bounded deterministic generation and admission sweep")
     p.add_argument("--family", choices=sorted(FAMILIES))
+    p.add_argument("--catalog", choices=sorted(CATALOGS), default="v2")
     p.add_argument("--seeds", type=int, default=3)
     p.add_argument("--json", action="store_true")
     p.add_argument("--out", type=Path)
@@ -59,7 +62,7 @@ def dispatch(args):
         return None
     try:
         if args.command == "generate":
-            families = args.family or list(FAMILIES)
+            families = args.family or list(CATALOGS[args.catalog])
             seed_map = None
             if args.balanced_seeds is not None:
                 from harness.generation.operations import balanced_seeds
@@ -72,7 +75,7 @@ def dispatch(args):
             from harness.tasks import ROOT
             result = verify_generated(ROOT / "tasks" / args.suite)
         elif args.command == "validate-generators":
-            result = sweep([args.family] if args.family else None, args.seeds)
+            result = sweep([args.family] if args.family else list(CATALOGS[args.catalog]), args.seeds)
         elif args.command == "split":
             from harness.tasks import ROOT
             source = (ROOT / "tasks" / args.suite).resolve()

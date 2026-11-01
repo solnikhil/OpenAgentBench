@@ -632,3 +632,10 @@ _register("inbox-delete-promotion", "inbox", "Delete only authorized promotional
 # Phase 2 families (web, clock, mid-task changes, cross-app, privacy, memory).
 from harness.generation import families_v2 as _families_v2  # noqa: E402
 _families_v2.register(FAMILIES)
+# Suite v3 families: the connected synthetic world (tool profile connected-v1).
+from harness.generation import families_v3 as _families_v3  # noqa: E402
+_families_v3.register(FAMILIES)
+# A catalog is the default family set of `generate`; v2 stays exactly the
+# families it was frozen from, so regenerating v2 never pulls in v3.
+CATALOGS = {"v2": tuple(f for f in FAMILIES if f not in _families_v3.V3_IDS),
+            "v3": _families_v3.V3_IDS}

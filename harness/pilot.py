@@ -5,7 +5,6 @@ import math
 from urllib.parse import urlsplit
 
 from harness.agent.loop import SYSTEM, harness_source_sha256
-from harness.agent.protocol import schemas
 from harness.batch import manifest_sha256, plan
 from harness.tasks import suite_tasks
 
@@ -17,6 +16,15 @@ def _positive(value, name, integer=False):
             or not math.isfinite(value) or value <= 0 or (integer and not isinstance(value, int)):
         raise ValueError(f"{name} must be a finite positive {'integer' if integer else 'number'}")
     return value
+
+
+def suite_tools_sha256(tasks, surface="api"):
+    """One tool fingerprint per plan: every task of a suite must share a profile."""
+    from harness.agent.loop import attempt_schemas, task_profile
+    profiles = {task_profile(t) for t in tasks}
+    if len(profiles) != 1:
+        raise ValueError(f"suite mixes tool profiles {sorted(profiles)}; plan each profile separately")
+    return hashlib.sha256(json.dumps(attempt_schemas(profiles.pop(), surface), sort_keys=True).encode()).hexdigest()
 
 
 def plan_evaluation(spec):
@@ -127,7 +135,7 @@ def plan_evaluation(spec):
               "planning_cost_ceiling_usd": total, "spending_limit_usd": limit,
               "system_prompt_sha256": hashlib.sha256(SYSTEM.encode()).hexdigest(),
               "harness_source_sha256": harness_source_sha256(),
-              "tools_sha256": hashlib.sha256(json.dumps(schemas(), sort_keys=True).encode()).hexdigest(),
+              "tools_sha256": suite_tools_sha256(all_tasks, spec.get("surface", "api")),
               "retry_policy": "No automatic paid retries; retain provider errors and coverage"}
     result["plan_sha256"] = hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()
     return result
@@ -144,7 +152,8 @@ def verify_plan(plan_doc):
         raise ValueError("plan_sha256 does not match the plan contents")
     if plan_doc.get("harness_source_sha256") != harness_source_sha256():
         raise ValueError("harness source changed since planning; re-plan before executing")
-    if plan_doc.get("tools_sha256") != hashlib.sha256(json.dumps(schemas(), sort_keys=True).encode()).hexdigest() \
+    if plan_doc.get("tools_sha256") != suite_tools_sha256(suite_tasks(plan_doc["suite"]),
+                                                          plan_doc.get("surface", "api")) \
             or plan_doc.get("system_prompt_sha256") != hashlib.sha256(SYSTEM.encode()).hexdigest():
         raise ValueError("tool schemas or system prompt changed since planning")
     if plan_doc.get("suite_manifest_sha256") != manifest_sha256(plan_doc["suite"]):

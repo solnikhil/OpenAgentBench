@@ -201,16 +201,16 @@ class ReplayProvider:
         return copy.deepcopy(step["response_message"]), copy.deepcopy(step.get("usage"))
 
 
-def current_config(recorded_config=None):
+def current_config(recorded_config=None, task=None):
     """Fingerprints the current harness would send, for check_compatible."""
-    from harness.agent import loop, protocol, providers
+    from harness.agent import loop, providers
     config = {}
     system = getattr(loop, "SYSTEM", None)
     if isinstance(system, str):
         config["system_prompt_sha256"] = _sha256(system)
-    schemas = getattr(protocol, "schemas", None)
-    if callable(schemas):
-        config["tools_sha256"] = tools_sha256(schemas())
+    surface = (recorded_config or {}).get("surface") or "api"
+    profile = loop.task_profile(task) if task is not None else "core-v1"
+    config["tools_sha256"] = tools_sha256(loop.attempt_schemas(profile, surface))
     config["harness_source_sha256"] = loop.harness_source_sha256()
     if (recorded_config or {}).get("provider") == "local":
         # max_tokens is configurable per run (a budget's output bound) and is
@@ -264,7 +264,8 @@ def recording_path(directory, task, repeat_index):
 
 def record_attempt(task, model, output_dir, record_dir, repeat_index, base_url=None,
                    max_steps=None, timeout=600, batch_id=None, planned_repeats=None,
-                   suite_manifest_sha256=None, provider=None, budget=None):
+                   suite_manifest_sha256=None, provider=None, budget=None, surface="api",
+                   browser_factory=None):
     """Run one attempt through a RecordingProvider; returns the summary.
 
     Batch fields are forwarded to loop.run unchanged, so a recorded attempt
@@ -280,7 +281,8 @@ def record_attempt(task, model, output_dir, record_dir, repeat_index, base_url=N
     recorder.data["header"]["suite_manifest_sha256"] = suite_manifest_sha256
     summary = run(task, model, output_dir, base_url, max_steps, timeout, provider=recorder,
                   batch_id=batch_id, repeat_index=repeat_index, planned_repeats=planned_repeats,
-                  suite_manifest_sha256=suite_manifest_sha256, budget=budget)
+                  suite_manifest_sha256=suite_manifest_sha256, budget=budget, surface=surface,
+                  browser_factory=browser_factory)
     recorder.set_result(summary)
     recorder.finalize()
     return summary
@@ -310,7 +312,7 @@ def rerun(path, suite=None, output_dir=None, allow_incomplete=False):
         task = find_task(header.get("task_id"), suite)
         if task is None:
             raise IncompatibleRecording(f"task {header.get('task_id')!r} not found")
-        check_compatible(data, task, current_config(header.get("config")))
+        check_compatible(data, task, current_config(header.get("config"), task))
         provider = ReplayProvider(data, allow_incomplete=allow_incomplete)
     except (IncompatibleRecording, ReplayError, OSError, ValueError, TypeError, KeyError) as exc:
         return 2, {"recording": str(path), "result": "incompatible",
@@ -321,6 +323,7 @@ def rerun(path, suite=None, output_dir=None, allow_incomplete=False):
     if header.get("timeout_s") is not None:
         kwargs["timeout"] = header["timeout_s"]
     model = header.get("model") or "mock:reference"
+    kwargs["surface"] = (header.get("config") or {}).get("surface") or "api"
     if output_dir is None:
         # Keep replays out of runs/ by default so `report` never double-counts them.
         with tempfile.TemporaryDirectory() as directory:

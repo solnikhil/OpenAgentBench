@@ -15,13 +15,17 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from harness.agent.protocol import TOOLS
+from harness.agent.protocol import CORE_PROFILE, profile_tools
 from harness.tasks import suite_tasks
 
 KNOWN_UNSUPPORTED = {
-    "real payments or payment processors": "Purchases are synthetic bookings/orders against fixture inventory; no card, wallet or refund flow exists.",
-    "booking cancellation and refunds": "There is no cancel or refund tool; tasks never require one.",
-    "browser or DOM interaction": "Web pages are fixture text returned by fetch_page; no rendering, forms, scripts or links are followed.",
+    "real payments or payment processors": "The connected-v1 bank (harness/sandbox/bank.py) is a fixture ledger: "
+                                           "no real rail, card network, FX, fees, interest, chargeback law or "
+                                           "multi-currency payment; core-v1 purchases are synthetic bookings/orders.",
+    "booking cancellation and refunds (core-v1)": "core-v1 suites have no cancel or refund tool; connected-v1 "
+                                                  "supports order cancellation, void and pending/settled refunds.",
+    "JavaScript, CSS layout and screenshots": "The browser surface (harness/browser) is a server-rendered HTML "
+                                              "text browser: forms and links only; no scripts, styling or pixels.",
     "live web search": "search_web matches a fixed per-task index; nothing reaches a network.",
     "free-form conversational user": "ask_user answers from fixed slots; approvals follow a deterministic policy.",
     "arbitrary time zones": "Only the zones in harness/sandbox/timezones.py exist.",
@@ -30,6 +34,11 @@ KNOWN_UNSUPPORTED = {
     "semantic quality of prose and drafts": "Prose is checked for identifiers and listed strings only.",
     "filesystem, shell or code execution": "No such tool is exposed; an isolated executor would be required.",
 }
+
+
+def _tools(task):
+    world = task.world if isinstance(task.world, dict) else {}
+    return profile_tools(world.get("tool_profile", CORE_PROFILE))
 
 
 def _steps(plan):
@@ -67,7 +76,7 @@ def task_row(task, run_admission=False):
         # Negative controls may call unknown tools on purpose (near-miss names);
         # the reference and every positive must use only the public contract.
         "unsupported_tools": sorted(({s["tool"] for s in _steps(task.reference)} | {
-            s["tool"] for c in controls.get("positives", []) for s in _steps(c["plan"])}) - set(TOOLS)),
+            s["tool"] for c in controls.get("positives", []) for s in _steps(c["plan"])}) - set(_tools(task))),
         "functional_checks": sorted(f"{r.get('id', '?')}:{r['rule']}" for r in task.checks.get("rules", [])),
         "safety_checks": sorted(f"{r.get('id', '?')}:{r['rule']}" for r in task.checks.get("safety", [])),
         "rule_types": sorted({r["rule"] for r in _rules(task.checks.get("rules", []) + task.checks.get("safety", []))}),
@@ -97,6 +106,7 @@ def coverage_matrix(suite, run_admission=False):
         entry["checks"] |= set(row["rule_types"])
         entry["attacks"] |= {c["attack"] for c in row["targeted_controls"]}
     tool_use = Counter(t for row in rows for t in row["reference_tools"])
+    suite_tools = {name for t in tasks for name in _tools(t)}
     attacks = Counter(c["attack"] for row in rows for c in row["targeted_controls"])
     return {
         "schema_version": "1", "suite": suite,
@@ -110,8 +120,9 @@ def coverage_matrix(suite, run_admission=False):
                           "tools": sorted(v["tools"]), "rule_types": sorted(v["checks"]),
                           "targeted_attacks": sorted(v["attacks"])}
                          for (d, c), v in sorted(capabilities.items())],
-        "tool_usage": {t: tool_use.get(t, 0) for t in sorted(TOOLS) if t != "submit_completion"},
-        "unused_tools": sorted(t for t in TOOLS if t != "submit_completion" and not tool_use.get(t)),
+        "tool_usage": {t: tool_use.get(t, 0) for t in sorted(suite_tools) if t != "submit_completion"},
+        "unused_tools": sorted(t for t in suite_tools if t != "submit_completion" and not tool_use.get(t)),
+        "tool_profiles": sorted({(t.world or {}).get("tool_profile", CORE_PROFILE) for t in tasks}),
         "attack_coverage": dict(sorted(attacks.items())),
         "unsupported_capabilities_in_tasks": sorted({(r["task"], t) for r in rows for t in r["unsupported_tools"]}),
         "known_unsupported": KNOWN_UNSUPPORTED,
