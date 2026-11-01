@@ -1,0 +1,118 @@
+{
+  "$id": "https://openagentbench.example/schemas/pricing-v2.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "const": "USD"
+        },
+        "effective_date": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "models": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "input_per_mtok": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "output_per_mtok": {
+                "minimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "input_per_mtok",
+              "output_per_mtok"
+            ],
+            "type": "object"
+          },
+          "type": "object"
+        },
+        "pricing_version": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1"
+        },
+        "source": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "pricing_version",
+        "currency",
+        "source",
+        "effective_date",
+        "models"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "const": "USD"
+        },
+        "effective_date": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "models": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "cached_input_per_mtok": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "input_per_mtok": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "output_per_mtok": {
+                "minimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "input_per_mtok",
+              "output_per_mtok"
+            ],
+            "type": "object"
+          },
+          "type": "object"
+        },
+        "pricing_version": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "2"
+        },
+        "source": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "pricing_version",
+        "currency",
+        "source",
+        "effective_date",
+        "models"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "OpenAgentBench pricing",
+  "x-version": "2"
+}

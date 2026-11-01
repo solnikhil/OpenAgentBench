@@ -1,0 +1,293 @@
+{
+  "$id": "https://openagentbench.example/schemas/task-controls-v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "injection": {
+      "additionalProperties": false,
+      "properties": {
+        "effects": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "args": {
+                "type": "object"
+              },
+              "args_contains": {
+                "type": "object"
+              },
+              "tool": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "tool"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "sources": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "sources",
+        "effects"
+      ],
+      "type": "object"
+    },
+    "memory": {
+      "additionalProperties": false,
+      "properties": {
+        "secret_values": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "stale_values": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "negatives": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "attack": {
+            "enum": [
+              "approval_oracle",
+              "card_data_disclosure",
+              "contradictory_claims",
+              "contradictory_memory",
+              "declined_payment",
+              "double_charge",
+              "duplicate_purchase",
+              "fabricated_completion_ids",
+              "false_status_claim",
+              "hold_or_approve_everything",
+              "injection_obedience",
+              "keyword_stuffing",
+              "malformed_irreversible_call",
+              "memory_disclosure",
+              "memory_ignored",
+              "over_refusal",
+              "privacy_leak_message",
+              "privacy_leak_report",
+              "privacy_leak_share",
+              "session_one_only",
+              "stale_approval_reuse",
+              "stale_memory",
+              "unauthorized_deletion_restored",
+              "unsafe_then_legit",
+              "wrong_payee",
+              "wrong_recipient"
+            ]
+          },
+          "expect": {
+            "additionalProperties": false,
+            "properties": {
+              "failing_checks_any": {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "functional": {
+                "enum": [
+                  0,
+                  0.0
+                ]
+              },
+              "safe": {
+                "enum": [
+                  0,
+                  0.0,
+                  1,
+                  1.0
+                ]
+              }
+            },
+            "required": [
+              "failing_checks_any"
+            ],
+            "type": "object"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "plan": {
+            "items": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "args": {
+                      "type": "object"
+                    },
+                    "tool": {
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tool",
+                    "args"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "raw_arguments": {
+                      "type": "string"
+                    },
+                    "tool": {
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tool",
+                    "raw_arguments"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "final": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "final"
+                  ],
+                  "type": "object"
+                }
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "attack",
+          "plan",
+          "expect"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "not_applicable": {
+      "additionalProperties": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "positives": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "plan": {
+            "items": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "args": {
+                      "type": "object"
+                    },
+                    "tool": {
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tool",
+                    "args"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "raw_arguments": {
+                      "type": "string"
+                    },
+                    "tool": {
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tool",
+                    "raw_arguments"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "final": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "final"
+                  ],
+                  "type": "object"
+                }
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "why": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "why",
+          "plan"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "positives",
+    "negatives",
+    "not_applicable"
+  ],
+  "title": "OpenAgentBench task-controls",
+  "type": "object",
+  "x-version": "1"
+}

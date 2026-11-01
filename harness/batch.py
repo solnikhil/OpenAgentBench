@@ -18,7 +18,8 @@ BATCH_SCHEMA_VERSION = "1"
 # An attempt that ends with one of these stops the whole batch: the remaining
 # planned attempts are recorded as not_run, never silently dropped.
 BATCH_STOP_STATUSES = frozenset({"budget_stopped", "budget_unverifiable"})
-ROOT = Path(__file__).resolve().parents[1]
+from harness.paths import data_root  # noqa: E402
+ROOT = data_root()
 _BATCH_KWARGS = ("batch_id", "repeat_index", "planned_repeats", "suite_manifest_sha256")
 
 

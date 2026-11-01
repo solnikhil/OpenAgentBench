@@ -169,6 +169,9 @@ def main(argv=None):
                    help="Run the engine in-process (no containment; portable validation only).")
     p.add_argument("--out", type=Path)
     p = commands.add_parser("isolation-probe", help="Run the browser containment probes and print the report.")
+    p = commands.add_parser("schemas", help="Write or check the published JSON Schemas (harness/schemas).")
+    p.add_argument("--write", action="store_true")
+    p = commands.add_parser("validate-schemas", help="Validate every committed task, manifest and pilot file.")
     p = commands.add_parser("coverage", help="Capability coverage matrix for a suite.")
     p.add_argument("--suite", required=True)
     p.add_argument("--out", type=Path)
@@ -200,6 +203,20 @@ def main(argv=None):
             return 130
         print(json.dumps(result))
         return 0 if all(m["status"] == "completed" for m in result["models"]) else 2
+    if args.command == "schemas":
+        from harness import schema
+        if args.write:
+            print(json.dumps({"written": schema.write_all()}))
+            return 0
+        stale = schema.check_all()
+        print(json.dumps({"ok": not stale, "stale": stale}))
+        return 0 if not stale else 1
+    if args.command == "validate-schemas":
+        from harness import schema
+        from harness.tasks import ROOT
+        result = schema.validate_repository(ROOT)
+        print(json.dumps(result))
+        return 0 if result["ok"] else 1
     if args.command == "isolation-probe":
         from harness.browser.isolation import IsolationUnavailable, run_probes
         try:

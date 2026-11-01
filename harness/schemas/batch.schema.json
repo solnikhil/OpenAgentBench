@@ -1,0 +1,116 @@
+{
+  "$id": "https://openagentbench.example/schemas/batch-v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "attempts": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "repeat_index": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "run_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "task_id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "repeat_index",
+          "status"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "batch_id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "finished_at": {
+      "type": "string"
+    },
+    "model": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "planned": {
+      "items": {
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "repeats": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "resumed_at": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "retry_policy": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1"
+    },
+    "status": {
+      "enum": [
+        "running",
+        "completed",
+        "incomplete",
+        "interrupted",
+        "budget_stopped"
+      ]
+    },
+    "stop_reason": {
+      "type": "string"
+    },
+    "suite": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "suite_manifest_sha256": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "batch_id",
+    "suite",
+    "model",
+    "repeats",
+    "planned",
+    "status",
+    "attempts"
+  ],
+  "title": "OpenAgentBench batch",
+  "type": "object",
+  "x-version": "1"
+}

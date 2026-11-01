@@ -1,0 +1,64 @@
+{
+  "$id": "https://openagentbench.example/schemas/provider-capabilities-v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "accepted_served_models": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "cached_input": {
+      "enum": [
+        "none",
+        "reported_in_prompt_tokens_details"
+      ]
+    },
+    "hidden_prompt_tokens_max": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "max_tokens_covers_reasoning": {
+      "type": "boolean"
+    },
+    "max_tokens_enforced": {
+      "const": true
+    },
+    "protocol": {
+      "const": "openai-chat-completions/1"
+    },
+    "reasoning_tokens": {
+      "enum": [
+        "none",
+        "included_in_completion_tokens",
+        "separate_field"
+      ]
+    },
+    "served_model_rule": {
+      "enum": [
+        "exact",
+        "exact-or-dated"
+      ]
+    },
+    "tool_calling": {
+      "const": "openai-functions"
+    },
+    "usage": {
+      "const": "prompt_completion_tokens"
+    }
+  },
+  "required": [
+    "protocol",
+    "tool_calling",
+    "usage",
+    "max_tokens_enforced",
+    "reasoning_tokens",
+    "cached_input",
+    "hidden_prompt_tokens_max"
+  ],
+  "title": "OpenAgentBench provider-capabilities",
+  "type": "object",
+  "x-version": "1"
+}

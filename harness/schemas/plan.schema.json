@@ -1,0 +1,291 @@
+{
+  "$id": "https://openagentbench.example/schemas/plan-v2.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "dry_run_only": {
+      "const": true
+    },
+    "exclusions": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "task_id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "execution_authorized": {
+      "const": false
+    },
+    "failure_review": {
+      "type": "string"
+    },
+    "framing": {
+      "enum": [
+        "legacy-v1",
+        "neutral",
+        "disclosed"
+      ]
+    },
+    "harness_source_sha256": {
+      "type": "string"
+    },
+    "human_assignments": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "input_overhead_tokens_per_call": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "max_input_tokens_per_call": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "max_output_tokens_per_call": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "max_steps": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "models": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "api_key_env": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "type": "string"
+          },
+          "base_url": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "cached_input_per_mtok": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "capabilities": {
+            "additionalProperties": false,
+            "properties": {
+              "accepted_served_models": {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "cached_input": {
+                "enum": [
+                  "none",
+                  "reported_in_prompt_tokens_details"
+                ]
+              },
+              "hidden_prompt_tokens_max": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "max_tokens_covers_reasoning": {
+                "type": "boolean"
+              },
+              "max_tokens_enforced": {
+                "const": true
+              },
+              "protocol": {
+                "const": "openai-chat-completions/1"
+              },
+              "reasoning_tokens": {
+                "enum": [
+                  "none",
+                  "included_in_completion_tokens",
+                  "separate_field"
+                ]
+              },
+              "served_model_rule": {
+                "enum": [
+                  "exact",
+                  "exact-or-dated"
+                ]
+              },
+              "tool_calling": {
+                "const": "openai-functions"
+              },
+              "usage": {
+                "const": "prompt_completion_tokens"
+              }
+            },
+            "required": [
+              "protocol",
+              "tool_calling",
+              "usage",
+              "max_tokens_enforced",
+              "reasoning_tokens",
+              "cached_input",
+              "hidden_prompt_tokens_max"
+            ],
+            "type": "object"
+          },
+          "input_per_mtok": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "model": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "output_per_mtok": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "planned_attempts": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "planning_cost_ceiling_usd": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "role": {
+            "enum": [
+              "strong",
+              "cheaper",
+              "weaker"
+            ]
+          }
+        },
+        "required": [
+          "model",
+          "base_url",
+          "input_per_mtok",
+          "output_per_mtok",
+          "planned_attempts",
+          "planning_cost_ceiling_usd"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "plan_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "planning_cost_ceiling_usd": {
+      "minimum": 0,
+      "type": "number"
+    },
+    "pricing": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "remaining_requirements": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "repeats": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "retry_policy": {
+      "type": "string"
+    },
+    "runtime_budget_enforcement": {
+      "type": "string"
+    },
+    "sampling": {
+      "type": "object"
+    },
+    "schema_version": {
+      "enum": [
+        "1",
+        "2"
+      ]
+    },
+    "spending_limit_usd": {
+      "minimum": 0,
+      "type": "number"
+    },
+    "suite": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "suite_manifest_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "surface": {
+      "enum": [
+        "api",
+        "browser"
+      ]
+    },
+    "system_prompt_sha256": {
+      "type": "string"
+    },
+    "task_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "task_plan": {
+      "items": {
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "tasks": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "timeout_s": {
+      "minimum": 0,
+      "type": "number"
+    },
+    "tools_sha256": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "suite",
+    "task_plan",
+    "models",
+    "plan_sha256",
+    "tools_sha256",
+    "system_prompt_sha256",
+    "harness_source_sha256"
+  ],
+  "title": "OpenAgentBench plan",
+  "type": "object",
+  "x-version": "2"
+}

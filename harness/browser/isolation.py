@@ -286,7 +286,8 @@ def run_probes(limits=LIMITS):
     listener.bind(("127.0.0.1", 0))
     listener.listen(1)
     os.chmod(attempt, 0o700)
-    args = {"checkout": str(REPO_ROOT), "tasks": str(REPO_ROOT / "tasks"), "home": str(Path.home()),
+    from harness.paths import data_root
+    args = {"checkout": str(REPO_ROOT), "tasks": str(data_root() / "tasks"), "home": str(Path.home()),
             "other_attempt": str(other), "host_port": listener.getsockname()[1],
             "supervisor_pid": os.getpid(), "fork_attempts": limits["processes"] * 2}
     python = sandbox_python()

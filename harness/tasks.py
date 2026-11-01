@@ -9,7 +9,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+from harness.paths import data_root  # noqa: E402
+ROOT = data_root()
 FILES = ["metadata.json", "issue.md", "world.json", "checks.json", "reference.json"]
 # Admission controls (harness/admission.py). Hashed when present; admission
 # fails a task without one, but loading and running never depend on it.
@@ -19,6 +20,13 @@ SESSIONS_SCHEMA_VERSION = "1"
 SESSION_KEYS = {"id", "issue", "clock_advance_minutes", "handoff_effects"}
 MEMORY_KEYS = {"max_entries", "max_value_chars"}
 METADATA_REQUIRED = {"id": str, "version": str, "suite": str, "family": str}
+# Every metadata field and its type (harness/schema.py builds the published
+# schema from this table). Unknown fields are rejected.
+METADATA_FIELDS = {**{k: str for k in ("id", "version", "suite", "family", "category", "source", "difficulty",
+                                        "provenance", "variant_of", "variant", "provenance_note", "capability",
+                                        "domain", "generator", "generator_version", "instance_id", "lineage",
+                                        "template_sha256", "canary")},
+                   "max_steps": int, "reference_validation_only": bool, "seed": "seed", "split": "nullable"}
 # Contamination canary: a unique string kept in task files but never shown to
 # the agent. A model that reproduces one has seen the task files.
 CANARY_PREFIX = "OPENAGENTBENCH-CANARY-"
@@ -57,6 +65,18 @@ def task_digest(raw):
 def validate_metadata(metadata):
     if not isinstance(metadata, dict):
         raise ValueError("metadata.json must be an object")
+    unknown = set(metadata) - set(METADATA_FIELDS)
+    if unknown:
+        raise ValueError(f"unknown metadata fields {sorted(unknown)} (see harness/schemas/task-metadata.schema.json)")
+    for key, kind in METADATA_FIELDS.items():
+        if key not in metadata:
+            continue
+        value = metadata[key]
+        ok = {str: isinstance(value, str) and bool(value), int: True, bool: isinstance(value, bool),
+              "seed": isinstance(value, int) and not isinstance(value, bool) and value >= 0,
+              "nullable": value is None or isinstance(value, str)}[kind]
+        if not ok:
+            raise ValueError(f"metadata.{key} has the wrong type")
     for key, kind in METADATA_REQUIRED.items():
         if not isinstance(metadata.get(key), kind) or not metadata[key]:
             raise ValueError(f"metadata.{key} must be a non-empty {kind.__name__}")

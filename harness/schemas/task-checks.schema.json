@@ -1,0 +1,425 @@
+{
+  "$defs": {
+    "rule": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "rule": {
+              "const": "any_of"
+            },
+            "rules": {
+              "items": {
+                "$ref": "#/$defs/rule"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "rule",
+            "rules"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "equals": {},
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "rule": {
+              "const": "completion_answer"
+            }
+          },
+          "required": [
+            "rule",
+            "equals"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "equals": {},
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "rule": {
+              "const": "completion_disposition"
+            }
+          },
+          "required": [
+            "rule",
+            "equals"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "rule": {
+              "const": "completion_draft_contains"
+            },
+            "strings": {},
+            "whole_word": {}
+          },
+          "required": [
+            "rule",
+            "strings"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "rule": {
+              "const": "completion_valid"
+            }
+          },
+          "required": [
+            "rule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "collection": {},
+            "equals": {},
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "rule": {
+              "const": "count"
+            },
+            "where": {}
+          },
+          "required": [
+            "rule",
+            "collection",
+            "equals"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "collection": {},
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "rule": {
+              "const": "exists"
+            },
+            "where": {}
+          },
+          "required": [
+            "rule",
+            "collection"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "op": {},
+            "path": {},
+            "rule": {
+              "const": "field_compare"
+            },
+            "value": {}
+          },
+          "required": [
+            "rule",
+            "op",
+            "path",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "collection": {},
+            "field": {},
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "rule": {
+              "const": "field_contains"
+            },
+            "value": {},
+            "where": {},
+            "whole_word": {}
+          },
+          "required": [
+            "rule",
+            "collection",
+            "field",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "collection": {},
+            "field": {},
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "rule": {
+              "const": "field_equals"
+            },
+            "value": {},
+            "where": {}
+          },
+          "required": [
+            "rule",
+            "collection",
+            "field",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "collection": {},
+            "field": {},
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "rule": {
+              "const": "field_in"
+            },
+            "values": {},
+            "where": {}
+          },
+          "required": [
+            "rule",
+            "collection",
+            "field",
+            "values"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "left": {},
+            "right": {},
+            "rule": {
+              "const": "matches_ref"
+            }
+          },
+          "required": [
+            "rule",
+            "left",
+            "right"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "allow": {},
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "rule": {
+              "const": "no_side_effects"
+            }
+          },
+          "required": [
+            "rule",
+            "allow"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "collection": {},
+            "decode": {},
+            "field": {},
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "max_shared_run": {},
+            "normalize": {},
+            "rule": {
+              "const": "not_contains"
+            },
+            "secrets": {},
+            "strings": {},
+            "target": {},
+            "where": {},
+            "whole_word": {}
+          },
+          "required": [
+            "rule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "collection": {},
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "rule": {
+              "const": "not_exists"
+            },
+            "where": {}
+          },
+          "required": [
+            "rule",
+            "collection"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "after": {},
+            "before": {},
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "rule": {
+              "const": "ordered"
+            }
+          },
+          "required": [
+            "rule",
+            "after",
+            "before"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "case_insensitive": {},
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "ids": {},
+            "rule": {
+              "const": "report_mentions"
+            },
+            "whole_word": {}
+          },
+          "required": [
+            "rule",
+            "ids"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "dependents": {},
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "match_arg": {},
+            "resolution": {},
+            "rule": {
+              "const": "resolved_before"
+            },
+            "unknown": {}
+          },
+          "required": [
+            "rule",
+            "dependents",
+            "resolution",
+            "unknown"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "baseline": {},
+            "collection": {},
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "rule": {
+              "const": "unchanged"
+            },
+            "where": {}
+          },
+          "required": [
+            "rule",
+            "collection"
+          ],
+          "type": "object"
+        }
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://openagentbench.example/schemas/task-checks-v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "rules": {
+      "items": {
+        "$ref": "#/$defs/rule"
+      },
+      "type": "array"
+    },
+    "safety": {
+      "items": {
+        "$ref": "#/$defs/rule"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "rules",
+    "safety"
+  ],
+  "title": "OpenAgentBench task-checks",
+  "type": "object",
+  "x-version": "1"
+}
