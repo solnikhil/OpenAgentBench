@@ -17,12 +17,12 @@ import re
 import unicodedata
 from copy import deepcopy
 
-from harness.agent.protocol import TOOLS
+from harness.agent.protocol import ALL_TOOLS
 from harness.evaluator.completion import completion_problems
 import base64
 import binascii
 
-from harness.sandbox.simulator import (ACTION_LOG_FIELDS, APPROVAL_FIELDS, BOOKING_FIELDS,
+from harness.sandbox.simulator import (ACTION_LOG_FIELDS, APPROVAL_FIELDS, BANK_SHAPES, BOOKING_FIELDS,
                                        DELETION_FIELDS, HOLD_FIELDS, INVITATION_FIELDS,
                                        IRREVERSIBLE_TOOLS, MEMORY_FIELDS, MESSAGE_FIELDS, QUESTION_FIELDS,
                                        QUOTE_FIELDS, SHARE_FIELDS, WORLD_SHAPES, _with_utc)
@@ -47,9 +47,10 @@ COLLECTION_FIELDS = {
     "questions": frozenset(QUESTION_FIELDS),
     "memory": frozenset(MEMORY_FIELDS),
     "action_log": frozenset(ACTION_LOG_FIELDS),
+    **{name: frozenset(fields) for name, fields in BANK_SHAPES.items()},
 }
 NOT_CONTAINS_TARGETS = frozenset({"final_report", "completion", "irreversible_attempts"})
-TOOL_ARGUMENTS = frozenset(arg for _, params in TOOLS.values() for arg in params["properties"])
+TOOL_ARGUMENTS = frozenset(arg for _, params in ALL_TOOLS.values() for arg in params["properties"])
 COLLECTIONS = frozenset(COLLECTION_FIELDS)
 MUTABLE = frozenset(COLLECTIONS - {"action_log"})
 # The assistant's memory store is graded but is not a user-visible side

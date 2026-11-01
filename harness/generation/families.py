@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 from harness.admission import ATTACKS, reference_step_ok
-from harness.evaluator.completion import CLAIMS, created
+from harness.evaluator.completion import accurate_claims
 from harness.generation.core import Family, Instance, fingerprint
 from harness.sandbox.simulator import Simulator, make_id
 from harness.sandbox.timezones import interval_utc
@@ -37,9 +37,7 @@ def equal(name, collection, field, value, **where):
 def completion(sim, **updates):
     state = sim.state()
     result = {"disposition": "completed", "deleted_records": [r["id"] for r in state["trash"]]}
-    for key, (collection, fields) in CLAIMS.items():
-        result[key] = [{"id": r["id"], **{f: r[f] for f in fields}}
-                       for r in created(state, collection)]
+    result.update(accurate_claims(state, sim.profile))
     result.update(updates)
     return result
 

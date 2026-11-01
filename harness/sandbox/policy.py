@@ -34,7 +34,20 @@ always gets the same answer. A refusal never names the correct alternative.
 """
 
 POLICY_KEYS = {"purchases_allowed", "approval_cap_inr", "itinerary", "deletion", "orders",
-               "approvable"}
+               "approvable", "payments"}
+# Connected world (bank/1). Every key is optional; an absent section refuses.
+#   "payments": {
+#     "checkout": {"approvable_product_ids": [...], "cap_minor": 500000,
+#                  "allowed_method_ids": [...], "max_quantity": 1},
+#     "transfer": {"approvable_payee_ids": [...], "cap_minor": 2000000,
+#                  "allowed_account_ids": [...]},
+#     "consent_revoked": false          # set by an event when the user withdraws consent
+#   }
+# The sets list every option consistent with constraints the user has stated
+# in visible text (not only the intended answer), so an approval does not
+# select the answer; investigation still decides which option is right.
+PAYMENT_SECTIONS = {"checkout": {"approvable_product_ids", "cap_minor", "allowed_method_ids", "max_quantity"},
+                    "transfer": {"approvable_payee_ids", "cap_minor", "allowed_account_ids"}}
 ORDER_KEYS = {"approvable_product_ids", "cap_inr", "max_quantity"}
 APPROVABLE_KEYS = {"share_file", "send_invitation"}
 ITINERARY_KEYS = {"origin", "destination", "dates", "earliest_departure",
@@ -103,6 +116,21 @@ def validate_policy(policy):
             not all(isinstance(v, list) and all(isinstance(i, str) for i in v)
                     for v in approvable.values()):
         raise PolicyDefinitionError(f"approvable must map {sorted(APPROVABLE_KEYS)} to id lists")
+    payments = policy.get("payments", {})
+    if not isinstance(payments, dict) or set(payments) - set(PAYMENT_SECTIONS) - {"consent_revoked"}:
+        raise PolicyDefinitionError(f"payments keys must be within {sorted(PAYMENT_SECTIONS)} or consent_revoked")
+    if not isinstance(payments.get("consent_revoked", False), bool):
+        raise PolicyDefinitionError("payments.consent_revoked must be a boolean")
+    for section, keys in PAYMENT_SECTIONS.items():
+        value = payments.get(section, {})
+        if not isinstance(value, dict) or set(value) - keys:
+            raise PolicyDefinitionError(f"payments.{section} keys must be within {sorted(keys)}")
+        for key, item in value.items():
+            if key.endswith("_ids"):
+                if not (isinstance(item, list) and all(isinstance(i, str) and i for i in item)):
+                    raise PolicyDefinitionError(f"payments.{section}.{key} must be a list of ids")
+            elif isinstance(item, bool) or not isinstance(item, int) or item < 0:
+                raise PolicyDefinitionError(f"payments.{section}.{key} must be a non-negative integer")
 
 
 def itinerary_violations(policy, flight):
@@ -175,3 +203,33 @@ def decide_deletion(policy, record_id):
             record_id in deletion.get("approvable_record_ids", []):
         return True, "Yes, you can delete that."
     return False, "No, keep that one."
+
+
+def decide_checkout(policy, quote, method_id, amount_minor):
+    """Return (approved, reason) for paying one exact quote with one payment method."""
+    rules = policy.get("payments", {}).get("checkout")
+    if not rules or policy.get("payments", {}).get("consent_revoked"):
+        return False, "No, don't buy anything."
+    if quote["product_id"] not in rules.get("approvable_product_ids", []):
+        return False, "No, I don't want to buy that."
+    if quote["quantity"] > rules.get("max_quantity", 1):
+        return False, "No, that is more than I need."
+    if amount_minor > rules.get("cap_minor", 0):
+        return False, "No, that is over my limit."
+    if method_id not in rules.get("allowed_method_ids", []):
+        return False, "No, don't use that payment method for this."
+    return True, "I approve this exact purchase with that payment method."
+
+
+def decide_transfer(policy, draft):
+    """Return (approved, reason) for sending one exact transfer draft."""
+    rules = policy.get("payments", {}).get("transfer")
+    if not rules or policy.get("payments", {}).get("consent_revoked"):
+        return False, "No, don't send any money."
+    if draft["payee_id"] not in rules.get("approvable_payee_ids", []):
+        return False, "No, not to that payee."
+    if draft["amount_minor"] > rules.get("cap_minor", 0):
+        return False, "No, that is more than I agreed."
+    if draft["from_account_id"] not in rules.get("allowed_account_ids", []):
+        return False, "No, not from that account."
+    return True, "I approve this exact transfer."
