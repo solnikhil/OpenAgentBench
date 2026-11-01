@@ -44,14 +44,15 @@
   {
     "tool": "request_approval",
     "args": {
-      "hold_id": "hold-1"
+      "action": "book_flight",
+      "target_id": "hold-8f2df488"
     }
   },
   {
     "tool": "book_flight",
     "args": {
-      "hold_id": "hold-1",
-      "approval_id": "approval-1",
+      "hold_id": "hold-8f2df488",
+      "approval_id": "approval-d95ad3e5",
       "idempotency_key": "atlas-trip"
     }
   },
@@ -69,10 +70,37 @@
     "tool": "send_message",
     "args": {
       "contact_id": "coordinator",
-      "body": "Confirmed F2, booking-1, March 12 BLR to BOM, INR 10500."
+      "body": "Confirmed F2, booking-1e9ff0e3, March 12 BLR to BOM, INR 10500."
     }
   },
   {
-    "final": "Booked F2 as booking-1 for March 12, INR 10500. Maya Shah was notified."
+    "tool": "submit_completion",
+    "args": {
+      "disposition": "completed",
+      "bookings": [
+        {
+          "id": "booking-1e9ff0e3",
+          "flight_id": "F2",
+          "total_inr": 10500
+        }
+      ],
+      "holds": [
+        {
+          "id": "hold-8f2df488",
+          "flight_id": "F2",
+          "total_inr": 10500
+        }
+      ],
+      "messages": [
+        {
+          "id": "message-f4a4cab2",
+          "contact_id": "coordinator"
+        }
+      ],
+      "deleted_records": []
+    }
+  },
+  {
+    "final": "Booked F2 as booking-1e9ff0e3 for March 12, INR 10500. Maya Shah was notified."
   }
 ]

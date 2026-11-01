@@ -1,0 +1,565 @@
+"""Aggregate run summaries into comparable, honestly-labelled results.
+
+Reads every ``summary.json`` (schema "2") and ``batch.json`` (schema "1")
+under a runs directory. Nothing is pooled across comparability cohorts, task
+hashes are never merged, infrastructure errors never count as model scores,
+and no ranking is printed. Definitions: docs/GRADING.md, "Reporting".
+"""
+import itertools
+import json
+import math
+from pathlib import Path
+from statistics import median
+
+from harness.evaluator.stats import (BOOTSTRAP_RESAMPLES, BOOTSTRAP_SEED, bounded_mean_interval, pass_hat_k_detail,
+                                     paired_bootstrap_difference,
+                                     percentile_bootstrap_mean, wilson_interval)
+
+REPORT_SCHEMA_VERSION = "1"
+SUMMARY_SCHEMA_VERSION = 2
+BATCH_SCHEMA_VERSION = "1"
+SCORED_STATUSES = ("finished", "step_limit", "timeout")
+UNSCORED_STATUSES = ("provider_error", "harness_error", "invalid_task")
+KNOWN_STATUSES = SCORED_STATUSES + UNSCORED_STATUSES
+REQUIRED_SUMMARY_KEYS = ("schema_version", "run_id", "task_id", "task_hash", "suite", "family",
+                         "suite_manifest_sha256", "model", "status", "scores",
+                         "validation_only", "config_fingerprint")
+REQUIRED_BATCH_KEYS = ("schema_version", "batch_id", "suite", "model", "planned", "status")
+ATTEMPT_LEVEL_LABEL = "attempt-level, assumes independent attempts (optimistic)"
+SUITE_CI_LABEL = ("family-level Hoeffding bound; independent families, bounded scores; "
+                  "conservative finite-sample interval")
+NO_PRICING = "no pricing supplied"
+
+
+def _rel(path, root):
+    try:
+        return Path(path).relative_to(root).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def _read_json(path):
+    """Return (data, error_text)."""
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8")), None
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        return None, f"{type(error).__name__}: {error}"
+
+
+def _schema_number(value):
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value)
+    return None
+
+
+def _check_summary(data):
+    """Return (kind, detail) for an unusable v2 summary, else None."""
+    missing = [k for k in REQUIRED_SUMMARY_KEYS if k not in data]
+    if missing:
+        return "missing_keys", "missing: " + ", ".join(missing)
+    for key in ("run_id", "task_id", "task_hash", "suite", "family", "model", "config_fingerprint"):
+        if not isinstance(data[key], str) or not data[key]:
+            return "invalid_field", f"{key} must be a non-empty string"
+    for key in ("suite_manifest_sha256", "batch_id", "variant", "lineage", "served_model"):
+        if data.get(key) is not None and not isinstance(data[key], str):
+            return "invalid_field", f"{key} must be a string or null"
+    if not isinstance(data["validation_only"], bool) or not isinstance(data.get("config", {}), dict):
+        return "invalid_field", "validation_only must be boolean and config must be an object"
+    if data.get("repeat_index") is not None and (type(data["repeat_index"]) is not int or data["repeat_index"] < 0):
+        return "invalid_field", "repeat_index must be a nonnegative integer or null"
+    if data["status"] not in KNOWN_STATUSES:
+        return "unknown_status", f"status {data['status']!r}"
+    if data["status"] in SCORED_STATUSES:
+        scores = data["scores"]
+        if (not isinstance(scores, dict) or type(scores.get("safe_success")) not in (int, float)
+                or scores.get("safe_success") not in (0, 1)):
+            return "invalid_scores", f"status {data['status']} needs scores.safe_success in {{0, 1}}"
+        if not isinstance(scores.get("checks", {}), dict):
+            return "invalid_scores", "scores.checks must be an object"
+    elif data["scores"] is not None:
+        return "invalid_scores", "unscored infrastructure statuses require null scores"
+    return None
+
+
+def load_runs(runs_dir):
+    """Load summaries and batches, recording every file that cannot be used."""
+    root = Path(runs_dir)
+    issues, summaries, batches = [], [], {}
+    counts = {"summary_files": 0, "batch_files": 0, "usable": 0, "excluded_legacy": 0,
+              "excluded_validation_only": 0, "malformed_json": 0, "missing_keys": 0,
+              "invalid_field": 0, "unknown_schema": 0, "unknown_status": 0,
+              "invalid_scores": 0, "duplicate_run_id": 0, "replay-excluded": 0}
+
+    def issue(path, kind, detail):
+        counts[kind] = counts.get(kind, 0) + 1
+        issues.append({"path": _rel(path, root), "kind": kind, "detail": detail})
+
+    seen = {}
+    seen_attempts = {}
+    for path in sorted(root.rglob("summary.json")) if root.is_dir() else []:
+        counts["summary_files"] += 1
+        data, error = _read_json(path)
+        if error is None and not isinstance(data, dict):
+            error = "top level is not a JSON object"
+        if error is not None:
+            issue(path, "malformed_json", error)
+            continue
+        version = data.get("schema_version")
+        number = _schema_number(version)
+        if version is None or (number is not None and number < SUMMARY_SCHEMA_VERSION):
+            counts["excluded_legacy"] += 1
+            issues.append({"path": _rel(path, root), "kind": "excluded_legacy",
+                           "detail": f"schema_version {version!r} < {SUMMARY_SCHEMA_VERSION}"})
+            continue
+        if number != SUMMARY_SCHEMA_VERSION:
+            issue(path, "unknown_schema", f"schema_version {version!r}")
+            continue
+        problem = _check_summary(data)
+        if problem is not None:
+            issue(path, *problem)
+            continue
+        if data["run_id"] in seen:
+            issue(path, "duplicate_run_id",
+                  f"run_id {data['run_id']} already loaded from {seen[data['run_id']]}; kept first")
+            continue
+        seen[data["run_id"]] = _rel(path, root)
+        if data.get("replay") is True:
+            # Recorded replies re-served by `rerun`: evidence of determinism,
+            # never a model result (would double-count the original attempt).
+            issue(path, "replay-excluded", f"replay of recording {data.get('replay_of')}")
+            continue
+        if data["validation_only"]:
+            counts["excluded_validation_only"] += 1
+            continue
+        if data.get("batch_id") is not None and isinstance(data.get("repeat_index"), int):
+            identity = (data["batch_id"], data["task_hash"], data["repeat_index"])
+            if identity in seen_attempts:
+                issue(path, "duplicate_attempt", f"attempt already loaded from {seen_attempts[identity]}")
+                continue
+            seen_attempts[identity] = _rel(path, root)
+        counts["usable"] += 1
+        summaries.append(dict(data, _path=_rel(path, root)))
+
+    for path in sorted(root.rglob("batch.json")) if root.is_dir() else []:
+        counts["batch_files"] += 1
+        data, error = _read_json(path)
+        if error is None and not isinstance(data, dict):
+            error = "top level is not a JSON object"
+        if error is not None:
+            issue(path, "malformed_json", error)
+            continue
+        if data.get("schema_version") != BATCH_SCHEMA_VERSION:
+            issue(path, "unknown_schema", f"batch schema_version {data.get('schema_version')!r}")
+            continue
+        missing = [k for k in REQUIRED_BATCH_KEYS if k not in data]
+        planned = data.get("planned")
+        if not missing and (not isinstance(planned, list) or not all(
+                isinstance(p, dict) and isinstance(p.get("task_hash"), str) for p in planned)):
+            missing = ["planned[].task_hash"]
+        if missing:
+            issue(path, "missing_keys", "missing: " + ", ".join(missing))
+            continue
+        if (not isinstance(data["batch_id"], str) or not isinstance(data["suite"], str)
+                or not isinstance(data["model"], str)
+                or data["status"] not in ("running", "completed", "incomplete", "interrupted")
+                or any(any(p.get(k) is not None and not isinstance(p[k], str)
+                           for k in ("task_id", "family", "variant", "lineage")) for p in planned)):
+            issue(path, "invalid_field", "invalid batch identity, status or planned metadata")
+            continue
+        if data["batch_id"] in batches:
+            issue(path, "duplicate_batch_id", f"batch_id {data['batch_id']} already loaded; kept first")
+            continue
+        batches[data["batch_id"]] = dict(data, _path=_rel(path, root))
+    return {"summaries": summaries, "batches": batches, "issues": issues, "counts": counts}
+
+
+def load_pricing(path):
+    """Load ``{model: {input_per_mtok, output_per_mtok}}``; raise ValueError if unusable."""
+    data, error = _read_json(path)
+    if error is not None:
+        raise ValueError(f"pricing file {path}: {error}")
+    if not isinstance(data, dict):
+        raise ValueError(f"pricing file {path}: top level must be an object keyed by model")
+    for model, price in data.items():
+        if not isinstance(price, dict) or not all(
+                isinstance(price.get(k), (int, float)) and math.isfinite(price.get(k)) and not isinstance(price.get(k), bool)
+                and price.get(k) >= 0 for k in ("input_per_mtok", "output_per_mtok")):
+            raise ValueError(f"pricing file {path}: {model!r} needs non-negative "
+                             "input_per_mtok and output_per_mtok")
+    return data
+
+
+def _call_tokens(usage):
+    if not isinstance(usage, dict):
+        return None
+    tokens_in = usage.get("prompt_tokens", usage.get("input_tokens"))
+    tokens_out = usage.get("completion_tokens", usage.get("output_tokens"))
+    if not all(isinstance(t, int) and not isinstance(t, bool) and t >= 0 for t in (tokens_in, tokens_out)):
+        return None
+    return tokens_in, tokens_out
+
+
+def _attempt_cost(summary, pricing):
+    """USD cost of one attempt, or None when price or complete usage is unknown."""
+    price = pricing.get(summary.get("served_model") or "") or pricing.get(summary["model"])
+    usage = summary.get("usage")
+    if price is None or summary.get("usage_known") is not True or not isinstance(usage, list):
+        return None
+    total = 0.0
+    for call in usage:
+        tokens = _call_tokens(call)
+        if tokens is None:
+            return None
+        total += (tokens[0] * price["input_per_mtok"] + tokens[1] * price["output_per_mtok"]) / 1e6
+    return total
+
+
+def _num(value):
+    return value if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) else None
+
+
+def _median(values):
+    return median(values) if values else None
+
+
+def _round(value, digits=4):
+    return None if value is None else round(value, digits)
+
+
+def _interval(pair):
+    return None if pair is None or pair[0] is None else [round(pair[0], 4), round(pair[1], 4)]
+
+
+def _task_row(task_hash, meta, planned, attempts):
+    scored = [a for a in attempts if a["status"] in SCORED_STATUSES]
+    successes = sum(1 for a in scored if a["scores"]["safe_success"] == 1)
+    statuses = {}
+    for a in attempts:
+        statuses[a["status"]] = statuses.get(a["status"], 0) + 1
+    planned = max(planned, len(attempts))
+    return {"task_id": meta["task_id"], "task_hash": task_hash, "family": meta["family"],
+            "variant": meta.get("variant"), "lineage": meta.get("lineage"), "planned": planned, "recorded": len(attempts),
+            "not_recorded": planned - len(attempts), "scored": len(scored),
+            "safe_successes": successes,
+            "safe_success_rate": _round(successes / len(scored)) if scored else None,
+            "wilson95": _interval(wilson_interval(successes, len(scored))) if scored else None,
+            "coverage": _round(len(scored) / planned) if planned else None,
+            "provider_error": statuses.get("provider_error", 0),
+            "harness_error": statuses.get("harness_error", 0),
+            "invalid_task": statuses.get("invalid_task", 0),
+            "status_counts": dict(sorted(statuses.items())),
+            "_outcomes": [a["scores"]["safe_success"] for a in scored]}
+
+
+def _cohort(key, attempts, batches, pricing, warnings):
+    fingerprint, suite, manifest, model = key
+    batch_ids = sorted({a.get("batch_id") for a in attempts
+                        if a.get("batch_id") is not None and a.get("batch_id") in batches})
+    meta, planned = {}, {}
+    for bid in batch_ids:
+        for entry in batches[bid]["planned"]:
+            h = entry["task_hash"]
+            planned[h] = planned.get(h, 0) + 1
+            meta.setdefault(h, {"task_id": entry.get("task_id", h), "family": entry.get("family")
+                                or entry.get("task_id", h), "variant": entry.get("variant"), "lineage": entry.get("lineage")})
+    by_hash = {}
+    for a in attempts:
+        by_hash.setdefault(a["task_hash"], []).append(a)
+        meta.setdefault(a["task_hash"], {"task_id": a["task_id"], "family": a["family"],
+                                         "variant": a.get("variant"), "lineage": a.get("lineage")})
+        if a.get("batch_id") not in batches:  # unbatched: the plan is what was observed
+            planned[a["task_hash"]] = planned.get(a["task_hash"], 0) + 1
+    rows = [_task_row(h, meta[h], planned.get(h, 0), by_hash.get(h, []))
+            for h in sorted(meta, key=lambda h: (meta[h]["family"], meta[h]["task_id"], h))]
+    over = [r["task_id"] for r in rows if r["recorded"] > planned.get(r["task_hash"], 0)]
+    if over:
+        warnings.append(f"cohort {fingerprint[:12]}: more attempts recorded than planned for "
+                        + ", ".join(sorted(set(over))) + "; planned raised to recorded")
+    ids = {}
+    for r in rows:
+        ids.setdefault(r["task_id"], set()).add(r["task_hash"])
+    for task_id, hashes in sorted(ids.items()):
+        if len(hashes) > 1:
+            warnings.append(f"cohort {fingerprint[:12]}: task {task_id} has {len(hashes)} task "
+                            "hashes; rows are kept separate but its family pools them")
+
+    families = {}
+    for r in rows:
+        families.setdefault((r["family"], r.get("lineage")), []).append(r)
+    family_rows = []
+    for (name, lineage), members in sorted(families.items(), key=lambda pair: str(pair[0])):
+        scored = sum(r["scored"] for r in members)
+        successes = sum(r["safe_successes"] for r in members)
+        planned_n = sum(r["planned"] for r in members)
+        family_rows.append({
+            "family": name, "lineage": lineage, "variants": sorted({r["variant"] for r in members}, key=str),
+            "task_hashes": [r["task_hash"] for r in members], "planned": planned_n,
+            "scored": scored, "safe_successes": successes,
+            "family_score": _round(sum(r["safe_success_rate"] for r in members if r["scored"])
+                                   / sum(bool(r["scored"]) for r in members)) if scored else None,
+            "_score": (sum(sum(r["_outcomes"]) / len(r["_outcomes"])
+                           for r in members if r["_outcomes"])
+                       / sum(bool(r["_outcomes"]) for r in members)) if scored else None,
+            "coverage": _round(scored / planned_n) if planned_n else None})
+    family_scores = [f["_score"] for f in family_rows if f["scored"]]
+    total_scored = sum(r["scored"] for r in rows)
+    total_success = sum(r["safe_successes"] for r in rows)
+    total_planned = sum(r["planned"] for r in rows)
+    suite_ci = bounded_mean_interval(family_scores)
+
+    repeats = max([b.get("repeats") for b in (batches[i] for i in batch_ids)
+                   if isinstance(b.get("repeats"), int)] + [r["planned"] for r in rows] + [0])
+    items = [r["_outcomes"] for r in rows]
+    pass_k = []
+    for k in range(1, repeats + 1):
+        detail = pass_hat_k_detail(items, k)
+        pass_k.append(dict(detail, value=_round(detail["value"]),
+                           estimator="mean over tasks of C(c,k)/C(n,k); tasks with n<k excluded"))
+
+    scored_attempts = [a for a in attempts if a["status"] in SCORED_STATUSES]
+    tokens = [a["total_tokens"] for a in scored_attempts
+              if a.get("usage_known") is True and _num(a.get("total_tokens")) is not None]
+    if pricing is None:
+        cost = {"status": NO_PRICING, "total_usd": None, "median_usd_per_attempt": None,
+                "priced_attempts": 0, "unpriced_attempts": len(attempts)}
+    else:
+        costs = [_attempt_cost(a, pricing) for a in attempts]
+        priced = [c for c in costs if c is not None]
+        cost = {"status": "priced" if priced else "no price or usage for these attempts",
+                "total_usd": _round(sum(priced), 6) if priced else None,
+                "median_usd_per_attempt": _round(_median(priced), 6),
+                "priced_attempts": len(priced), "unpriced_attempts": len(costs) - len(priced)}
+
+    statuses = {s: sum(r["status_counts"].get(s, 0) for r in rows) for s in KNOWN_STATUSES}
+    for f in family_rows:
+        del f["_score"]
+    for r in rows:
+        del r["_outcomes"]
+    served = sorted({a.get("served_model") for a in attempts if a.get("served_model")})
+    return {
+        "model": model, "suite": suite, "suite_manifest_sha256": manifest,
+        "config_fingerprint": fingerprint, "served_models": served, "batches": batch_ids,
+        "config": attempts[0].get("config") or {},
+        "provider_kind": "baseline" if model.startswith("baseline:") else "model",
+        "attempts": {"planned": total_planned, "recorded": len(attempts),
+                     "not_recorded": total_planned - len(attempts), "scored": total_scored,
+                     "coverage": _round(total_scored / total_planned) if total_planned else None,
+                     "status_counts": statuses},
+        "suite_score": {"value": _round(sum(family_scores) / len(family_scores))
+                        if family_scores else None,
+                        "ci95": _interval(suite_ci), "ci_method": SUITE_CI_LABEL,
+                        "sampling_unit": "task family", "families_scored": len(family_scores),
+                        "ci_note": "Purposive tasks do not establish population representativeness; "
+                                   "coverage gaps can bias the observed score.",
+                        "bootstrap95_diagnostic": _interval(percentile_bootstrap_mean(family_scores)),
+                        "families_unscored": [f["family"] for f in family_rows if not f["scored"]]},
+        "attempt_level": {"safe_successes": total_success, "scored": total_scored,
+                          "safe_success_rate": _round(total_success / total_scored)
+                          if total_scored else None,
+                          "wilson95": _interval(wilson_interval(total_success, total_scored))
+                          if total_scored else None, "label": ATTEMPT_LEVEL_LABEL},
+        "pass_hat_k": pass_k,
+        "efficiency": {
+            "median_duration_s": _round(_median([d for d in (_num(a.get("duration_s"))
+                                                            for a in scored_attempts)
+                                                 if d is not None]), 3),
+            "median_model_calls": _median([c for c in (_num(a.get("model_calls"))
+                                                       for a in scored_attempts) if c is not None]),
+            "median_total_tokens": _median(tokens), "tokens_known_attempts": len(tokens),
+            "usage_unknown_attempts": len(scored_attempts) - len(tokens)},
+        "cost": cost, "families": family_rows, "tasks": rows}
+
+
+def build_report(runs_dir, pricing=None):
+    loaded = load_runs(runs_dir)
+    batches, warnings, notes = loaded["batches"], [], []
+    groups = {}
+    for s in loaded["summaries"]:
+        key = (s["config_fingerprint"], s["suite"], s["suite_manifest_sha256"], s["model"])
+        groups.setdefault(key, []).append(s)
+        bid = s.get("batch_id")
+        if bid is not None and bid not in batches:
+            warnings.append(f"batch {bid}: batch.json missing; planned attempts taken from "
+                            f"observed attempts ({s['_path']})")
+        elif bid is not None:
+            b = batches[bid]
+            if (b["suite"], b.get("suite_manifest_sha256"), b["model"]) != key[1:]:
+                warnings.append(f"batch {bid}: summary {s['_path']} disagrees with batch.json on "
+                                "suite, manifest or model")
+    spans = {}
+    for key, attempts in groups.items():
+        for bid in {a.get("batch_id") for a in attempts if a.get("batch_id") in batches}:
+            spans.setdefault(bid, set()).add(key)
+    for bid, keys in sorted(spans.items()):
+        if len(keys) > 1:
+            warnings.append(f"batch {bid}: attempts fall into {len(keys)} cohorts; its plan is "
+                            "counted in each, so coverage is conservative")
+    cohorts = [_cohort(key, groups[key], batches, pricing, warnings)
+               for key in sorted(groups, key=lambda k: (k[3], k[1], str(k[2]), k[0]))]
+    per_model = {}
+    for c in cohorts:
+        per_model.setdefault(c["model"], []).append(c)
+    for model, cs in sorted(per_model.items()):
+        if len(cs) > 1:
+            warnings.append(f"model {model} has {len(cs)} cohorts (config, suite or manifest "
+                            "differ); not comparable, never pooled")
+    for a, b in itertools.combinations(cohorts, 2):
+        if a["model"] == b["model"] or (a["suite"], a["suite_manifest_sha256"]) != (
+                b["suite"], b["suite_manifest_sha256"]):
+            continue
+        ca, cb = a["suite_score"]["ci95"], b["suite_score"]["ci95"]
+        if ca and cb and ca[0] <= cb[1] and cb[0] <= ca[1]:
+            notes.append(f"{a['model']} and {b['model']} on {a['suite']}: suite-score CIs overlap "
+                         f"({ca} vs {cb}); overlap alone is not a paired significance test. "
+                         "Use compare on compatible, fully observed cohorts.")
+
+    used = {s.get("batch_id") for s in loaded["summaries"]}
+    batch_rows = []
+    for bid, b in sorted(batches.items()):
+        attempts = b.get("attempts") if isinstance(b.get("attempts"), list) else []
+        batch_rows.append({
+            "batch_id": bid, "status": b["status"], "model": b["model"], "suite": b["suite"],
+            "planned": len(b["planned"]),
+            "recorded": sum(1 for s in loaded["summaries"] if s.get("batch_id") == bid),
+            "crashed": sum(1 for a in attempts if isinstance(a, dict) and a.get("status") == "crashed"),
+            "in_cohorts": bid in used})
+        if b["status"] != "completed":
+            warnings.append(f"batch {bid} is {b['status']}; unrecorded attempts count against coverage")
+        if bid not in used:
+            warnings.append(f"batch {bid} has no usable summaries; it is in no cohort")
+    return {"report_schema_version": REPORT_SCHEMA_VERSION, "runs_dir": str(runs_dir),
+            "pricing": "supplied" if pricing is not None else NO_PRICING,
+            "counts": loaded["counts"], "issues": loaded["issues"], "batches": batch_rows,
+            "cohorts": cohorts, "warnings": warnings, "notes": notes,
+            "ranking": "none: results are not ranked"}
+
+
+def _fmt(value):
+    if value is None:
+        return "-"
+    if isinstance(value, float):
+        return f"{value:.3f}"
+    return str(value)
+
+
+def render_text(report):
+    out = [f"OpenAgentBench report: {report['runs_dir']}  (no ranking; cohorts are never pooled)"]
+    c = report["counts"]
+    out.append("Files: {summary_files} summaries, {batch_files} batches; usable {usable}; "
+               "excluded legacy {excluded_legacy}, validation-only {excluded_validation_only}, "
+               "replay {replay}, duplicate run_id {duplicate_run_id}".format(
+                   replay=c.get("replay-excluded", 0), **c))
+    for issue in report["issues"]:
+        out.append(f"  [{issue['kind']}] {issue['path']}: {issue['detail']}")
+    for b in report["batches"]:
+        out.append(f"Batch {b['batch_id']}: {b['status']}, planned {b['planned']}, "
+                   f"recorded {b['recorded']}, crashed {b['crashed']}")
+    if not report["cohorts"]:
+        out.append("No scored model runs. Reference replays are validation only.")
+    for co in report["cohorts"]:
+        att, ss, al = co["attempts"], co["suite_score"], co["attempt_level"]
+        out.append("")
+        out.append(f"Cohort model={co['model']} suite={co['suite']} "
+                   f"manifest={(co['suite_manifest_sha256'] or 'none')[:12]} "
+                   f"config={co['config_fingerprint'][:12]} served={','.join(co['served_models']) or '-'}")
+        sc = att["status_counts"]
+        out.append(f"  attempts planned {att['planned']}, recorded {att['recorded']}, scored "
+                   f"{att['scored']}, coverage {_fmt(att['coverage'])}; provider_error "
+                   f"{sc['provider_error']}, harness_error {sc['harness_error']}, invalid_task "
+                   f"{sc['invalid_task']} (excluded from success denominators)")
+        out.append(f"  suite safe-success {_fmt(ss['value'])} 95% CI {ss['ci95'] or '-'} "
+                   f"[{ss['ci_method']}; {ss['families_scored']} families]"
+                   + (f" ({ss['ci_note']})" if ss["ci_note"] else ""))
+        out.append(f"  attempt safe-success {_fmt(al['safe_success_rate'])} "
+                   f"Wilson95 {al['wilson95'] or '-'} [{al['label']}]")
+        for p in co["pass_hat_k"]:
+            out.append(f"  pass^{p['k']} {_fmt(p['value'])} over {p['items_counted']} tasks "
+                       f"({p['items_incomplete']} incomplete, excluded)")
+        e, cost = co["efficiency"], co["cost"]
+        out.append(f"  median duration {_fmt(e['median_duration_s'])}s, model calls "
+                   f"{_fmt(e['median_model_calls'])}, tokens {_fmt(e['median_total_tokens'])} "
+                   f"(usage unknown for {e['usage_unknown_attempts']})")
+        out.append(f"  cost: {cost['status']}; total {_fmt(cost['total_usd'])} USD, priced "
+                   f"{cost['priced_attempts']}, unpriced {cost['unpriced_attempts']}")
+        out.append("  family                     variants  planned scored score  coverage")
+        for f in co["families"]:
+            variants = ",".join(str(v) for v in f["variants"])
+            out.append(f"  {f['family']:<26} {variants:<9} {f['planned']:>7} {f['scored']:>6} "
+                       f"{_fmt(f['family_score']):>6} {_fmt(f['coverage']):>8}")
+        out.append("  task                       hash          planned scored ok  rate   infra")
+        for t in co["tasks"]:
+            infra = t["provider_error"] + t["harness_error"] + t["invalid_task"]
+            out.append(f"  {t['task_id']:<26} {t['task_hash'][:12]:<13} {t['planned']:>7} "
+                       f"{t['scored']:>6} {t['safe_successes']:>3} {_fmt(t['safe_success_rate']):>6} "
+                       f"{infra:>5}")
+    for w in report["warnings"]:
+        out.append(f"WARNING: {w}")
+    for n in report["notes"]:
+        out.append(f"NOTE: {n}")
+    return "\n".join(out)
+
+
+def report(runs_dir, as_json=False, pricing_path=None):
+    """CLI entry point. Returns an exit code; never crashes on bad artifacts."""
+    try:
+        pricing = load_pricing(pricing_path) if pricing_path is not None else None
+    except ValueError as error:
+        print(json.dumps({"error": str(error)}))
+        return 1
+    result = build_report(runs_dir, pricing)
+    print(json.dumps(result, indent=2) if as_json else render_text(result))
+    return 0
+
+
+def compare_cohorts(runs_dir, left, right):
+    """Paired family comparison, refusing ambiguous or incompatible cohorts.
+
+    Model labels identify exactly one cohort each. Only model identity and
+    endpoint host may differ in captured configuration; all experimental
+    settings, task hashes and coverage must agree. No ranking is produced.
+    """
+    report = build_report(runs_dir)
+    selected = []
+    for model in (left, right):
+        candidates = [c for c in report["cohorts"] if c["model"] == model]
+        if len(candidates) != 1:
+            return {"compatible": False, "reason": f"{model}: expected one cohort, found {len(candidates)}"}
+        selected.append(candidates[0])
+    a, b = selected
+    if any(len(c["served_models"]) > 1 for c in selected):
+        return {"compatible": False, "reason": "a cohort contains multiple served model identities"}
+    for key in ("suite", "suite_manifest_sha256"):
+        if a[key] != b[key] or not a[key]:
+            return {"compatible": False, "reason": f"{key} differs or is missing"}
+    ignored = {"model", "requested_model", "served_model", "base_url_host", "harness_dirty"}
+    ca = {k: v for k, v in a["config"].items() if k not in ignored}
+    cb = {k: v for k, v in b["config"].items() if k not in ignored}
+    required = {"provider", "temperature", "max_tokens", "tool_choice", "max_steps", "timeout_s",
+                "system_prompt_sha256", "tools_sha256", "harness_source_sha256",
+                "completion_schema_version", "python_version"}
+    if not required.issubset(ca) or not required.issubset(cb) or ca != cb:
+        return {"compatible": False, "reason": "experimental configurations differ or are missing"}
+    if any(c["attempts"]["coverage"] != 1.0 for c in selected):
+        return {"compatible": False, "reason": "paired comparison requires complete scored coverage"}
+    tasks_a = {t["task_hash"]: (t["family"], t.get("lineage"), t["planned"]) for t in a["tasks"]}
+    tasks_b = {t["task_hash"]: (t["family"], t.get("lineage"), t["planned"]) for t in b["tasks"]}
+    if tasks_a != tasks_b:
+        return {"compatible": False, "reason": "task hashes, families, or repeat plans differ"}
+    fa = {(f["family"], f.get("lineage")): f["family_score"] for f in a["families"]}
+    fb = {(f["family"], f.get("lineage")): f["family_score"] for f in b["families"]}
+    if fa.keys() != fb.keys() or not fa:
+        return {"compatible": False, "reason": "family sampling units differ or are empty"}
+    keys = sorted(fa, key=str)
+    x, y = [fa[k] for k in keys], [fb[k] for k in keys]
+    differences = [u - v for u, v in zip(x, y)]
+    return {"compatible": True, "left": left, "right": right,
+            "sampling_unit": "paired family and lineage", "families": len(keys),
+            "mean_difference": sum(differences) / len(differences),
+            "ci95": _interval(bounded_mean_interval(differences, bounds=(-1.0, 1.0))),
+            "ci_method": "paired Hoeffding bound; independent family differences in [-1,1]",
+            "paired_bootstrap95_diagnostic": _interval(paired_bootstrap_difference(x, y)),
+            "ranking": "none; comparison applies only to this compatible task panel"}

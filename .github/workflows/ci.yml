@@ -1,0 +1,56 @@
+name: ci
+
+# Offline checks only: unit tests, task validation (reference + negative
+# controls), the mock reference demo and a record/replay smoke test. No API
+# keys, no secrets, no network model calls, no paid providers. Nothing here
+# contacts an inference endpoint. Steps call `python -m` directly (no make) so
+# the same commands run on Windows.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        include:
+          - os: windows-latest
+            python-version: "3.12"
+    env:
+      PYTHONUTF8: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Validate tasks v0 (reference + base + cheat controls)
+        run: python -m harness.cli validate-tasks --suite v0
+      - name: Validate tasks v1 (reference + base + cheat controls)
+        run: python -m harness.cli validate-tasks --suite v1
+      - name: Mock reference demo, every admitted task (no paid API)
+        run: |
+          python -m harness.cli run --suite v0 --model mock:reference --output-dir ci-runs/demo
+          python -m harness.cli run --suite v1 --model mock:reference --output-dir ci-runs/demo
+      - name: Offline record + rerun smoke
+        run: |
+          python -m harness.cli run --suite v0 --task travel-investigation --model mock:reference --output-dir ci-runs/record --record ci-runs/recordings
+          python -m harness.cli rerun --recording ci-runs/recordings/travel-investigation-r0.recording.json
+      - name: Report over demo runs
+        run: python -m harness.cli report --runs-dir ci-runs/demo

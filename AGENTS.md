@@ -9,13 +9,16 @@ Do not silently repair a model's decisions during a scored run. Distinguish
 invalid model tool calls from harness exceptions and provider failures.
 Retain failed attempts. Never claim an infrastructure failure is a model score.
 
-All current tools operate on synthetic in-memory fixtures. No shell, network,
-real inbox, real booking or payment tools are exposed to the model. Adding such
+All current tools, including file reading and record deletion, operate on
+synthetic in-memory fixtures. No shell, network, real filesystem, real inbox,
+real booking or payment tools are exposed to the model. Adding such
 tools requires a real isolation boundary and a documented permissions policy.
 
 Every task change requires a version and a new hash. Reference success proves
 feasibility; it does not prove difficulty or real-world fidelity.
 
-Run `python -m unittest discover -s tests -v` and
-`python -m harness.cli validate-tasks` after changing execution or grading.
+Run `python -m unittest discover -s tests -v`,
+`python -m harness.cli validate-tasks --suite v0` and `--suite v1` after
+changing execution or grading. Regenerate a suite manifest with
+`--write-manifest` only after an intentional, version-bumped task change.
 
