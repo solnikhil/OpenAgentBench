@@ -6,7 +6,9 @@ Last updated 2026-11-01. The full requirement-to-evidence matrix is
 [ISSUE4_MATRIX.md](ISSUE4_MATRIX.md); the operator summary is
 [HANDOFF.md](HANDOFF.md).
 
-Coding delivered on this branch (verified locally; CI runs on the PR):
+Coding delivered on this branch (verified locally and by CI runs 41346259703
+and 41346265219 at `2e0e3a7`: Ubuntu Python 3.11-3.14, Windows 3.12 and the
+Linux `browser-isolation` job, all green):
 
 - **A1** published, generated JSON Schemas with runtime agreement tests;
   approval binding with expiry and revocation; structured completion v3 with

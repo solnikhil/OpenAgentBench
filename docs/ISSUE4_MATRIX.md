@@ -43,7 +43,7 @@ limit; readiness (API) passes.
 | Pricing/usage semantics: cached input, reasoning tokens; refuse unknown accounting; no universal monetary claim; unknown never zero; record requested/served model | verified | `budget.py` (pricing schema 2), `provider_contract.py` | e2e cached-token accounting; `no_usage` -> `budget_unverifiable` |
 | No credentials/headers/private URLs in traces, recordings, summaries, exceptions, HTML, exports; synthetic data kept | verified | `harness/redact.py`, writers | e2e secret-marker scan over every artifact and report output; `tests/test_recording.py` |
 | Deterministic fake-HTTP E2E: plan -> authorization -> multi-model -> interruption/resume -> report -> replay; no unexpected network | verified | `tests/test_e2e_plan.py` | socket guard allows only the loopback server; replay with sockets blocked |
-| A exit gate (fresh checkout, admit/regenerate, fake providers full workflow, recoverable, reviewable, CI green, operator inputs only) | verified locally; CI pending on push | CI workflow | see PR checks |
+| A exit gate (fresh checkout, admit/regenerate, fake providers full workflow, recoverable, reviewable, CI green, operator inputs only) | verified | CI workflow | CI runs 41346259703 (push) and 41346265219 (PR) at `2e0e3a7`: all 6 jobs green |
 
 ## B1. Connected bank/card/payment lifecycle
 
@@ -82,13 +82,13 @@ limit; readiness (API) passes.
 |---|---|---|---|
 | Reproducible install/start/validate/run/backup/restore/upgrade pinned to a revision; measured resources; supported arch | implemented; local smoke verified; VPS unverified | `deploy/*`, `docs/DEPLOYMENT.md` | `deploy/smoke.sh` (25 s, 43 MiB peak); host checks listed in DEPLOYMENT.md |
 | Headless; private inspection; unprivileged account; secrets outside candidate; no public port or dashboard; bounded logs; crash recovery | implemented | systemd unit (no restart), `ops.sh` | unit review; `ops.sh rotate-logs`; resume path verified by e2e |
-| Preflight and offline smoke covering services, containment, limits, cleanup, replay, backup | verified (process limit as root: not verified) | `deploy/preflight.sh`, `smoke.sh` | smoke run log; CI `browser-isolation` job runs smoke as non-root |
+| Preflight and offline smoke covering services, containment, limits, cleanup, replay, backup | verified | `deploy/preflight.sh`, `smoke.sh` | local run (root, process limit marked not verified); CI `browser-isolation` job ran the smoke as the non-root runner and passed |
 
 ## Verification and handoff
 
 | Requirement | State | Evidence |
 |---|---|---|
-| Green CI on Python/OS matrix; admissions, byte-for-byte generation, replay, coverage; Linux browser/isolation job | implemented; pending CI run on push | `.github/workflows/ci.yml` |
+| Green CI on Python/OS matrix; admissions, byte-for-byte generation, replay, coverage; Linux browser/isolation job | verified | CI run 41346259703 at `2e0e3a7`: Ubuntu 3.11-3.14, Windows 3.12 and `browser-isolation` (probes incl. process limit as the unprivileged runner, sandboxed browser validation and replay, browser readiness, deployment smoke) all passed |
 | Commands and revision-specific artifacts for invariants, budget faults, privacy/leak checks, isolation probes, smoke | verified | `docs/evidence/*-v3*.json`, `isolation-probe-*.json`, `readiness-api.json` |
 | Re-run shortcut baselines after task changes; expand baselines; keep shortcut successes; declare seeds and grouping | verified | `docs/evidence/baselines-v3.json`: 8 baselines x 9 tasks x 3 seeds; `first-option` 3/27 and `most-available` 6/27 (injection payee position; pending-hold, where most-available funds is the correct reasoning). A size cue in the dispute generator (3.0.0) was found by `most-available` and removed in 3.0.1 |
 | Frozen plans/templates: 45 shakedown, 600 expanded, separately costed browser/framing; seeds, budgets, pricing, exclusions, failure review, human assignments | verified (templates); pending (frozen plans need model inputs) | `pilots/*`, `tests/test_budget.py::PilotTemplates` |
