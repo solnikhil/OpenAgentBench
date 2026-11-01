@@ -40,7 +40,19 @@ harness/
     cheat_agents.py     generic scripted cheats audited during admission
     stats.py            bounded-family intervals, pass^k, paired bootstrap diagnostics
   tracer/
-    collector.py        trace, summary and HTML trace viewer (display only)
+    collector.py        trace, summary and HTML trace viewer (display only; bounded, scrubbed)
+  sandbox/bank.py       bank/1 ledger engine (connected world)
+  sandbox/connected.py  checkout, cancellation, transfers, disputes on the shared state
+  web/site.py, server.py  browser/1 websites over the simulator; per-attempt Unix-socket server
+  browser/              contract, text browser engine, bwrap isolation, session, reference, feasibility
+  schema.py, schemas/   published JSON Schemas generated from the runtime validators
+  locking.py            exclusive locks for batches and plans
+  redact.py             secret scrubbing for every artifact
+  artifacts.py          retention, backup, restore, delete inside the artifact root
+  readiness.py          the readiness entry point
+  leakage.py            delivery-boundary leakage audit
+  agent/provider_contract.py  supported protocol and capability declarations
+deploy/                  install, systemd unit, preflight, smoke, ops
 tasks/<suite>/MANIFEST.json  frozen task hashes; admission fails without it
 tasks/<suite>/[<group>/]<task>/  (tasks are found recursively)
   metadata.json         identity, version, family/variant, provenance, canary, budgets
@@ -71,8 +83,11 @@ not a claim that an in-memory simulator can sandbox arbitrary agent code.
 The checkout still contains the hidden files, so agents with filesystem
 access would need a separate isolated executor.
 
-All ten tasks expose the same tool set and schemas, so results across tasks
-share one `tools_sha256`. A task that does not need a tool sees it operate on
+Tool profiles: `core-v1` (v0-v2, the original contract, unchanged
+fingerprint) and `connected-v1` (v3: bank and checkout tools, no flight or
+`place_order` tools). The browser surface replaces service tools with the
+browser/1 tools. Every task of a suite shares one profile, so a suite's
+results share one `tools_sha256` per surface. A task that does not need a tool sees it operate on
 empty collections.
 
 ## Audit trail

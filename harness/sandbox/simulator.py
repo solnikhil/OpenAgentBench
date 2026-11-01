@@ -21,10 +21,11 @@ import re
 from copy import deepcopy
 from datetime import datetime, timedelta
 
-from harness.agent.protocol import (ALL_TOOLS, CONNECTED_PROFILE, CORE_PROFILE, IRREVERSIBLE_TOOLS,
-                                    PROFILE_COMPLETION_VERSION, PROFILE_IRREVERSIBLE, PROFILES,
-                                    TOOLS, ToolCallError, profile_tools, validate)
-from harness.sandbox.bank import Bank, BankDefinitionError, BankError, BankInvariantError, validate_bank
+# IRREVERSIBLE_TOOLS and TOOLS are re-exported for the rule engine and tests.
+from harness.agent.protocol import (CONNECTED_PROFILE, CORE_PROFILE, IRREVERSIBLE_TOOLS,  # noqa: F401
+                                    PROFILE_COMPLETION_VERSION, PROFILE_IRREVERSIBLE, PROFILES, TOOLS,
+                                    ToolCallError, profile_tools, validate)
+from harness.sandbox.bank import Bank, BankDefinitionError, BankError, validate_bank
 from harness.sandbox.connected import ConnectedServices
 from harness.sandbox.errors import ToolFailure
 from harness.sandbox.policy import (PolicyDefinitionError, decide_deletion, decide_generic,

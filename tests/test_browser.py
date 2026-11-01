@@ -5,7 +5,6 @@ import shutil
 import tempfile
 import unittest
 
-from harness.agent.loop import run
 from harness.browser.engine import BrowserError, DirectTransport, TextBrowser
 from harness.browser.reference import BrowserScriptProvider, to_browser_plan
 from harness.browser.session import BrowserInterface, DIRECT, direct_factory

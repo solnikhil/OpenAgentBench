@@ -284,8 +284,8 @@ class ConnectedSimulatorTests(unittest.TestCase):
                    "effects": [{"revoke_approvals": {"reason": "user changed instructions"}}]}]
         sim = Simulator(world(events=events))
         quote, approval = self.approve_checkout(sim)
-        result = self.call(sim, "checkout", quote_id=quote["id"], payment_method_id="card-credit",
-                           approval_id=approval["approval_id"], idempotency_key="k")
+        self.call(sim, "checkout", quote_id=quote["id"], payment_method_id="card-credit",
+                  approval_id=approval["approval_id"], idempotency_key="k")
         self.assertEqual(sim.action_log[-1]["error"], "approval_expired")
 
     def test_timeout_after_commit_and_idempotent_recovery(self):

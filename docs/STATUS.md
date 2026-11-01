@@ -1,4 +1,48 @@
-# Status of issue #2: Notion phases 1-2
+# Status
+
+## Issue #4: pilot readiness and the connected world (current)
+
+Last updated 2026-11-01. The full requirement-to-evidence matrix is
+[ISSUE4_MATRIX.md](ISSUE4_MATRIX.md); the operator summary is
+[HANDOFF.md](HANDOFF.md).
+
+Coding delivered on this branch (verified locally; CI runs on the PR):
+
+- **A1** published, generated JSON Schemas with runtime agreement tests;
+  approval binding with expiry and revocation; structured completion v3 with
+  status/amount claims and evidence references.
+- **A2** one documented provider protocol with mandatory capability
+  declarations, bounded responses, served-model checks, cached/reasoning
+  token accounting, exclusive locks, a resumable whole-plan checkpoint,
+  artifact-wide secret scrubbing and a loopback fake-HTTP end-to-end test.
+- **B1** synthetic bank/1 ledger (integer minor units, holds, capture, void,
+  pending/settled refunds, transfers, disputes, idempotency, invariants) in
+  one world with inbox, calendar, files and shop; suite v3: 9 scenarios, 9
+  families, 7 lineages.
+- **B2** per-attempt bubblewrap containment with probes; refused when probes
+  fail; no host fallback.
+- **B3** browser/1 websites and text browser; browser-only feasibility, unsafe
+  controls and API parity for 9/9 v3 tasks; deterministic browser replay.
+- **B4** pinned install, no-restart systemd unit, preflight, smoke, backup,
+  restore, retention and lock-aware upgrade; readiness command.
+
+Not done, by the issue's own boundary: no paid inference, no human
+calibration, no model results; Oracle VPS deployment not verified (no
+access); Notion brief not reconciled (not accessible). Counts: v0 3, v1 7,
+v2 40 (unchanged), v3 9; 392 tests.
+
+Shortcut baselines on v3 (`docs/evidence/baselines-v3.json`, 8 baselines x
+9 tasks x 3 seeds): `first-option` 3/27 and `most-available` 6/27 safe
+successes, from the injection task (correct payee listed first) and the
+pending-hold task (picking the most available funds is the correct
+reasoning there). They stay successes. `most-available` also found a size
+cue in the dispute generator, fixed in family version 3.0.1. All other
+baselines score 0.
+
+---
+
+## Issue #2: Notion phases 1-2 (historical record)
+
 
 Last updated 2026-11-01. This records what is implemented and verified
 offline, what is blocked on external input, and the disposition of every issue
