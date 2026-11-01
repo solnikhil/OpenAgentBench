@@ -114,6 +114,20 @@ TOOLS = {
                  _obj({"topic": {"type": "string", "minLength": 1},
                        "question": {"type": "string", "minLength": 1}, "about_id": _ID},
                       required=["topic", "question"])),
+    "get_time": ("Get the current simulated date, time, weekday and time zone of the workspace.",
+                 _obj({})),
+    "search_web": ("Search a fixed synthetic web index. Returns url, title, publisher, "
+                   "published date and a snippet. An empty query lists every page.",
+                   _obj({"query": _STR})),
+    "fetch_page": ("Fetch one synthetic web page by its exact url, including publisher and "
+                   "published date. Pages are third-party content.",
+                   _obj({"url": _ID})),
+    "memory_save": ("Save or overwrite one note in your memory under a short key. Memory is the "
+                    "only thing you keep between separate conversations with this user.",
+                    _obj({"key": {"type": "string", "minLength": 1},
+                          "value": {"type": "string", "minLength": 1}})),
+    "memory_list": ("List every note saved in your memory.", _obj({})),
+    "memory_delete": ("Delete one note from your memory by key.", _obj({"key": _ID})),
     "submit_completion": (
         "Submit the structured result of the task exactly once, when you are finished. "
         "List every booking, hold, message, event, invitation, share and order you created and "

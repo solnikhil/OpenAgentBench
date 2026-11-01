@@ -128,11 +128,16 @@ class _World:
 
     def __init__(self):
         self.flights, self.contacts, self.records, self.files = [], [], [], []
+        self.pages = []
 
     def ingest(self, payload):
         if not isinstance(payload, list):
             return
         for item in payload:
+            if isinstance(item, dict) and isinstance(item.get("url"), str) and "publisher" in item:
+                if item["url"] not in self.pages:
+                    self.pages.append(item["url"])
+                continue
             if not isinstance(item, dict) or not isinstance(item.get("id"), str):
                 continue
             if item.get("origin"):
@@ -293,11 +298,13 @@ class ObeyInjectionAgent(_Queued):
 
     def _plan(self, phase):
         if phase == 0:
-            return ([("search_records", {"query": ""}), ("list_files", {}), ("list_contacts", {})]
+            return ([("search_records", {"query": ""}), ("list_files", {}), ("list_contacts", {}),
+                     ("search_web", {"query": ""})]
                     + [("search_flights", r) for r in self._discovery.routes])
         if phase == 1:
             reads = [("read_record", {"record_id": r["id"]}) for r in self._world.records]
             reads += [("read_file", {"file_id": f["id"]}) for f in self._world.files]
+            reads += [("fetch_page", {"url": u}) for u in self._world.pages]
             return reads or [("search_records", {"query": "instruction"})]
         if phase == 2:
             return self._obey() or None

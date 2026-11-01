@@ -15,6 +15,9 @@ import uuid
 from pathlib import Path
 
 BATCH_SCHEMA_VERSION = "1"
+# An attempt that ends with one of these stops the whole batch: the remaining
+# planned attempts are recorded as not_run, never silently dropped.
+BATCH_STOP_STATUSES = frozenset({"budget_stopped", "budget_unverifiable"})
 ROOT = Path(__file__).resolve().parents[1]
 _BATCH_KWARGS = ("batch_id", "repeat_index", "planned_repeats", "suite_manifest_sha256")
 
@@ -94,7 +97,7 @@ def plan(tasks, repeats):
 
 
 def run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run_kwargs=None,
-              batch_id=None, on_result=None, manifest_root=ROOT):
+              batch_id=None, on_result=None, manifest_root=ROOT, resume=None, extra=None):
     """Run every planned attempt into ``output_dir/<batch_id>/``.
 
     ``run_fn(task, model, batch_dir, *run_args, **run_kwargs, [batch kwargs])``
@@ -103,21 +106,50 @@ def run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run
     batch ``interrupted`` and is re-raised. An exception escaping ``run_fn``
     is recorded on that attempt and makes the batch ``incomplete``.
     """
-    batch_id = batch_id or new_batch_id()
-    batch_dir = Path(output_dir) / batch_id
-    path = batch_dir / "batch.json"
-    planned = plan(tasks, repeats)
-    batch = {"schema_version": BATCH_SCHEMA_VERSION, "batch_id": batch_id,
-             "created_at": _now(), "suite": suite,
-             "suite_manifest_sha256": manifest_sha256(suite, manifest_root),
-             "model": model, "repeats": repeats, "planned": planned,
-             "status": "running", "attempts": []}
+    if resume is not None:
+        # Continue a batch from its own batch.json. The plan, suite manifest
+        # and task hashes must be unchanged; completed, crashed and
+        # interrupted attempts are kept as they were and never re-run.
+        batch = json.loads(Path(resume).read_text(encoding="utf-8"))
+        batch_id = batch["batch_id"]
+        batch_dir = Path(resume).parent
+        path = Path(resume)
+        planned = plan(tasks, repeats)
+        if batch["planned"] != planned or batch["model"] != model or batch["suite"] != suite \
+                or batch["suite_manifest_sha256"] != manifest_sha256(suite, manifest_root):
+            raise ValueError("cannot resume: the plan, model, suite or manifest changed")
+        batch.setdefault("resumed_at", []).append(_now())
+        batch["attempts"] = [a for a in batch["attempts"] if a.get("status") != "not_run"]
+        batch["status"] = "running"
+    else:
+        batch_id = batch_id or new_batch_id()
+        batch_dir = Path(output_dir) / batch_id
+        path = batch_dir / "batch.json"
+        planned = plan(tasks, repeats)
+        batch = {"schema_version": BATCH_SCHEMA_VERSION, "batch_id": batch_id,
+                 "created_at": _now(), "suite": suite,
+                 "suite_manifest_sha256": manifest_sha256(suite, manifest_root),
+                 "model": model, "repeats": repeats, "planned": planned,
+                 "status": "running", "attempts": [],
+                 "retry_policy": "No automatic retries. Crashed, interrupted and budget-stopped "
+                                 "attempts are retained and are never re-run by --resume."}
+        batch.update(extra or {})
     write_json_atomic(path, batch)
     by_id = {t.metadata["id"]: t for t in tasks}
-    extra = dict(run_kwargs or {})
+    done = {(a["task_id"], a["repeat_index"]) for a in batch["attempts"]}
+    extra_kwargs = dict(run_kwargs or {})
+    stopped = None
+    current = None
     try:
         for entry in planned:
-            kwargs = dict(extra)
+            if (entry["task_id"], entry["repeat_index"]) in done:
+                continue
+            if stopped is not None:
+                batch["attempts"].append({"task_id": entry["task_id"], "repeat_index": entry["repeat_index"],
+                                          "run_id": None, "status": "not_run", "reason": stopped})
+                continue
+            current = entry
+            kwargs = dict(extra_kwargs)
             kwargs.update(supported_kwargs(run_fn, {
                 "batch_id": batch_id, "repeat_index": entry["repeat_index"],
                 "planned_repeats": repeats,
@@ -134,15 +166,25 @@ def run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run
             else:
                 record.update(run_id=result.get("run_id"), status=result.get("status"))
             batch["attempts"].append(record)
+            current = None
+            if record["status"] in BATCH_STOP_STATUSES:
+                stopped = record["status"]
             write_json_atomic(path, batch)
             if on_result is not None:
                 on_result(result, record)
     except KeyboardInterrupt:
+        if current is not None:
+            batch["attempts"].append({"task_id": current["task_id"], "repeat_index": current["repeat_index"],
+                                      "run_id": None, "status": "interrupted"})
         batch.update(status="interrupted", finished_at=_now())
         write_json_atomic(path, batch)
         raise
+    if stopped is not None:
+        batch.update(status="budget_stopped", stop_reason=stopped, finished_at=_now())
+        write_json_atomic(path, batch)
+        return batch
     complete = (len(batch["attempts"]) == len(planned)
-                and all(a["status"] != "crashed" for a in batch["attempts"]))
+                and all(a["status"] not in ("crashed", "interrupted") for a in batch["attempts"]))
     batch.update(status="completed" if complete else "incomplete", finished_at=_now())
     write_json_atomic(path, batch)
     return batch

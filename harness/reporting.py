@@ -18,8 +18,9 @@ from harness.evaluator.stats import (BOOTSTRAP_RESAMPLES, BOOTSTRAP_SEED, bounde
 REPORT_SCHEMA_VERSION = "1"
 SUMMARY_SCHEMA_VERSION = 2
 BATCH_SCHEMA_VERSION = "1"
-SCORED_STATUSES = ("finished", "step_limit", "timeout")
-UNSCORED_STATUSES = ("provider_error", "harness_error", "invalid_task")
+SCORED_STATUSES = ("finished", "step_limit", "timeout", "token_limit")
+UNSCORED_STATUSES = ("provider_error", "harness_error", "invalid_task", "budget_stopped",
+                     "budget_unverifiable")
 KNOWN_STATUSES = SCORED_STATUSES + UNSCORED_STATUSES
 REQUIRED_SUMMARY_KEYS = ("schema_version", "run_id", "task_id", "task_hash", "suite", "family",
                          "suite_manifest_sha256", "model", "status", "scores",
@@ -165,7 +166,8 @@ def load_runs(runs_dir):
             continue
         if (not isinstance(data["batch_id"], str) or not isinstance(data["suite"], str)
                 or not isinstance(data["model"], str)
-                or data["status"] not in ("running", "completed", "incomplete", "interrupted")
+                or data["status"] not in ("running", "completed", "incomplete", "interrupted",
+                                          "budget_stopped")
                 or any(any(p.get(k) is not None and not isinstance(p[k], str)
                            for k in ("task_id", "family", "variant", "lineage")) for p in planned)):
             issue(path, "invalid_field", "invalid batch identity, status or planned metadata")
@@ -178,10 +180,23 @@ def load_runs(runs_dir):
 
 
 def load_pricing(path):
-    """Load ``{model: {input_per_mtok, output_per_mtok}}``; raise ValueError if unusable."""
+    """Load pricing; return ``{model: {input_per_mtok, output_per_mtok}}``.
+
+    A versioned file (harness/budget.py, schema "1") is preferred: its
+    pricing_version, source and effective date are carried into the report.
+    A bare ``{model: prices}`` table is still read, labelled "unversioned".
+    Raises ValueError if unusable.
+    """
     data, error = _read_json(path)
     if error is not None:
         raise ValueError(f"pricing file {path}: {error}")
+    if isinstance(data, dict) and "schema_version" in data:
+        from harness.budget import BudgetDefinitionError, validate_pricing
+        try:
+            models = validate_pricing(data, str(path))
+        except BudgetDefinitionError as exc:
+            raise ValueError(str(exc)) from None
+        return PricedTable(models, {k: data[k] for k in ("pricing_version", "source", "effective_date", "currency")})
     if not isinstance(data, dict):
         raise ValueError(f"pricing file {path}: top level must be an object keyed by model")
     for model, price in data.items():
@@ -190,7 +205,16 @@ def load_pricing(path):
                 and price.get(k) >= 0 for k in ("input_per_mtok", "output_per_mtok")):
             raise ValueError(f"pricing file {path}: {model!r} needs non-negative "
                              "input_per_mtok and output_per_mtok")
-    return data
+    return PricedTable(data, {"pricing_version": "unversioned", "source": None,
+                              "effective_date": None, "currency": "USD"})
+
+
+class PricedTable(dict):
+    """A model -> price table that also carries its version metadata."""
+
+    def __init__(self, models, meta):
+        super().__init__(models)
+        self.meta = meta
 
 
 def _call_tokens(usage):
@@ -330,11 +354,32 @@ def _cohort(key, attempts, batches, pricing, warnings):
         costs = [_attempt_cost(a, pricing) for a in attempts]
         priced = [c for c in costs if c is not None]
         cost = {"status": "priced" if priced else "no price or usage for these attempts",
+                "kind": "observed: provider-reported usage x explicit price",
+                "pricing": getattr(pricing, "meta", None),
                 "total_usd": _round(sum(priced), 6) if priced else None,
                 "median_usd_per_attempt": _round(_median(priced), 6),
-                "priced_attempts": len(priced), "unpriced_attempts": len(costs) - len(priced)}
+                "priced_attempts": len(priced),
+                # Unpriced attempts have unknown usage or no listed price; they
+                # are never counted as zero cost.
+                "unpriced_attempts": len(costs) - len(priced)}
+    budgeted = [a for a in attempts if isinstance(a.get("budget"), dict)]
+    if budgeted:
+        # The ledger is cumulative per batch: report the last snapshot of each.
+        last = {}
+        for a in sorted(budgeted, key=lambda a: a.get("finished_at") or ""):
+            last[a.get("batch_id")] = a["budget"]
+        cost["budget_ledgers"] = {str(b): {
+            "observed_usd": _round(v["ledger"]["observed_usd"], 6),
+            "unverified_usd": _round(v["ledger"]["unverified_usd"], 6),
+            "committed_usd": _round(v["committed_usd"], 6),
+            "spending_limit_usd": v["budget"].get("spending_limit_usd"),
+            "requests": v["ledger"]["requests"],
+            "requests_without_usage": v["ledger"]["requests_without_usage"],
+            "pricing_version": v.get("pricing_version")} for b, v in sorted(last.items(), key=str)}
 
     statuses = {s: sum(r["status_counts"].get(s, 0) for r in rows) for s in KNOWN_STATUSES}
+    not_run = sum(1 for bid in batch_ids for a in batches[bid].get("attempts") or []
+                  if isinstance(a, dict) and a.get("status") in ("not_run", "interrupted"))
     for f in family_rows:
         del f["_score"]
     for r in rows:
@@ -348,6 +393,7 @@ def _cohort(key, attempts, batches, pricing, warnings):
         "attempts": {"planned": total_planned, "recorded": len(attempts),
                      "not_recorded": total_planned - len(attempts), "scored": total_scored,
                      "coverage": _round(total_scored / total_planned) if total_planned else None,
+                     "not_run_or_interrupted": not_run,
                      "status_counts": statuses},
         "suite_score": {"value": _round(sum(family_scores) / len(family_scores))
                         if family_scores else None,
@@ -426,13 +472,16 @@ def build_report(runs_dir, pricing=None):
             "planned": len(b["planned"]),
             "recorded": sum(1 for s in loaded["summaries"] if s.get("batch_id") == bid),
             "crashed": sum(1 for a in attempts if isinstance(a, dict) and a.get("status") == "crashed"),
+            "not_run": sum(1 for a in attempts if isinstance(a, dict) and a.get("status") == "not_run"),
+            "interrupted": sum(1 for a in attempts if isinstance(a, dict) and a.get("status") == "interrupted"),
+            "stop_reason": b.get("stop_reason"),
             "in_cohorts": bid in used})
         if b["status"] != "completed":
             warnings.append(f"batch {bid} is {b['status']}; unrecorded attempts count against coverage")
         if bid not in used:
             warnings.append(f"batch {bid} has no usable summaries; it is in no cohort")
     return {"report_schema_version": REPORT_SCHEMA_VERSION, "runs_dir": str(runs_dir),
-            "pricing": "supplied" if pricing is not None else NO_PRICING,
+            "pricing": getattr(pricing, "meta", "supplied") if pricing is not None else NO_PRICING,
             "counts": loaded["counts"], "issues": loaded["issues"], "batches": batch_rows,
             "cohorts": cohorts, "warnings": warnings, "notes": notes,
             "ranking": "none: results are not ranked"}
@@ -457,7 +506,8 @@ def render_text(report):
         out.append(f"  [{issue['kind']}] {issue['path']}: {issue['detail']}")
     for b in report["batches"]:
         out.append(f"Batch {b['batch_id']}: {b['status']}, planned {b['planned']}, "
-                   f"recorded {b['recorded']}, crashed {b['crashed']}")
+                   f"recorded {b['recorded']}, crashed {b['crashed']}, interrupted {b['interrupted']}, "
+                   f"not run {b['not_run']}" + (f" ({b['stop_reason']})" if b.get("stop_reason") else ""))
     if not report["cohorts"]:
         out.append("No scored model runs. Reference replays are validation only.")
     for co in report["cohorts"]:
@@ -483,8 +533,15 @@ def render_text(report):
         out.append(f"  median duration {_fmt(e['median_duration_s'])}s, model calls "
                    f"{_fmt(e['median_model_calls'])}, tokens {_fmt(e['median_total_tokens'])} "
                    f"(usage unknown for {e['usage_unknown_attempts']})")
-        out.append(f"  cost: {cost['status']}; total {_fmt(cost['total_usd'])} USD, priced "
-                   f"{cost['priced_attempts']}, unpriced {cost['unpriced_attempts']}")
+        version = (cost.get("pricing") or {}).get("pricing_version") if isinstance(cost.get("pricing"), dict) else None
+        out.append(f"  cost (observed): {cost['status']}; total {_fmt(cost['total_usd'])} USD, priced "
+                   f"{cost['priced_attempts']}, unpriced {cost['unpriced_attempts']} (unknown, not zero)"
+                   + (f"; pricing {version}" if version else ""))
+        for bid, ledger in (cost.get("budget_ledgers") or {}).items():
+            out.append(f"  budget {bid}: observed {_fmt(ledger['observed_usd'])} + unverified worst-case "
+                       f"{_fmt(ledger['unverified_usd'])} = committed {_fmt(ledger['committed_usd'])} of "
+                       f"limit {_fmt(ledger['spending_limit_usd'])} USD; {ledger['requests']} requests, "
+                       f"{ledger['requests_without_usage']} without usage")
         out.append("  family                     variants  planned scored score  coverage")
         for f in co["families"]:
             variants = ",".join(str(v) for v in f["variants"])

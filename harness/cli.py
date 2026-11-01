@@ -116,6 +116,12 @@ def main(argv=None):
             p.add_argument("--record", type=Path, metavar="DIR",
                            help="Write DIR/<task_id>-r<repeat_index>.recording.json per "
                                 "attempt (repeat_index is 0-based).")
+            p.add_argument("--budget", type=Path, metavar="FILE",
+                           help="Enforce a runtime budget (harness/budget.py); fails closed.")
+            p.add_argument("--pricing", type=Path, metavar="FILE",
+                           help="Versioned pricing file; required when the budget has a spending limit.")
+            p.add_argument("--resume", type=Path, metavar="BATCH_JSON",
+                           help="Continue the batch in this batch.json (same plan, never re-runs attempts).")
     p = commands.add_parser("rerun", help="Deterministically replay a recording.")
     p.add_argument("--recording", type=Path, required=True)
     p.add_argument("--suite")
@@ -143,6 +149,17 @@ def main(argv=None):
     p = commands.add_parser("plan-eval", help="Validate a model pilot without network calls.")
     p.add_argument("--spec", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
+    p = commands.add_parser("run-plan", help="Execute an authorized plan-eval plan under its budget.")
+    p.add_argument("--plan", type=Path, required=True)
+    p.add_argument("--authorization", type=Path, required=True,
+                   help="JSON naming the plan_sha256, authorized_by and spending_limit_usd")
+    p.add_argument("--output-dir", type=Path, default=Path("runs"))
+    p.add_argument("--record", type=Path, metavar="DIR")
+    p = commands.add_parser("coverage", help="Capability coverage matrix for a suite.")
+    p.add_argument("--suite", required=True)
+    p.add_argument("--out", type=Path)
+    p.add_argument("--markdown", type=Path)
+    p.add_argument("--admission", action="store_true", help="Run admission and attach its evidence (slow).")
     p = commands.add_parser("compare", help="Paired comparison of compatible cohorts.")
     p.add_argument("--runs-dir", type=Path, required=True)
     p.add_argument("--left", required=True)
@@ -154,9 +171,31 @@ def main(argv=None):
     from harness.generation import cli as generation_cli
     generation_cli.add_commands(commands)
     args = parser.parse_args(argv)
-    if args.command in {
-            "generate", "validate-generators", "split", "export-bundle", "import-bundle"}:
+    if args.command in generation_cli.COMMANDS:
         return generation_cli.dispatch(args)
+    if args.command == "run-plan":
+        from harness.pilot import execute_plan
+        try:
+            plan_doc = json.loads(args.plan.read_text(encoding="utf-8"))
+            auth = json.loads(args.authorization.read_text(encoding="utf-8"))
+            result = execute_plan(plan_doc, auth, args.output_dir, args.record)
+        except (OSError, ValueError, KeyError) as exc:
+            parser.error(f"plan refused: {exc}")
+        except KeyboardInterrupt:
+            print(json.dumps({"run_plan": "interrupted"}), flush=True)
+            return 130
+        print(json.dumps(result))
+        return 0 if all(m["status"] == "completed" for m in result["models"]) else 2
+    if args.command == "coverage":
+        from harness.coverage import coverage_matrix, render_markdown
+        result = coverage_matrix(args.suite, run_admission=args.admission)
+        if args.out:
+            batches.write_json_atomic(args.out, result)
+        if args.markdown:
+            args.markdown.parent.mkdir(parents=True, exist_ok=True)
+            args.markdown.write_text(render_markdown(result), encoding="utf-8", newline="\n")
+        print(json.dumps({k: result[k] for k in ("suite", "counts", "unsupported_capabilities_in_tasks")}))
+        return 0 if not result["unsupported_capabilities_in_tasks"] else 1
     if args.command == "compare":
         result = reporting.compare_cohorts(args.runs_dir, args.left, args.right)
         print(json.dumps(result))
@@ -224,6 +263,34 @@ def main(argv=None):
             tasks = [t for t in tasks if t.metadata["id"] == args.task]
         if not tasks:
             parser.error("No matching tasks")
+        ledger = None
+        batch_id = None
+        if args.budget is not None or args.pricing is not None:
+            from harness.budget import BudgetDefinitionError, ledger_for
+            if args.budget is None:
+                parser.error("--pricing is used only with --budget")
+            if args.model == "mock:reference":
+                parser.error("budgets apply to chargeable model providers, not mock:reference")
+            if args.resume is not None:
+                ledger_path = args.resume.parent / "budget.json"
+            else:
+                batch_id = batches.new_batch_id()
+                ledger_path = args.output_dir / batch_id / "budget.json"
+            try:
+                ledger = ledger_for(args.budget, args.pricing, args.model, ledger_path,
+                                    resume=args.resume is not None)
+            except (BudgetDefinitionError, OSError, ValueError) as exc:
+                parser.error(f"budget refused: {exc}")
+        elif args.resume is not None and (args.resume.parent / "budget.json").exists():
+            parser.error("this batch ran under a budget; resume it with the same --budget and --pricing")
+
+        def provider_for():
+            if ledger is None:
+                return None
+            from harness.agent.providers import LocalProvider
+            return LocalProvider(args.model.removeprefix("local:"), args.base_url,
+                                 max_tokens=ledger.max_output_tokens)
+
         def attempt(task, model, output_dir, **batch_kwargs):
             if args.record is not None:
                 # repeat_index is 0-based everywhere: summary, batch.json and
@@ -233,25 +300,34 @@ def main(argv=None):
                     args.base_url, args.max_steps, args.timeout,
                     batch_id=batch_kwargs.get("batch_id"),
                     planned_repeats=batch_kwargs.get("planned_repeats"),
-                    suite_manifest_sha256=batch_kwargs.get("suite_manifest_sha256"))
+                    suite_manifest_sha256=batch_kwargs.get("suite_manifest_sha256"),
+                    provider=provider_for(), budget=ledger)
             return run(task, model, output_dir, args.base_url, args.max_steps, args.timeout,
+                       provider=provider_for(), budget=ledger,
                        **batches.supported_kwargs(run, batch_kwargs))
 
         failed = []
 
         def on_result(result, record):
             print(json.dumps(result if result is not None else record), flush=True)
-            failed.append(record["status"] in {"harness_error", "provider_error", "crashed"})
+            failed.append(record["status"] in {"harness_error", "provider_error", "crashed",
+                                               "budget_stopped", "budget_unverifiable"})
 
         try:
             batch = batches.run_batch(tasks, args.model, args.output_dir, args.suite, args.repeat,
-                                      attempt, on_result=on_result)
+                                      attempt, on_result=on_result, batch_id=batch_id,
+                                      resume=args.resume,
+                                      extra={"budgeted": ledger is not None,
+                                             "pricing_version": ledger.pricing_version if ledger else None})
+        except ValueError as exc:
+            parser.error(str(exc))
         except KeyboardInterrupt:
             print(json.dumps({"batch": "interrupted"}), flush=True)
             return 130
+        batch_file = args.resume or args.output_dir / batch["batch_id"] / "batch.json"
         print(json.dumps({"batch_id": batch["batch_id"], "status": batch["status"],
-                          "batch_file": str(args.output_dir / batch["batch_id"] / "batch.json")}),
-              flush=True)
+                          "batch_file": str(batch_file),
+                          "budget": ledger.snapshot() if ledger else None}), flush=True)
         return 2 if any(failed) or batch["status"] != "completed" else 0
     if args.command == "rerun":
         code, outcome = recording.rerun(args.recording, args.suite, args.output_dir)

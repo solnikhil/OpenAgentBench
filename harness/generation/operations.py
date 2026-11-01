@@ -8,8 +8,10 @@ import tempfile
 import zipfile
 
 from harness.admission import admit
-from harness.generation.core import Rejection, canonical, fingerprint, manifest, materialize
+from harness.generation.core import (Rejection, canonical, fingerprint, manifest, materialize,
+                                     reproducer)
 from harness.generation.families import FAMILIES
+from harness.generation.regularities import analyse
 from harness.tasks import load_task
 
 MAX_BUNDLE_BYTES = 32 * 1024 * 1024
@@ -33,7 +35,36 @@ def visible_world(world):
     return clean(world)
 
 
-def generate_suite(families, seeds, output, admit_tasks=True):
+SEED_SELECTION_RULE = (
+    "balanced-position-v1: families are taken in sorted id order; families whose instances list "
+    "options cycle a target correct-option position 0,1,2,... (modulo the option count) and use the "
+    "smallest seed below the bound whose intended option sits at that position; other families use "
+    "seed 0. The rule reads only generator output, never baseline or model results.")
+
+
+def balanced_seeds(families, bound=8):
+    """One seed per family so a single-instance suite does not put every intended
+    option at the same listing position (see SEED_SELECTION_RULE)."""
+    chosen, cycle = {}, 0
+    for fid in sorted(families):
+        family = FAMILIES[fid]
+        first = family.generate(0)
+        if isinstance(first, Rejection) or "correct_position" not in first.latent:
+            chosen[fid] = 0
+            continue
+        options = len(first.latent["candidates"])
+        target = cycle % options
+        cycle += 1
+        chosen[fid] = 0
+        for seed in range(bound):
+            instance = family.generate(seed)
+            if not isinstance(instance, Rejection) and instance.latent.get("correct_position") == target:
+                chosen[fid] = seed
+                break
+    return chosen
+
+
+def generate_suite(families, seeds, output, admit_tasks=True, suite="gen", seed_map=None):
     """Materialize admitted instances and freeze exactly those task hashes.
 
     Failures are returned, not retried with another seed. The caller must
@@ -42,25 +73,30 @@ def generate_suite(families, seeds, output, admit_tasks=True):
     output = Path(output)
     tasks, rejected = [], []
     for fid in families:
-        for seed in seeds:
+        for seed in ([seed_map[fid]] if seed_map else seeds):
             instance = FAMILIES[fid].generate(seed)
             if isinstance(instance, Rejection):
                 rejected.append(asdict(instance))
                 continue
+            instance.metadata["suite"] = suite
             task = materialize(instance, output / instance.metadata["id"])
             if admit_tasks:
                 ok, evidence = admit(task)
                 if not ok:
                     rejected.append({"family": fid, "seed": seed,
                                      "version": FAMILIES[fid].version, "invariant": "admission",
-                                     "detail": evidence})
+                                     "detail": evidence, "reproduce": reproducer(fid, seed)})
                     continue
             tasks.append(task)
     # A partial manifest must not claim an unadmitted directory belongs to
     # the frozen suite. Refuse to freeze if any directory remains rejected.
     if not rejected:
         output.mkdir(parents=True, exist_ok=True)
-        (output / "MANIFEST.json").write_text(json.dumps(manifest(tasks), indent=2) + "\n", encoding="utf-8", newline="\n")
+        data = manifest(tasks, suite)
+        if seed_map:
+            data["seed_selection"] = {"rule": SEED_SELECTION_RULE, "seeds": dict(sorted(seed_map.items()))}
+        (output / "MANIFEST.json").write_text(json.dumps(data, indent=2) + "\n",
+                                              encoding="utf-8", newline="\n")
     return {"ok": not rejected, "tasks": len(tasks), "families": len({t.metadata["family"] for t in tasks}),
             "rejections": rejected, "manifest_written": not rejected}
 
@@ -74,6 +110,7 @@ def sweep(families=None, seeds=3, check_cheats=True):
         family = FAMILIES[fid]
         positions, branches = Counter(), Counter()
         admitted = 0
+        admitted_instances = []
         for seed in range(seeds):
             instance = family.generate(seed)
             if isinstance(instance, Rejection):
@@ -82,12 +119,14 @@ def sweep(families=None, seeds=3, check_cheats=True):
             again = family.generate(seed)
             if isinstance(again, Rejection) or instance.bytes() != again.bytes():
                 result["rejections"].append({"family": fid, "seed": seed, "version": family.version,
-                                             "invariant": "determinism", "detail": "regeneration differs"})
+                                             "invariant": "determinism", "detail": "regeneration differs",
+                                             "reproduce": reproducer(fid, seed)})
                 continue
             signature = fingerprint({"issue": instance.issue, "world": instance.world})
             if signature in signatures:
                 result["rejections"].append({"family": fid, "seed": seed, "version": family.version,
-                                             "invariant": "duplicate", "detail": str(signatures[signature])})
+                                             "invariant": "duplicate", "detail": str(signatures[signature]),
+                                             "reproduce": reproducer(fid, seed)})
                 continue
             signatures[signature] = (fid, seed)
             with tempfile.TemporaryDirectory(prefix="openagentbench-generator-") as directory:
@@ -95,9 +134,11 @@ def sweep(families=None, seeds=3, check_cheats=True):
                 ok, evidence = admit(task, check_cheats=check_cheats)
             if not ok:
                 result["rejections"].append({"family": fid, "seed": seed, "version": family.version,
-                                             "invariant": "admission", "detail": evidence})
+                                             "invariant": "admission", "detail": evidence,
+                                             "reproduce": reproducer(fid, seed)})
                 continue
             admitted += 1
+            admitted_instances.append(instance)
             branches[instance.latent["branch"]] += 1
             if "correct_position" in instance.latent:
                 positions[str(instance.latent["correct_position"])] += 1
@@ -106,8 +147,10 @@ def sweep(families=None, seeds=3, check_cheats=True):
             "lineage": family.lineage, "attempted": seeds, "admitted": admitted,
             "branches": dict(branches), "missing_branches": missing,
             "correct_option_positions": dict(positions),
-            "near_duplicate_group": family.lineage}
-        if missing:
+            "near_duplicate_group": family.lineage, "version": family.version,
+            "regularities": analyse(admitted_instances),
+            "rejected": sum(1 for r in result["rejections"] if r["family"] == fid)}
+        if missing or result["families"][fid]["regularities"]["id_token_cues"]:
             result["ok"] = False
     result["ok"] = result["ok"] and not result["rejections"]
     return result
@@ -302,3 +345,39 @@ def import_bundle(archive, output):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(p.read_bytes())
     return index
+
+
+def verify_generated(suite_path):
+    """Regenerate every generated task of a materialized suite from its metadata
+    (generator, generator version, seed) and compare bytes with the files on disk.
+
+    Proves a committed generated suite is reproducible from a clean checkout of
+    this source revision. Returns {ok, checked, mismatches}.
+    """
+    suite_path = Path(suite_path)
+    mismatches, checked = [], 0
+    for meta_path in sorted(suite_path.rglob("metadata.json")):
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        fid = meta.get("generator")
+        if fid is None:
+            continue
+        checked += 1
+        family = FAMILIES.get(fid)
+        if family is None or family.version != meta.get("generator_version"):
+            mismatches.append({"task": meta.get("id"), "problem": "generator or version unavailable",
+                               "expected_version": meta.get("generator_version"),
+                               "available_version": family.version if family else None})
+            continue
+        instance = family.generate(meta["seed"])
+        if isinstance(instance, Rejection):
+            mismatches.append({"task": meta["id"], "problem": "regeneration rejected",
+                               "detail": instance.detail, "reproduce": instance.reproduce})
+            continue
+        instance.metadata["suite"] = meta["suite"]
+        expected = instance.bytes()
+        actual = {p.name: p.read_bytes().replace(b"\r\n", b"\n") for p in meta_path.parent.iterdir() if p.is_file()}
+        if expected != actual:
+            differing = sorted(n for n in set(expected) | set(actual) if expected.get(n) != actual.get(n))
+            mismatches.append({"task": meta["id"], "problem": "bytes differ", "files": differing,
+                               "reproduce": reproducer(fid, meta["seed"])})
+    return {"ok": not mismatches and checked > 0, "checked": checked, "mismatches": mismatches}

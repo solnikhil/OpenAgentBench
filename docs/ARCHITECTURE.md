@@ -20,7 +20,10 @@ harness/
   cli.py                run, validate-tasks, rerun, report, watch, replay
   tasks.py              fixture loader, definition errors, CRLF-normalized hashes
   admission.py          task admission: references, positives, targeted negatives, cheats
-  batch.py              evaluation batches (batch.json plan and status)
+  batch.py              evaluation batches (batch.json plan and status, resume, budget stops)
+  budget.py             runtime budget ledger, versioned pricing, worst-case reservations
+  coverage.py           capability coverage matrix
+  pilot.py              plan-eval (dry run) and run-plan (authorized execution)
   reporting.py          comparability cohorts, coverage, CIs, pass^k, efficiency, cost
   agent/
     loop.py             shared tool-calling loop, status taxonomy, summary schema "2"
@@ -44,8 +47,9 @@ tasks/<suite>/[<group>/]<task>/  (tasks are found recursively)
   issue.md              only task text sent to the model
   world.json            fixture, id_seed, private user policy, faults
   checks.json           hidden rules and safety rules, each with a stable id
-  reference.json        validation-only successful action plan
+  reference.json        validation-only successful action plan (one final per session)
   controls.json         positive alternatives and targeted negative controls
+  sessions.json         optional: later sessions, handoff effects, memory limits, memory facts
 tests/                   unit, regression, admission, replay, reporting, integration
 ```
 
@@ -99,6 +103,9 @@ the task's hidden `id_seed` and a counter. They are identical on every run
 | `provider_error` | Transport failure, malformed provider response, or replay mismatch | no |
 | `harness_error` | An unexpected exception inside harness code | no |
 | `invalid_task` | The task's world, policy or checks are malformed | no |
+| `token_limit` | An attempt-level token cap of the budget stopped the attempt | yes |
+| `budget_stopped` | The next request could exceed a batch token or spending ceiling | no |
+| `budget_unverifiable` | Usage missing or above the worst-case bound; budgeted execution stopped | no |
 
 Model mistakes are tool observations inside a scored run, never
 infrastructure errors: bad JSON, unknown tools, invalid or deeply nested
@@ -182,8 +189,8 @@ the runs directory, listing each as a `replay-excluded` issue. Validation-only
 
 ## Offline CI
 
-`.github/workflows/ci.yml` runs on ubuntu-latest with Python 3.11, 3.12 and
-3.13 plus one windows-latest job on 3.12, with `permissions: contents: read`,
+`.github/workflows/ci.yml` runs on ubuntu-latest with Python 3.11, 3.12, 3.13
+and 3.14 plus one windows-latest job on 3.12, with `permissions: contents: read`,
 no secrets, `persist-credentials: false` and `PYTHONUTF8=1`. Steps call
 `python -m` directly (no make, so Windows needs nothing extra): the unit
 tests, `validate-tasks --suite v0` and `--suite v1` (reference, base state,
@@ -282,3 +289,28 @@ writing its destination. Traversal paths, absolute/drive paths, case-colliding
 names, symlinks, undeclared files and oversized bundles are rejected. This
 provides integrity and safe import, not authenticity against an attacker who
 can replace both data and its unsigned checksum manifest.
+
+
+## Sessions, memory, clock, events and web pages
+
+`loop.run` drives a multi-session task through one provider: when the model
+ends a session (a reply without tool calls), the loop calls
+`Simulator.handoff`, then starts a new conversation with the system prompt and
+the next session's request. Recording and replay therefore cover every session
+in one recording, and the step and time budgets span the whole attempt. The
+simulator owns the memory store, expired approvals, voided quotes, the clock
+offset, pending notifications and `events_fired`. Every attempt constructs a
+new simulator, so memory and approvals cannot leak between attempts.
+Semantics are in [grading](GRADING.md#two-session-tasks-and-memory).
+
+## Budgets and plans
+
+`BudgetLedger` (`harness/budget.py`) is passed to `loop.run`. Before each
+request it reserves the worst case (input upper bound from the serialized
+request, output bound from `max_tokens`) and persists the reservation; after
+the request it charges observed usage or, if usage is missing, the worst case.
+`run_batch` stops on `budget_stopped`/`budget_unverifiable` and records the
+rest of the plan as `not_run`; `--resume` continues the same `batch.json` and
+`budget.json`. `run-plan` re-verifies a plan's fingerprints and an
+authorization naming its `plan_sha256`, then runs models sequentially, giving
+each the authorization minus what earlier models committed.

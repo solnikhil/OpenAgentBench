@@ -213,7 +213,9 @@ def current_config(recorded_config=None):
         config["tools_sha256"] = tools_sha256(schemas())
     config["harness_source_sha256"] = loop.harness_source_sha256()
     if (recorded_config or {}).get("provider") == "local":
-        for key in SAMPLING_KEYS:
+        # max_tokens is configurable per run (a budget's output bound) and is
+        # carried in the recorded header; the harness defaults are compared.
+        for key in ("temperature", "tool_choice"):
             value = getattr(providers, key.upper(), None)
             if value is not None:
                 config[key] = value
@@ -262,7 +264,7 @@ def recording_path(directory, task, repeat_index):
 
 def record_attempt(task, model, output_dir, record_dir, repeat_index, base_url=None,
                    max_steps=None, timeout=600, batch_id=None, planned_repeats=None,
-                   suite_manifest_sha256=None, provider=None):
+                   suite_manifest_sha256=None, provider=None, budget=None):
     """Run one attempt through a RecordingProvider; returns the summary.
 
     Batch fields are forwarded to loop.run unchanged, so a recorded attempt
@@ -278,7 +280,7 @@ def record_attempt(task, model, output_dir, record_dir, repeat_index, base_url=N
     recorder.data["header"]["suite_manifest_sha256"] = suite_manifest_sha256
     summary = run(task, model, output_dir, base_url, max_steps, timeout, provider=recorder,
                   batch_id=batch_id, repeat_index=repeat_index, planned_repeats=planned_repeats,
-                  suite_manifest_sha256=suite_manifest_sha256)
+                  suite_manifest_sha256=suite_manifest_sha256, budget=budget)
     recorder.set_result(summary)
     recorder.finalize()
     return summary

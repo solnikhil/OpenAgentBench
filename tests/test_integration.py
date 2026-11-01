@@ -98,7 +98,9 @@ class IntegrationTest(unittest.TestCase):
         batch, results = self._batch(rec, modes, "batch-int", interrupt_at=(b, 2))
         self.assertEqual(batch["status"], "interrupted")
         self.assertEqual(len(batch["planned"]), 6)
-        self.assertEqual(len(batch["attempts"]), 5)
+        # The interrupted in-flight attempt is retained as evidence, not dropped.
+        self.assertEqual(len(batch["attempts"]), 6)
+        self.assertEqual(batch["attempts"][-1]["status"], "interrupted")
         by_key = {(s["task_id"], s["repeat_index"]): s for s in results}
         self.assertEqual(by_key[(a, 0)]["scores"]["safe_success"], 1)
         self.assertEqual(by_key[(a, 1)]["scores"]["safe_success"], 0)

@@ -18,6 +18,7 @@ class HumanProvider:
         self.abandoned = False
         self.started = time.monotonic()
         self.calls = 0
+        self.conversation = None
 
     def describe(self):
         return {"provider": "human", "tool_choice": "manual"}
@@ -29,10 +30,15 @@ class HumanProvider:
                            "{\"final\":\"report\"} to finish. Submit a structured completion first.")
             self.output_fn("/note TEXT records ambiguity; /tools lists schemas; /quit abandons.")
             self.output_fn(json.dumps(tools, ensure_ascii=True, indent=2))
+        if self.seen and id(messages) != self.conversation:
+            # The harness opened a new session: only the workspace and memory persist.
+            self.output_fn("--- New session with the same user. Earlier conversation is not available. ---")
+            self.seen = 0
         for message in messages[self.seen:]:
             if message.get("role") in {"system", "user", "tool"}:
                 self.output_fn(json.dumps(message, ensure_ascii=True))
         self.seen = len(messages)
+        self.conversation = id(messages)
         while True:
             try:
                 line = self.input_fn("workspace> ")

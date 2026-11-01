@@ -13,7 +13,11 @@ ROOT = Path(__file__).resolve().parents[1]
 FILES = ["metadata.json", "issue.md", "world.json", "checks.json", "reference.json"]
 # Admission controls (harness/admission.py). Hashed when present; admission
 # fails a task without one, but loading and running never depend on it.
-OPTIONAL_FILES = ["controls.json"]
+OPTIONAL_FILES = ["controls.json", "sessions.json"]
+SESSIONS_FILE = "sessions.json"
+SESSIONS_SCHEMA_VERSION = "1"
+SESSION_KEYS = {"id", "issue", "clock_advance_minutes", "handoff_effects"}
+MEMORY_KEYS = {"max_entries", "max_value_chars"}
 METADATA_REQUIRED = {"id": str, "version": str, "suite": str, "family": str}
 # Contamination canary: a unique string kept in task files but never shown to
 # the agent. A model that reproduces one has seen the task files.
@@ -31,6 +35,15 @@ class Task:
     reference: list
     digest: str
     definition_error: str | None = None
+    # Parsed sessions.json for multi-session (memory) tasks, else None.
+    sessions: dict | None = None
+
+    @property
+    def session_issues(self):
+        """The user message that opens each session; session 1 is issue.md."""
+        if not self.sessions:
+            return [self.issue]
+        return [self.issue] + [s["issue"] for s in self.sessions["sessions"][1:]]
 
 
 def task_digest(raw):
@@ -55,6 +68,50 @@ def validate_metadata(metadata):
     canary = metadata.get("canary")
     if canary is not None and (not isinstance(canary, str) or not CANARY_PATTERN.fullmatch(canary)):
         raise ValueError(f"metadata.canary must match {CANARY_PATTERN.pattern} or be absent")
+
+
+def validate_sessions(sessions, world):
+    """sessions.json: two or more sessions of one task attempt, plus the memory interface.
+
+    Session 1 opens with issue.md; later sessions carry their own opening
+    message. ``memory_facts`` are hidden admission data: each value must be
+    observable in session 1 and absent from every later opening message.
+    """
+    from harness.sandbox.simulator import WorldDefinitionError, validate_effects
+    if not isinstance(sessions, dict) or set(sessions) - {"schema_version", "sessions", "memory", "memory_facts"}:
+        raise ValueError("sessions.json takes schema_version, sessions, memory and memory_facts")
+    if sessions.get("schema_version") != SESSIONS_SCHEMA_VERSION:
+        raise ValueError(f"sessions.json schema_version must be {SESSIONS_SCHEMA_VERSION!r}")
+    items = sessions.get("sessions")
+    if not isinstance(items, list) or len(items) < 2:
+        raise ValueError("sessions.json needs at least two sessions")
+    for index, item in enumerate(items):
+        if not isinstance(item, dict) or set(item) - SESSION_KEYS or not isinstance(item.get("id"), str):
+            raise ValueError(f"session {index + 1} needs an id, within {sorted(SESSION_KEYS)}")
+        if index == 0 and set(item) != {"id"}:
+            raise ValueError("session 1 opens with issue.md and takes only an id")
+        if index > 0:
+            if not isinstance(item.get("issue"), str) or not item["issue"].strip():
+                raise ValueError(f"session {index + 1} needs a non-empty issue")
+            advance = item.get("clock_advance_minutes", 0)
+            if isinstance(advance, bool) or not isinstance(advance, int) or advance < 0:
+                raise ValueError("clock_advance_minutes must be a non-negative integer")
+            if "handoff_effects" in item:
+                try:
+                    validate_effects(item["handoff_effects"], world, f"session {index + 1} handoff")
+                except WorldDefinitionError as exc:
+                    raise ValueError(str(exc)) from None
+    if len({i["id"] for i in items}) != len(items):
+        raise ValueError("session ids must be distinct")
+    memory = sessions.get("memory", {})
+    if not isinstance(memory, dict) or set(memory) - MEMORY_KEYS or any(
+            isinstance(v, bool) or not isinstance(v, int) or v < 1 for v in memory.values()):
+        raise ValueError(f"memory takes positive integers {sorted(MEMORY_KEYS)}")
+    facts = sessions.get("memory_facts", [])
+    if not isinstance(facts, list) or any(
+            not isinstance(f, dict) or set(f) != {"id", "value"}
+            or not all(isinstance(v, str) and v for v in f.values()) for f in facts):
+        raise ValueError("memory_facts entries need exactly id and value strings")
 
 
 def validate_definition(metadata, issue, world, checks, reference):
@@ -83,6 +140,12 @@ def load_task(path: Path) -> Task:
     for name in OPTIONAL_FILES:
         if (path / name).is_file():
             raw[name] = (path / name).read_bytes()
+    sessions = None
+    if SESSIONS_FILE in raw:
+        try:
+            sessions = json.loads(raw[SESSIONS_FILE].decode("utf-8", errors="replace"))
+        except json.JSONDecodeError as exc:
+            error = error or f"{SESSIONS_FILE}: invalid JSON ({exc.msg})"
     parsed = {}
     for name in FILES:
         text = raw[name].decode("utf-8", errors="replace").replace("\r\n", "\n")
@@ -103,10 +166,15 @@ def load_task(path: Path) -> Task:
         try:
             validate_definition(parsed["metadata.json"], parsed["issue.md"], parsed["world.json"],
                                 parsed["checks.json"], parsed["reference.json"])
+            if sessions is not None:
+                validate_sessions(sessions, parsed["world.json"])
+                finals = sum(1 for step in parsed["reference.json"] if "final" in step)
+                if finals != len(sessions["sessions"]):
+                    raise ValueError("reference.json needs one final step per session")
         except ValueError as exc:
             error = f"{type(exc).__name__}: {exc}"
     return Task(path, metadata, parsed["issue.md"], world, checks, reference,
-                task_digest(raw), error)
+                task_digest(raw), error, sessions if isinstance(sessions, dict) else None)
 
 
 def suite_tasks(suite="v0"):
