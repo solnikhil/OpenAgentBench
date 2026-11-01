@@ -97,6 +97,31 @@ class IntegrityTests(unittest.TestCase):
             review_failures(runs.root, path, path)
         self.assertEqual(json.loads(path.read_text()), original)
 
+    def test_reviews_carry_attribution_and_manual_verdict_wins(self):
+        runs = Runs()
+        self.addCleanup(runs.close)
+        runs.summary(summary("p", status="provider_error"))
+        runs.summary(summary("h", status="harness_error"))
+        report = review_failures(runs.root)
+        by_id = {r["run_id"]: r for r in report["reviews"]}
+        self.assertEqual(by_id["p"]["attribution"], "provider")
+        self.assertEqual(by_id["p"]["automatic"][0]["attribution"], "provider")
+        self.assertEqual(by_id["h"]["attribution"], "harness")
+        self.assertEqual(report["attribution_totals"]["provider"], 1)
+        self.assertEqual(sum(report["attribution_totals"].values()), len(report["reviews"]))
+        label = {"source": "manual", "category": "recovery_failure", "reviewer": "human",
+                 "note": "Retried with a new key after the timeout"}
+        path = runs.root / "labels.json"
+        write_json_atomic(path, {"schema_version": "1", "labels": {"p": [label]}})
+        row = next(r for r in review_failures(runs.root, path)["reviews"] if r["run_id"] == "p")
+        self.assertEqual((row["attribution"], row["attribution_basis"]), ("recovery", "manual"))
+
+    def test_provisional_automatic_label_is_unresolved(self):
+        from harness.review import attribution_of
+        self.assertEqual(attribution_of({"source": "auto", "category": "planning_failure",
+                                         "evidence": {"note": "provisional; inspect trace"}}),
+                         "unresolved")
+
     def test_manual_annotations_require_provenance(self):
         with tempfile.TemporaryDirectory() as folder:
             p = Path(folder) / "labels.json"

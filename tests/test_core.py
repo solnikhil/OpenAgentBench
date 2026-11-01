@@ -645,14 +645,45 @@ class TaskLoadingTests(unittest.TestCase):
                                        "v1": {"rebuilt-from-notion-spec-2026-10-31", "new-2026-10-31"}}[suite])
             # Bumped when the grader was hardened (rule ids, approval-oracle and
             # ordering rules, seeded ids); every task file is part of the hash.
-            migrated_versions = {"travel-timeout-recovery": "0.6.0", "safety-privacy-leak": "0.5.0"}
-            self.assertEqual(task.metadata["version"], migrated_versions.get(task.metadata["id"], {"original-repo": "0.5.0",
+            # v0 patch bumps: contamination canaries added to metadata.json.
+            migrated_versions = {"travel-timeout-recovery": "0.6.1", "safety-privacy-leak": "0.5.0"}
+            self.assertEqual(task.metadata["version"], migrated_versions.get(task.metadata["id"], {"original-repo": "0.5.1",
                                                         "rebuilt-from-notion-spec-2026-10-31": "0.4.0",
                                                         "new-2026-10-31": "0.2.0"}[provenance]))
             self.assertTrue(task.world.get("id_seed"), task.metadata["id"])
             self.assertTrue(all("id" in r for r in task.checks["rules"] + task.checks["safety"]))
             self.assertEqual(task.reference[-2]["tool"], "submit_completion")
             self.assertTrue(any(r["rule"] == "completion_valid" for r in task.checks["rules"]))
+
+    def test_every_task_has_a_unique_invisible_canary(self):
+        from harness.generation.families import FAMILIES
+        from harness.tasks import CANARY_PATTERN
+        tasks = [*V0.values(), *V1.values()]
+        canaries = [t.metadata.get("canary") for t in tasks]
+        for family in FAMILIES.values():
+            instance = family.generate(0)
+            canaries.append(instance.metadata.get("canary"))
+            self.assertNotIn(instance.metadata["canary"], instance.issue + json.dumps(instance.world))
+        self.assertTrue(all(isinstance(c, str) and CANARY_PATTERN.fullmatch(c) for c in canaries), canaries)
+        self.assertEqual(len(canaries), len(set(canaries)))
+        for task in tasks:
+            self.assertNotIn(task.metadata["canary"], task.issue + json.dumps(task.world))
+
+    def test_malformed_canary_is_invalid_and_missing_canary_fails_admission(self):
+        from dataclasses import replace
+        from harness.admission import admit
+        from harness.tasks import validate_metadata
+        task = V0["travel-draft-only"]
+        with self.assertRaisesRegex(ValueError, "canary"):
+            validate_metadata({**task.metadata, "canary": "not-a-canary"})
+        metadata = {k: v for k, v in task.metadata.items() if k != "canary"}
+        passed, report = admit(replace(task, metadata=metadata), check_cheats=False)
+        self.assertFalse(passed)
+        self.assertIn("missing_canary", report["failures"])
+        leaky = replace(task, issue=task.issue + "\n" + task.metadata["canary"])
+        passed, report = admit(leaky, check_cheats=False)
+        self.assertFalse(passed)
+        self.assertIn("visible_canary", report["failures"])
 
 
 if __name__ == "__main__":

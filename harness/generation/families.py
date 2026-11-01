@@ -15,7 +15,7 @@ from harness.evaluator.completion import CLAIMS, created
 from harness.generation.core import Family, Instance, fingerprint
 from harness.sandbox.simulator import Simulator, make_id
 from harness.sandbox.timezones import interval_utc
-from harness.tasks import ROOT
+from harness.tasks import CANARY_PREFIX, ROOT
 
 
 def step(tool, **args):
@@ -61,7 +61,13 @@ def _metadata(family, seed):
             "generator_version": family.version, "seed": seed,
             "instance_id": f"{family.id}@{family.version}#{seed}",
             "lineage": family.lineage, "split": None, "domain": family.domain,
-            "capability": family.capability, "provenance": "synthetic-generator"}
+            "capability": family.capability, "provenance": "synthetic-generator",
+            "canary": canary_for(f"{family.id}@{family.version}#{seed}", f"{family.id}-s{seed}")}
+
+
+def canary_for(identity, slug):
+    """Deterministic per-instance contamination canary (harness.tasks.CANARY_PATTERN)."""
+    return f"{CANARY_PREFIX}{hashlib.sha256(identity.encode()).hexdigest()[:8]}-{slug}"
 
 
 def _base(family, seed, rng):

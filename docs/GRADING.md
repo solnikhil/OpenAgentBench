@@ -153,6 +153,11 @@ missing completion makes the attempt non-functional.
   the tool returned it. Admission rejects a task without `id_seed`
   (`predictable_ids`). Worlds without a seed (unit-test fixtures) keep
   sequential `hold-1` ids.
+- Canaries: every suite task and generated instance carries
+  `metadata.canary` (`OPENAGENTBENCH-CANARY-<8 hex>-<slug>`). Metadata never
+  reaches the agent, so a model that reproduces a canary has seen the task
+  files. Admission rejects a task without one (`missing_canary`) or whose
+  canary appears in `issue.md` or `world.json` (`visible_canary`).
 - Bookings carry `approval_id`, written by the simulator from its own approval
   record, so `matches_ref` never trusts an agent-supplied value. One approval
   funds one booking: reusing a spent approval under a new idempotency key is
@@ -432,6 +437,13 @@ separate. Manual input is `{"schema_version":"1","labels":{"run-id":[{
 "note":"reason"}]}}`. Categories are validated, unmatched annotations are
 preserved, and review output cannot overwrite its manual input file. Automatic
 labels are suggestions with evidence, never a claim of human agreement.
+
+Each label and each reviewed run carries an `attribution` from the ROADMAP
+classes: `model`, `harness`, `provider`, `recovery` or `unresolved`.
+`grader_defect` and `ambiguous_or_invalid_task` count as `harness`. A run's
+attribution comes from its manual labels when any exist, otherwise from its
+automatic ones; mixed classes and provisional automatic labels are
+`unresolved`. `attribution_totals` sums reviewed runs per class.
 
 
 ## Multi-domain tools and authorization

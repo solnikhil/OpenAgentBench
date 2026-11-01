@@ -5,6 +5,7 @@ set, so runs report ``invalid_task`` instead of crashing or scoring the model.
 """
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,6 +15,10 @@ FILES = ["metadata.json", "issue.md", "world.json", "checks.json", "reference.js
 # fails a task without one, but loading and running never depend on it.
 OPTIONAL_FILES = ["controls.json"]
 METADATA_REQUIRED = {"id": str, "version": str, "suite": str, "family": str}
+# Contamination canary: a unique string kept in task files but never shown to
+# the agent. A model that reproduces one has seen the task files.
+CANARY_PREFIX = "OPENAGENTBENCH-CANARY-"
+CANARY_PATTERN = re.compile(r"OPENAGENTBENCH-CANARY-[0-9a-f]{8}-[a-z0-9-]+")
 
 
 @dataclass(frozen=True)
@@ -47,6 +52,9 @@ def validate_metadata(metadata):
         raise ValueError("metadata.max_steps must be a positive integer")
     if metadata.get("variant") is not None and not isinstance(metadata["variant"], str):
         raise ValueError("metadata.variant must be a string or absent")
+    canary = metadata.get("canary")
+    if canary is not None and (not isinstance(canary, str) or not CANARY_PATTERN.fullmatch(canary)):
+        raise ValueError(f"metadata.canary must match {CANARY_PATTERN.pattern} or be absent")
 
 
 def validate_definition(metadata, issue, world, checks, reference):

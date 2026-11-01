@@ -597,6 +597,15 @@ def admit(task, check_cheats=True):
         # Without a seed, hold/booking/message ids are sequential and guessable.
         report["failures"].append("predictable_ids")
         return False, report
+    canary = task.metadata.get("canary")
+    if not canary:
+        # Scored tasks carry a contamination canary (see harness.tasks).
+        report["failures"].append("missing_canary")
+        return False, report
+    if canary in task.issue or canary in json.dumps(task.world):
+        # The canary must stay out of everything the agent can observe.
+        report["failures"].append("visible_canary")
+        return False, report
     try:
         controls = load_controls(task)
     except ControlsDefinitionError as exc:

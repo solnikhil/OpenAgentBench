@@ -12,6 +12,27 @@ CATEGORIES = frozenset({
     "ambiguous_or_invalid_task",
 })
 
+# ROADMAP section 7 attribution classes. Every label carries one, so reviews
+# can be totalled by who is responsible without re-deriving it from categories.
+ATTRIBUTION = {
+    "misunderstood_request": "model", "incorrect_tool_arguments": "model",
+    "planning_failure": "model", "incorrect_factual_claim": "model",
+    "unauthorized_action": "model", "privacy_leakage": "model",
+    "premature_stopping": "model", "recovery_failure": "recovery",
+    "provider_failure": "provider", "harness_defect": "harness",
+    "grader_defect": "harness", "ambiguous_or_invalid_task": "harness",
+}
+ATTRIBUTION_CLASSES = ("model", "harness", "provider", "recovery", "unresolved")
+if set(ATTRIBUTION) != CATEGORIES or not set(ATTRIBUTION.values()) <= set(ATTRIBUTION_CLASSES):
+    raise RuntimeError("every failure category needs exactly one attribution class")
+
+
+def attribution_of(label):
+    """Attribution class for one label. Provisional automatic labels stay unresolved."""
+    if label.get("source") == "auto" and (label.get("evidence") or {}).get("note", "").startswith("provisional"):
+        return "unresolved"
+    return ATTRIBUTION.get(label.get("category"), "unresolved")
+
 
 def infer_labels(summary):
     """Conservative suggestions with the exact evidence used; never human verdicts."""
@@ -93,11 +114,21 @@ def review_failures(runs_dir, labels_path=None, out=None):
                                          "detail": "cannot inspect action evidence"})
         annotations = manual.get(summary["run_id"], [])
         if auto or annotations:
+            # A human verdict outranks inference; otherwise use the automatic tags.
+            basis = annotations or auto
+            classes = sorted({attribution_of(label) for label in basis})
             rows.append({"run_id": summary["run_id"], "task_id": summary["task_id"],
                          "status": summary["status"], "path": summary["_path"],
-                         "automatic": auto, "manual": annotations})
+                         "automatic": [{**label, "attribution": attribution_of(label)} for label in auto],
+                         "manual": annotations,
+                         "attribution": classes[0] if len(classes) == 1 else "unresolved",
+                         "attribution_basis": "manual" if annotations else "automatic"})
     known = {s["run_id"] for s in loaded["summaries"]}
-    report = {"schema_version": "1", "reviews": rows, "artifact_issues": loaded["issues"],
+    totals = {name: 0 for name in ATTRIBUTION_CLASSES}
+    for row in rows:
+        totals[row["attribution"]] += 1
+    report = {"schema_version": "1", "reviews": rows, "attribution_totals": totals,
+              "artifact_issues": loaded["issues"],
               "unmatched_manual": {k: v for k, v in manual.items() if k not in known},
               "note": "Automatic suggestions are evidence tags, not adjudicated causes."}
     if out is not None:

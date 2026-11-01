@@ -30,7 +30,7 @@ class GeneratorTests(unittest.TestCase):
         result = FAMILIES["shopping-total-cost"].generate(-1)
         self.assertIsInstance(result, Rejection)
         self.assertEqual((result.family, result.seed, result.version, result.invariant),
-                         ("shopping-total-cost", -1, "1.0.0", "seed"))
+                         ("shopping-total-cost", -1, "1.1.0", "seed"))
 
     def test_bad_inventory_is_rejected_by_independent_oracle(self):
         family = FAMILIES["shopping-total-cost"]

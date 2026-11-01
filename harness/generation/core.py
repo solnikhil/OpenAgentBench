@@ -13,7 +13,7 @@ from pathlib import Path
 
 from harness.tasks import load_task, validate_definition
 
-GENERATOR_VERSION = "1.0.0"
+GENERATOR_VERSION = "1.1.0"  # 1.1.0: instances carry a contamination canary
 
 
 def canonical(value):
