@@ -17,5 +17,11 @@ openagentbench = "harness.cli:main"
 include = ["harness*"]
 
 [tool.setuptools.package-data]
+"harness" = ["schemas/*.json"]
 "harness.baselines" = ["memorized_table.json"]
+
+[project.optional-dependencies]
+# The browser track needs no Python package: it uses bubblewrap (bwrap >= 0.5,
+# Linux user namespaces) from the OS. Nothing else is required at runtime.
+dev = []
 

@@ -18,7 +18,8 @@ BATCH_SCHEMA_VERSION = "1"
 # An attempt that ends with one of these stops the whole batch: the remaining
 # planned attempts are recorded as not_run, never silently dropped.
 BATCH_STOP_STATUSES = frozenset({"budget_stopped", "budget_unverifiable"})
-ROOT = Path(__file__).resolve().parents[1]
+from harness.paths import data_root  # noqa: E402
+ROOT = data_root()
 _BATCH_KWARGS = ("batch_id", "repeat_index", "planned_repeats", "suite_manifest_sha256")
 
 
@@ -62,7 +63,8 @@ def write_json_atomic(path, data):
     fd, temp = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=path.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
-            stream.write(json.dumps(data, indent=2, allow_nan=False, default=repr) + "\n")
+            from harness.redact import scrub
+            stream.write(scrub(json.dumps(data, indent=2, allow_nan=False, default=repr)) + "\n")
             stream.flush()
             os.fsync(stream.fileno())
         replace_with_retry(temp, path)
@@ -98,6 +100,20 @@ def plan(tasks, repeats):
 
 def run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run_kwargs=None,
               batch_id=None, on_result=None, manifest_root=ROOT, resume=None, extra=None):
+    """Run a batch while holding an exclusive lock on its directory (see harness/locking.py)."""
+    from harness.locking import exclusive_lock
+    if resume is not None:
+        directory = Path(resume).parent
+    else:
+        batch_id = batch_id or new_batch_id()
+        directory = Path(output_dir) / batch_id
+    with exclusive_lock(directory):
+        return _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args, run_kwargs, batch_id,
+                          on_result, manifest_root, resume, extra)
+
+
+def _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run_kwargs=None,
+               batch_id=None, on_result=None, manifest_root=ROOT, resume=None, extra=None):
     """Run every planned attempt into ``output_dir/<batch_id>/``.
 
     ``run_fn(task, model, batch_dir, *run_args, **run_kwargs, [batch kwargs])``
@@ -148,6 +164,14 @@ def run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run
                 batch["attempts"].append({"task_id": entry["task_id"], "repeat_index": entry["repeat_index"],
                                           "run_id": None, "status": "not_run", "reason": stopped})
                 continue
+            from harness.artifacts import free_bytes, min_free_bytes
+            if free_bytes(batch_dir) < min_free_bytes():
+                # Disk pressure: stop before an attempt that might not be able
+                # to write its evidence; the rest of the plan stays not_run.
+                stopped = "disk_pressure"
+                batch["attempts"].append({"task_id": entry["task_id"], "repeat_index": entry["repeat_index"],
+                                          "run_id": None, "status": "not_run", "reason": stopped})
+                continue
             current = entry
             kwargs = dict(extra_kwargs)
             kwargs.update(supported_kwargs(run_fn, {
@@ -179,6 +203,10 @@ def run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run
         batch.update(status="interrupted", finished_at=_now())
         write_json_atomic(path, batch)
         raise
+    if stopped == "disk_pressure":
+        batch.update(status="incomplete", stop_reason=stopped, finished_at=_now())
+        write_json_atomic(path, batch)
+        return batch
     if stopped is not None:
         batch.update(status="budget_stopped", stop_reason=stopped, finished_at=_now())
         write_json_atomic(path, batch)

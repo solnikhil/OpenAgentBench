@@ -1,0 +1,81 @@
+{
+  "$id": "https://openagentbench.example/schemas/task-sessions-v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "memory": {
+      "additionalProperties": false,
+      "properties": {
+        "max_entries": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "max_value_chars": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "memory_facts": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "value": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "value"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1"
+    },
+    "sessions": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "clock_advance_minutes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "handoff_effects": {
+            "items": {},
+            "type": "array"
+          },
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "issue": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "sessions"
+  ],
+  "title": "OpenAgentBench task-sessions",
+  "type": "object",
+  "x-version": "1"
+}

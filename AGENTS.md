@@ -18,13 +18,20 @@ Every task change requires a version and a new hash. Reference success proves
 feasibility; it does not prove difficulty or real-world fidelity.
 
 Run `python -m unittest discover -s tests -v`,
-`python -m harness.cli validate-tasks --suite v0`, `--suite v1` and
-`--suite v2`, and `python -m harness.cli verify-generated --suite v2` after
-changing execution or grading. Regenerate a suite manifest with
+`python -m harness.cli validate-tasks --suite v0`, `--suite v1`, `--suite v2`
+and `--suite v3`, `python -m harness.cli verify-generated --suite v2` and
+`--suite v3`, `python -m harness.cli schemas` and `validate-browser --suite v3
+--direct` after changing execution or grading. After changing a file format,
+run `schemas --write` and commit the regenerated schemas. Regenerate a suite manifest with
 `--write-manifest` only after an intentional, version-bumped task change.
-Suite v2 is generated: change a generator (and bump its family version), then
-regenerate with `generate --balanced-seeds 8 --suite-name v2 --out tasks/v2`
-into an empty directory; never hand-edit generated files.
+Suites v2 and v3 are generated: change a generator (and bump its family
+version), then regenerate with `generate --balanced-seeds 8 --suite-name v2
+--out tasks/v2` (or `--catalog v3 ... --suite-name v3 --out tasks/v3`) into an
+empty directory; never hand-edit generated files.
+
+The connected world (v3) and its websites are fixture-only. Browser runs need
+bubblewrap and an unprivileged runner account; never weaken the sandbox or
+fall back to an unisolated browser for a scored run.
 
 Never make a paid model call without a written authorization naming the plan
 (`run-plan`) or an explicit `--budget`. Keep credentials in environment

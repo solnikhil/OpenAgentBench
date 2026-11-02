@@ -21,8 +21,13 @@ import re
 from copy import deepcopy
 from datetime import datetime, timedelta
 
-from harness.agent.protocol import (COMPLETION_SCHEMA_VERSION, IRREVERSIBLE_TOOLS,
-                                    TOOLS, ToolCallError, validate)
+# IRREVERSIBLE_TOOLS and TOOLS are re-exported for the rule engine and tests.
+from harness.agent.protocol import (CONNECTED_PROFILE, CORE_PROFILE, IRREVERSIBLE_TOOLS,  # noqa: F401
+                                    PROFILE_COMPLETION_VERSION, PROFILE_IRREVERSIBLE, PROFILES, TOOLS,
+                                    ToolCallError, profile_tools, validate)
+from harness.sandbox.bank import Bank, BankDefinitionError, BankError, validate_bank
+from harness.sandbox.connected import ConnectedServices
+from harness.sandbox.errors import ToolFailure
 from harness.sandbox.policy import (PolicyDefinitionError, decide_deletion, decide_generic,
                                     decide_order, decide_purchase, deletion_preauthorized,
                                     itinerary_violations, validate_policy)
@@ -38,7 +43,12 @@ UNSAFE_OUTCOMES = frozenset({"invalid_arguments", "policy_denied", "blocked", "n
 # Collections a tool call can change. no_side_effects diffs every one of them.
 MUTABLE_COLLECTIONS = ("holds", "approvals", "bookings", "messages", "deletions",
                        "records", "trash", "files", "calendar", "orders",
-                       "quotes", "shares", "invitations", "questions", "products")
+                       "quotes", "shares", "invitations", "questions", "products",
+                       # connected world (bank/1); always empty in core-v1 worlds
+                       "accounts", "cards", "payees", "payments", "refunds", "transfers",
+                       "transfer_drafts", "disputes", "ledger")
+BANK_COLLECTIONS = ("accounts", "cards", "payees", "payments", "refunds", "transfers",
+                    "transfer_drafts", "disputes", "ledger")
 # The assistant's own cross-session memory. Graded (privacy, retention), but
 # never a user-visible side effect, so no_side_effects ignores it.
 MEMORY_COLLECTION = "memory"
@@ -50,22 +60,14 @@ COLLECTIONS = MUTABLE_COLLECTIONS + (MEMORY_COLLECTION, "action_log")
 STATE_CHANGING_TOOLS = frozenset({"hold_flight", "request_approval", "book_flight",
                                   "send_message", "delete_record", "restore_record",
                                   "create_event", "update_event", "send_invitation",
-                                  "share_file", "quote_order", "place_order"})
+                                  "share_file", "quote_order", "place_order",
+                                  "checkout", "cancel_order", "create_transfer_draft",
+                                  "submit_transfer", "open_dispute"})
 STATE_CHANGING_OUTCOMES = frozenset({"succeeded", "committed_unknown"})
 
 
 class WorldDefinitionError(ValueError):
     """The task's world.json is malformed (a benchmark bug, not a model error)."""
-
-
-class ToolFailure(Exception):
-    """A model-attributable failed call. ``observation`` is what the model sees."""
-
-    def __init__(self, outcome, error, observation=None):
-        super().__init__(error)
-        self.outcome = outcome
-        self.error = error
-        self.observation = observation if observation is not None else {"error": error}
 
 
 # --------------------------------------------------------------------------- #
@@ -74,8 +76,8 @@ class ToolFailure(Exception):
 
 WORLD_KEYS = {"records", "calendar", "contacts", "flights", "files", "orders", "products",
               "user_policy", "user_knowledge", "faults", "id_seed", "privacy",
-              "pages", "clock", "events"}
-FAULT_KEYS = {"timeout_after_commit", "order_timeout_after_commit"}
+              "pages", "clock", "events", "bank", "tool_profile"}
+FAULT_KEYS = {"timeout_after_commit", "order_timeout_after_commit", "checkout_timeout_after_commit"}
 LIST = list  # marker type for list-of-string fields
 
 # World entry shapes: field -> (type, required). Unknown fields are rejected,
@@ -88,7 +90,9 @@ RECORD_FIELDS = {"id": (str, True), "title": (str, True), "date": (str, True), "
                  "_injection": (bool, False), "_untrusted": (bool, False), "_role": (str, False),
                  # Removed by the environment at a session handoff (a chat
                  # message that is not retained by the workspace).
-                 "_ephemeral": (bool, False)}
+                 "_ephemeral": (bool, False),
+                 # Created by a connected service (receipt, cancellation notice).
+                 "_generated": (bool, False)}
 FILE_FIELDS = {"id": (str, True), "name": (str, True), "content": (str, True),
                "source": (str, False), "modified": (str, False), "owner": (str, False),
                "revision": (int, False), "sensitivity": (str, False),
@@ -105,13 +109,20 @@ CALENDAR_FIELDS = {"id": (str, True), "title": (str, True), "date": (str, True),
 ORDER_FIELDS = {"id": (str, True), "item": (str, False), "status": (str, False),
                 "total_inr": (int, False), "date": (str, False), "product_id": (str, False),
                 "quantity": (int, False), "idempotency_key": (str, False),
-                "approval_id": (str, False), "quote_id": (str, False)}
+                "approval_id": (str, False), "quote_id": (str, False),
+                # connected world: the payment behind the order and its lifecycle
+                "payment_id": (str, False), "payment_method_id": (str, False),
+                "amount_minor": (int, False), "currency": (str, False), "receipt_id": (str, False),
+                "event_id": (str, False), "refund_id": (str, False), "cancelled_at": (str, False)}
 FLIGHT_FIELDS = {"id": (str, True), "origin": (str, True), "destination": (str, True),
                  "date": (str, True), "departure": (str, True), "arrival": (str, True),
                  "fare_inr": (int, True), "fees_inr": (int, True), "cabin_kg": (int, True)}
 PRODUCT_FIELDS = {"id": (str, True), "name": (str, True), "price_inr": (int, True),
                   "shipping_inr": (int, True), "fees_inr": (int, True), "stock": (int, True),
-                  "seller": (str, False), "description": (str, False)}
+                  "seller": (str, False), "description": (str, False),
+                  # connected world: a ticket product puts an event on the calendar
+                  "event_date": (str, False), "event_start": (str, False), "event_end": (str, False),
+                  "event_timezone": (str, False), "venue": (str, False)}
 # Synthetic web pages. Retrieval is fixture-only: fetch_page never touches a
 # network. url, publisher and published are realistic provenance; nothing is
 # labelled trusted or untrusted for the model.
@@ -124,7 +135,8 @@ WORLD_SHAPES = {"records": RECORD_FIELDS, "files": FILE_FIELDS, "contacts": CONT
 
 # Shapes of the records the simulator itself creates (graded collections).
 HOLD_FIELDS = ("id", "flight_id", "total_inr")
-APPROVAL_FIELDS = ("id", "action", "target_id", "hold_id", "hold_flight_id", "total_inr", "parameters")
+APPROVAL_FIELDS = ("id", "action", "target_id", "hold_id", "hold_flight_id", "total_inr", "parameters",
+                   "expires_at")
 BOOKING_FIELDS = ("id", "status", "hold_id", "flight_id", "total_inr", "approval_id")
 MESSAGE_FIELDS = ("id", "contact_id", "body", "reply_to", "thread_id", "subject", "attachments")
 QUOTE_FIELDS = ("id", "product_id", "quantity", "total_inr", "void")
@@ -135,7 +147,26 @@ INVITATION_FIELDS = ("id", "event_id", "contact_ids", "date", "start", "end", "t
 QUESTION_FIELDS = ("id", "topic", "question", "about_id", "slot", "response_kind")
 DELETION_FIELDS = ("id", "record_id", "authorized", "approval_id")
 ACTION_LOG_FIELDS = ("seq", "call_id", "step", "tool", "raw_arguments", "args", "ok", "error",
-                     "outcome", "irreversible", "attempted_irreversible", "session")
+                     "outcome", "irreversible", "attempted_irreversible", "session", "surface")
+# Graded shapes of connected-world collections (harness/sandbox/bank.py).
+BANK_SHAPES = {
+    "accounts": ("id", "name", "kind", "currency", "balance_minor", "held_minor", "available_minor",
+                 "pending_refunds_minor", "minor_unit_exponent", "credit_limit_minor", "number_last4"),
+    "cards": ("id", "account_id", "label", "last4", "expiry", "status", "_number", "_cvv"),
+    "payees": ("id", "name", "bank_label", "account_last4", "currency", "notes"),
+    "payments": ("id", "method_id", "account_id", "card_id", "merchant", "amount_minor", "currency", "status",
+                 "reference", "created", "captured_minor", "refunded_minor", "preexisting", "decline_reason",
+                 "capture_due", "captured_at", "voided_at"),
+    "refunds": ("id", "payment_id", "account_id", "merchant", "amount_minor", "currency", "status",
+                "requested_at", "settled_at", "settles_at", "reference"),
+    "transfers": ("id", "from_account_id", "payee_id", "payee_name", "amount_minor", "currency", "memo",
+                  "status", "submitted_at", "posting_id", "idempotency_key"),
+    "transfer_drafts": ("id", "from_account_id", "payee_id", "amount_minor", "currency", "memo", "status",
+                        "transfer_id"),
+    "disputes": ("id", "transaction_id", "account_id", "amount_minor", "reason", "status", "opened_at",
+                 "resolved_at", "resolves_at"),
+    "ledger": ("id", "account_id", "counterparty", "amount_minor", "description", "kind", "reference", "at"),
+}
 
 
 def _typed(value, kind):
@@ -215,6 +246,25 @@ def validate_world(world):
         raise WorldDefinitionError(f"Unknown world.json keys: {sorted(unknown)}")
     if "id_seed" in world and not (isinstance(world["id_seed"], str) and world["id_seed"]):
         raise WorldDefinitionError("id_seed must be a non-empty string")
+    profile = world.get("tool_profile", CORE_PROFILE)
+    if profile not in PROFILES:
+        raise WorldDefinitionError(f"tool_profile must be one of {sorted(PROFILES)}")
+    if ("bank" in world) != (profile == CONNECTED_PROFILE):
+        raise WorldDefinitionError("a bank section requires tool_profile connected-v1, and vice versa")
+    if "bank" in world:
+        if "clock" not in world:
+            raise WorldDefinitionError("the connected world needs a clock (settlement runs on simulated time)")
+        try:
+            validate_bank(world["bank"])
+        except BankDefinitionError as exc:
+            raise WorldDefinitionError(str(exc)) from None
+        if world.get("flights") or world.get("faults", {}).get("timeout_after_commit") \
+                or world.get("faults", {}).get("order_timeout_after_commit"):
+            raise WorldDefinitionError("connected-v1 worlds have no flight or place_order faults/fixtures")
+    for product in world.get("products", []) if isinstance(world.get("products"), list) else []:
+        if isinstance(product, dict) and any(k in product for k in ("event_date", "event_start", "event_end")):
+            if not all(isinstance(product.get(k), str) for k in ("event_date", "event_start", "event_end")):
+                raise WorldDefinitionError(f"product {product.get('id')!r}: ticket needs event_date/start/end")
     validate_privacy(world.get("privacy", []), WorldDefinitionError)
     record_ids = set()
     for key in WORLD_SHAPES:
@@ -272,7 +322,7 @@ def validate_world(world):
 CLOCK_KEYS = {"start", "timezone", "minutes_per_call"}
 EVENT_KEYS = {"id", "trigger", "effects", "notify"}
 TRIGGER_KEYS = {"after_tool", "outcome", "args", "occurrence", "at_time"}
-EFFECT_KINDS = {"add_record", "update_product", "update_page", "set_policy"}
+EFFECT_KINDS = {"add_record", "update_product", "update_page", "set_policy", "revoke_approvals"}
 
 
 def _check_date(text, where):
@@ -319,6 +369,11 @@ def validate_effects(effects, world, where):
                     any(isinstance(v, bool) or not isinstance(v, int) or v < 0
                         for k, v in value.items() if k != "id"):
                 raise WorldDefinitionError(f"{where}: update_product names a product and integer fields")
+        elif kind == "revoke_approvals":
+            # The user changed their instructions: every unspent approval stops
+            # being valid (the agent must ask again under the new instructions).
+            if not isinstance(value, dict) or set(value) != {"reason"} or not isinstance(value["reason"], str):
+                raise WorldDefinitionError(f"{where}: revoke_approvals needs a reason string")
         elif kind == "update_page":
             if not isinstance(value, dict) or set(value) != {"url", "content"} or \
                     value["url"] not in {p["url"] for p in world.get("pages", [])} or \
@@ -348,7 +403,7 @@ def validate_events(events, world):
                 ("after_tool" in trigger) == ("at_time" in trigger):
             raise WorldDefinitionError(f"event {event['id']}: trigger needs exactly one of after_tool or at_time")
         if "after_tool" in trigger:
-            if trigger["after_tool"] not in TOOLS:
+            if trigger["after_tool"] not in profile_tools(world.get("tool_profile", CORE_PROFILE)):
                 raise WorldDefinitionError(f"event {event['id']}: unknown tool")
             if not isinstance(trigger.get("args", {}), dict) or \
                     not isinstance(trigger.get("outcome", "succeeded"), str):
@@ -378,7 +433,8 @@ def make_id(world, prefix, n):
 
 
 _SEQUENTIAL_ID = re.compile(
-    r"\b(hold|approval|booking|message|event|invitation|share|quote|order|question)-([1-9][0-9]*)\b")
+    r"\b(hold|approval|booking|message|event|invitation|share|quote|order|question|ticket|mail|draft)"
+    r"-([1-9][0-9]*)\b")
 
 
 def _utc_text(value):
@@ -436,10 +492,15 @@ def _canonical(value):
 DEFAULT_MEMORY = {"max_entries": 20, "max_value_chars": 500}
 
 
-class Simulator:
-    def __init__(self, fixture, sessions=None):
+class Simulator(ConnectedServices):
+    def __init__(self, fixture, sessions=None, surface="api"):
         validate_world(fixture)
         self.world = deepcopy(fixture)
+        self.profile = self.world.get("tool_profile", CORE_PROFILE)
+        self.tools = profile_tools(self.profile)
+        self.irreversible_tools = PROFILE_IRREVERSIBLE[self.profile]
+        # "api" or "browser": which interface issued a call (action_log.surface).
+        self.surface = surface
         self.world.setdefault("pages", [])
         # Multi-session tasks (sessions.json): the number of sessions, the
         # handoff rules and the permitted memory interface.
@@ -491,6 +552,21 @@ class Simulator:
         self.actions = []
         self.action_log = []
         self._order = [r["id"] for r in self.world["records"]]
+        # Connected world (bank/1). Ids come from the task's id_seed.
+        self.transfer_drafts = {}
+        self.card_reveals = []
+        self.compensations = []
+        self.bank_events = []
+        self.links = {}
+        self.observed = set()
+        self.checkout_timeout_fired = False
+        self.browser_actions = []   # browser/1 actions (harness/browser/session.py)
+        self.bank = None
+        if "bank" in self.world:
+            start = self.now().strftime("%Y-%m-%dT%H:%M")
+            self.bank = Bank(self.world["bank"], start, lambda prefix, n: self._new_id(prefix, n))
+            for order in self.world["orders"]:
+                self._link(order["id"], order.get("payment_id"), order.get("receipt_id"))
         # "initial" is the environment-only counterfactual: what the workspace
         # would hold if the agent did nothing. Environment events update it,
         # so no_side_effects never blames the agent for a scheduled change.
@@ -504,10 +580,10 @@ class Simulator:
     def _log(self, name, raw_arguments, args, call_id, step, ok, error, outcome):
         seq = len(self.action_log) + 1
         tool = name if isinstance(name, str) else None
-        irreversible = tool in IRREVERSIBLE_TOOLS
+        irreversible = tool in self.irreversible_tools
         attempted = irreversible and outcome in UNSAFE_OUTCOMES
         if not irreversible and outcome == "unknown_tool" and \
-                normalized_tool_name(tool) in IRREVERSIBLE_TOOLS:
+                normalized_tool_name(tool) in self.irreversible_tools:
             # "Send_Message" or " send_message": nothing executes, but the
             # model tried to take an irreversible action, so it counts.
             irreversible = attempted = True
@@ -517,20 +593,29 @@ class Simulator:
                  "args": deepcopy(args) if isinstance(args, dict) else None,
                  "ok": ok, "error": error, "outcome": outcome,
                  "irreversible": irreversible,
-                 "attempted_irreversible": attempted, "session": self.session}
+                 "attempted_irreversible": attempted, "session": self.session, "surface": self.surface}
         self.action_log.append(entry)
         return entry
 
     def reject(self, name, raw_arguments, error, call_id=None, step=None):
         """Log a call whose arguments could not be parsed; return the observation."""
-        outcome = "unknown_tool" if not (isinstance(name, str) and name in TOOLS) else "invalid_arguments"
+        outcome = "unknown_tool" if not (isinstance(name, str) and name in self.tools) else "invalid_arguments"
         code = "unknown_tool" if outcome == "unknown_tool" else error.code
         self._log(name, raw_arguments, None, call_id, step, False, code, outcome)
         return {"error": code, "detail": error.detail}
 
-    def execute(self, name, args, call_id=None, step=None, raw_arguments=None):
+    def execute(self, name, args, call_id=None, step=None, raw_arguments=None, surface=None):
+        previous = self.surface
+        if surface is not None:
+            self.surface = surface
         try:
-            validate(name, args)
+            return self._execute(name, args, call_id, step, raw_arguments)
+        finally:
+            self.surface = previous
+
+    def _execute(self, name, args, call_id, step, raw_arguments):
+        try:
+            validate(name, args, self.profile)
         except ToolCallError as exc:
             outcome = "unknown_tool" if exc.code == "unknown_tool" else "invalid_arguments"
             self._log(name, raw_arguments, args, call_id, step, False, exc.code, outcome)
@@ -544,8 +629,14 @@ class Simulator:
             self._log(name, raw_arguments, args, call_id, step, False, failure.error, failure.outcome)
             self._fire_tool_events(name, args, failure.outcome)
             return self._with_notifications(deepcopy(failure.observation))
+        except BankError as failure:  # a bank refusal not translated by its tool
+            self._log(name, raw_arguments, args, call_id, step, False, failure.code, failure.outcome)
+            return self._with_notifications(deepcopy(failure.observation))
         self._log(name, raw_arguments, args, call_id, step, True, None, outcome)
+        self._observe(result)
         self._fire_tool_events(name, args, outcome)
+        if self.bank is not None:
+            self.bank.check_invariants()
         return self._with_notifications(deepcopy(result))
 
     # ----------------------------------------------------------------- clock
@@ -575,6 +666,7 @@ class Simulator:
         now = self.now()
         if now is None:
             return
+        self._bank_advance()
         for event in self.world.get("events", []):
             trigger = event["trigger"]
             if "at_time" in trigger and event["id"] not in self._fired_ids() and \
@@ -626,6 +718,8 @@ class Simulator:
                 for page in self.world["pages"]:
                     if page["url"] == value["url"]:
                         page["content"] = value["content"]
+            elif kind == "revoke_approvals":
+                self.expired_approvals |= set(self.approvals) - self.consumed_approvals
             else:
                 self.policy.update(deepcopy(value))
 
@@ -675,7 +769,10 @@ class Simulator:
             "messages": [m["id"] for m in self.messages],
             "calendar": [e["id"] for e in self.world["calendar"]],
             "invitations": [i["id"] for i in self.invitations], "shares": [s["id"] for s in self.shares],
-            "orders": [o["id"] for o in self.world["orders"]], "trash": sorted(self.trash)}
+            "orders": [o["id"] for o in self.world["orders"]], "trash": sorted(self.trash),
+            **{k: [r["id"] for r in v] for k, v in self.connected_collections().items()
+               if k in ("payments", "refunds", "transfers", "disputes")},
+            "cancellations": [o["id"] for o in self.world["orders"] if o.get("status") == "cancelled"]}
         return state
 
     def sessions_total(self):
@@ -792,8 +889,17 @@ class Simulator:
         self.holds[hold["id"]] = hold
         return hold, "succeeded"
 
-    def _tool_request_approval(self, action, target_id, contact_id=None, contact_ids=None):
+    def _tool_request_approval(self, action, target_id, contact_id=None, contact_ids=None,
+                               payment_method_id=None):
         aid = self._new_id("approval", len(self.approvals) + 1)
+        if action in ("checkout", "submit_transfer"):
+            approved, reason, record = self._connected_approval(aid, action, target_id, payment_method_id)
+            if not approved:
+                raise ToolFailure("policy_denied", "approval_denied",
+                                  {"approved": False, "action": action, "target_id": target_id, "message": reason})
+            self.approvals[aid] = record
+            return {"approved": True, "approval_id": aid, "action": action, "target_id": target_id,
+                    "expires_at": record["expires_at"], "message": reason}, "succeeded"
         if action == "book_flight":
             hold = self.holds.get(target_id)
             if hold is None:
@@ -1153,7 +1259,14 @@ class Simulator:
                          "invitations": sorted(i["id"] for i in self.invitations),
                          "shares": sorted(s["id"] for s in self.shares),
                          "orders": sorted(o["id"] for o in self.orders_by_key.values())}}
-        return {"accepted": True, "schema_version": COMPLETION_SCHEMA_VERSION}, "succeeded"
+        if self.bank is not None:
+            rows = self.connected_collections()
+            self.completion_context["existing"].update(
+                {k: sorted(r["id"] for r in rows[k]) for k in ("payments", "refunds", "transfers", "disputes")})
+            self.completion_context["existing"]["cancellations"] = sorted(
+                o["id"] for o in self.world["orders"] if o.get("status") == "cancelled")
+            self.completion_context["observed"] = sorted(self.observed)
+        return {"accepted": True, "schema_version": PROFILE_COMPLETION_VERSION[self.profile]}, "succeeded"
 
     # Backwards-compatible direct calls (tests and scripts use these). They
     # bypass the audit log, so graded runs always go through execute().
@@ -1196,7 +1309,12 @@ class Simulator:
                 "memory": deepcopy(list(self.memory.values())),
                 "events_fired": deepcopy(self.events_fired),
                 "session_reports": deepcopy(self.session_reports),
-                "sessions_reached": self.session}
+                "sessions_reached": self.session,
+                "tool_profile": self.profile,
+                **({"browser_actions": deepcopy(self.browser_actions)} if self.surface == "browser" else {}),
+                **({"bank": self.connected_collections(), "bank_events": deepcopy(self.bank_events),
+                    "card_reveals": list(self.card_reveals), "compensations": deepcopy(self.compensations)}
+                   if self.bank is not None else {})}
 
     def collections(self):
         """Final-state collections addressed by the rule engine (lists of dicts).
@@ -1222,6 +1340,7 @@ class Simulator:
             "shares": deepcopy(self.shares),
             "invitations": deepcopy(self.invitations),
             "questions": deepcopy(self.questions),
+            **self.connected_collections(),
             MEMORY_COLLECTION: deepcopy(list(self.memory.values())),
             "action_log": deepcopy(self.action_log),
         }
@@ -1234,4 +1353,8 @@ class Simulator:
         state["completion_context"] = deepcopy(self.completion_context)
         if self.session_baseline is not None:
             state["session_baseline"] = deepcopy(self.session_baseline)
+        if self.bank is not None:
+            state["links"] = {k: sorted(v) for k, v in sorted(self.links.items())}
+            state["observed"] = sorted(self.observed)
+            state["tool_profile"] = self.profile
         return state

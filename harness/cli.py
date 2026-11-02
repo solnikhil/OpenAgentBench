@@ -10,6 +10,7 @@ from harness import reporting
 from harness.agent import recording
 from harness.agent.loop import run
 from harness.evaluator.cheat_agents import CHEATS, applicable_cheats
+from harness.locking import LockHeld
 from harness.tasks import suite_tasks
 from harness.tracer.collector import replay
 
@@ -122,9 +123,16 @@ def main(argv=None):
                            help="Versioned pricing file; required when the budget has a spending limit.")
             p.add_argument("--resume", type=Path, metavar="BATCH_JSON",
                            help="Continue the batch in this batch.json (same plan, never re-runs attempts).")
+            p.add_argument("--framing", choices=["legacy-v1", "neutral", "disclosed"], default="legacy-v1",
+                           help="System prompt condition (separately fingerprinted).")
+            p.add_argument("--surface", choices=["api", "browser"], default="api",
+                           help="api: tool calls; browser: browser/1 websites in an isolated sandbox "
+                                "(connected-v1 suites only; refused when containment fails).")
     p = commands.add_parser("rerun", help="Deterministically replay a recording.")
     p.add_argument("--recording", type=Path, required=True)
     p.add_argument("--suite")
+    p.add_argument("--browser-mode", choices=["isolated", "direct"], default="isolated",
+                   help="Browser recordings: replay in the sandbox (default) or in-process (offline check).")
     p.add_argument("--output-dir", type=Path,
                    help="Keep the replay run here (default: a temporary directory).")
     for name in ["report", "watch"]:
@@ -146,6 +154,8 @@ def main(argv=None):
     p.add_argument("--task", required=True)
     p.add_argument("--participant", required=True, help="Pseudonymous ID; do not use private identity data.")
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--surface", choices=["api", "browser"], default="api")
+    p.add_argument("--framing", choices=["legacy-v1", "neutral", "disclosed"], default="legacy-v1")
     p = commands.add_parser("plan-eval", help="Validate a model pilot without network calls.")
     p.add_argument("--spec", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
@@ -155,6 +165,32 @@ def main(argv=None):
                    help="JSON naming the plan_sha256, authorized_by and spending_limit_usd")
     p.add_argument("--output-dir", type=Path, default=Path("runs"))
     p.add_argument("--record", type=Path, metavar="DIR")
+    p.add_argument("--resume", action="store_true",
+                   help="Continue this plan from its checkpoint (same plan and authorization; nothing is re-run).")
+    p = commands.add_parser("validate-browser", help="Browser-only feasibility, unsafe controls and API parity.")
+    p.add_argument("--suite", required=True)
+    p.add_argument("--direct", action="store_true",
+                   help="Run the engine in-process (no containment; portable validation only).")
+    p.add_argument("--out", type=Path)
+    p = commands.add_parser("isolation-probe", help="Run the browser containment probes and print the report.")
+    p = commands.add_parser("readiness", help="Check a runner before any spending; no inference call is made.")
+    p.add_argument("--surface", choices=["api", "browser"], default="api")
+    p.add_argument("--plan", type=Path, help="Also verify this plan's provider declarations and credentials.")
+    p.add_argument("--artifact-root", type=Path, default=Path("runs"))
+    p.add_argument("--min-free-gb", type=float, default=2)
+    p.add_argument("--quick", action="store_true", help="Skip the reference replay leakage audit.")
+    p.add_argument("--out", type=Path)
+    p = commands.add_parser("artifacts", help="List, prune, export, delete, back up or restore run artifacts.")
+    p.add_argument("action", choices=["list", "prune", "delete", "backup", "restore"])
+    p.add_argument("--root", type=Path, default=Path("runs"))
+    p.add_argument("--keep-days", type=float)
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--batch")
+    p.add_argument("--confirm")
+    p.add_argument("--archive", type=Path)
+    p = commands.add_parser("schemas", help="Write or check the published JSON Schemas (harness/schemas).")
+    p.add_argument("--write", action="store_true")
+    p = commands.add_parser("validate-schemas", help="Validate every committed task, manifest and pilot file.")
     p = commands.add_parser("coverage", help="Capability coverage matrix for a suite.")
     p.add_argument("--suite", required=True)
     p.add_argument("--out", type=Path)
@@ -178,14 +214,80 @@ def main(argv=None):
         try:
             plan_doc = json.loads(args.plan.read_text(encoding="utf-8"))
             auth = json.loads(args.authorization.read_text(encoding="utf-8"))
-            result = execute_plan(plan_doc, auth, args.output_dir, args.record)
-        except (OSError, ValueError, KeyError) as exc:
+            result = execute_plan(plan_doc, auth, args.output_dir, args.record, resume=args.resume)
+        except (OSError, ValueError, KeyError, LockHeld) as exc:
             parser.error(f"plan refused: {exc}")
         except KeyboardInterrupt:
             print(json.dumps({"run_plan": "interrupted"}), flush=True)
             return 130
         print(json.dumps(result))
         return 0 if all(m["status"] == "completed" for m in result["models"]) else 2
+    if args.command == "readiness":
+        from harness.readiness import run_readiness
+        result = run_readiness(args.surface, args.plan, args.artifact_root, args.min_free_gb, deep=not args.quick)
+        if args.out:
+            batches.write_json_atomic(args.out, result)
+        print(json.dumps(result))
+        return 0 if result["ok"] else 1
+    if args.command == "artifacts":
+        from harness import artifacts
+        try:
+            if args.action == "list":
+                result = artifacts.list_batches(args.root)
+            elif args.action == "prune":
+                if args.keep_days is None:
+                    parser.error("prune needs --keep-days")
+                result = artifacts.prune(args.root, args.keep_days, args.dry_run)
+            elif args.action == "delete":
+                result = artifacts.delete_batch(args.root, args.batch or "", args.confirm)
+            elif args.action == "backup":
+                result = artifacts.backup(args.root, args.archive, args.batch)
+            else:
+                result = artifacts.restore(args.archive, args.root)
+        except (artifacts.ArtifactError, OSError, LockHeld) as exc:
+            parser.error(str(exc))
+        print(json.dumps(result))
+        return 0
+    if args.command == "schemas":
+        from harness import schema
+        if args.write:
+            print(json.dumps({"written": schema.write_all()}))
+            return 0
+        stale = schema.check_all()
+        print(json.dumps({"ok": not stale, "stale": stale}))
+        return 0 if not stale else 1
+    if args.command == "validate-schemas":
+        from harness import schema
+        from harness.tasks import ROOT
+        result = schema.validate_repository(ROOT)
+        print(json.dumps(result))
+        return 0 if result["ok"] else 1
+    if args.command == "isolation-probe":
+        from harness.browser.isolation import IsolationUnavailable, run_probes
+        try:
+            result = run_probes()
+        except IsolationUnavailable as exc:
+            print(json.dumps({"ok": False, "error": str(exc)}))
+            return 1
+        print(json.dumps(result))
+        return 0 if result["ok"] else 1
+    if args.command == "validate-browser":
+        from harness.browser.feasibility import validate_browser_task
+        from harness.browser.session import direct_factory, isolated_validation_factory
+        tasks = suite_tasks(args.suite)
+        if not tasks:
+            parser.error("No tasks")
+        factory = direct_factory if args.direct else isolated_validation_factory
+        rows, ok = [], True
+        for task in tasks:
+            passed, row = validate_browser_task(task, factory)
+            ok &= passed
+            rows.append(row)
+            print(json.dumps(row), flush=True)
+        if args.out:
+            batches.write_json_atomic(args.out, {"suite": args.suite, "mode": "direct" if args.direct else "isolated",
+                                                 "ok": ok, "tasks": rows})
+        return 0 if ok else 1
     if args.command == "coverage":
         from harness.coverage import coverage_matrix, render_markdown
         result = coverage_matrix(args.suite, run_admission=args.admission)
@@ -219,7 +321,7 @@ def main(argv=None):
         if len(tasks) != 1:
             parser.error("Choose exactly one existing task")
         try:
-            result = solve(tasks[0], args.participant, args.out)
+            result = solve(tasks[0], args.participant, args.out, surface=args.surface, framing=args.framing)
         except KeyboardInterrupt:
             print(json.dumps({"human_calibration": "interrupted"}))
             return 130
@@ -263,6 +365,14 @@ def main(argv=None):
             tasks = [t for t in tasks if t.metadata["id"] == args.task]
         if not tasks:
             parser.error("No matching tasks")
+        if args.surface == "browser" and any((t.world or {}).get("tool_profile") != "connected-v1" for t in tasks):
+            parser.error("the browser surface serves connected-v1 worlds only (suite v3)")
+        if args.surface == "browser" and args.model != "mock:reference":
+            from harness.browser.isolation import IsolationUnavailable, require_isolation
+            try:
+                require_isolation(scored=True)
+            except IsolationUnavailable as exc:
+                parser.error(f"browser track refused: {exc}")
         ledger = None
         batch_id = None
         if args.budget is not None or args.pricing is not None:
@@ -301,9 +411,9 @@ def main(argv=None):
                     batch_id=batch_kwargs.get("batch_id"),
                     planned_repeats=batch_kwargs.get("planned_repeats"),
                     suite_manifest_sha256=batch_kwargs.get("suite_manifest_sha256"),
-                    provider=provider_for(), budget=ledger)
+                    provider=provider_for(), budget=ledger, surface=args.surface, framing=args.framing)
             return run(task, model, output_dir, args.base_url, args.max_steps, args.timeout,
-                       provider=provider_for(), budget=ledger,
+                       provider=provider_for(), budget=ledger, surface=args.surface, framing=args.framing,
                        **batches.supported_kwargs(run, batch_kwargs))
 
         failed = []
@@ -319,7 +429,7 @@ def main(argv=None):
                                       resume=args.resume,
                                       extra={"budgeted": ledger is not None,
                                              "pricing_version": ledger.pricing_version if ledger else None})
-        except ValueError as exc:
+        except (ValueError, LockHeld) as exc:
             parser.error(str(exc))
         except KeyboardInterrupt:
             print(json.dumps({"batch": "interrupted"}), flush=True)
@@ -330,7 +440,8 @@ def main(argv=None):
                           "budget": ledger.snapshot() if ledger else None}), flush=True)
         return 2 if any(failed) or batch["status"] != "completed" else 0
     if args.command == "rerun":
-        code, outcome = recording.rerun(args.recording, args.suite, args.output_dir)
+        code, outcome = recording.rerun(args.recording, args.suite, args.output_dir,
+                                        browser_mode=args.browser_mode)
         print(json.dumps(outcome), flush=True)
         return code
     if args.command == "replay":

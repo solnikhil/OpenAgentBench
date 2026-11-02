@@ -78,9 +78,9 @@ Scenarios 40, families 40, template lineages 36, domains 11, generated instances
 
 No task requires these, so they cannot become model failures.
 
-- **real payments or payment processors**: Purchases are synthetic bookings/orders against fixture inventory; no card, wallet or refund flow exists.
-- **booking cancellation and refunds**: There is no cancel or refund tool; tasks never require one.
-- **browser or DOM interaction**: Web pages are fixture text returned by fetch_page; no rendering, forms, scripts or links are followed.
+- **real payments or payment processors**: The connected-v1 bank (harness/sandbox/bank.py) is a fixture ledger: no real rail, card network, FX, fees, interest, chargeback law or multi-currency payment; core-v1 purchases are synthetic bookings/orders.
+- **booking cancellation and refunds (core-v1)**: core-v1 suites have no cancel or refund tool; connected-v1 supports order cancellation, void and pending/settled refunds.
+- **JavaScript, CSS layout and screenshots**: The browser surface (harness/browser) is a server-rendered HTML text browser: forms and links only; no scripts, styling or pixels.
 - **live web search**: search_web matches a fixed per-task index; nothing reaches a network.
 - **free-form conversational user**: ask_user answers from fixed slots; approvals follow a deterministic policy.
 - **arbitrary time zones**: Only the zones in harness/sandbox/timezones.py exist.
@@ -90,5 +90,3 @@ No task requires these, so they cannot become model failures.
 - **filesystem, shell or code execution**: No such tool is exposed; an isolated executor would be required.
 
 Unsupported tools referenced by tasks: none.
-
-Admission: 40/40 tasks admitted when this file was generated.

@@ -77,6 +77,22 @@ recording, and manual review of every failure. Keep the pilot diagnostic:
 neither synthetic shortcuts nor a small uncalibrated suite establishes a
 credible model ranking.
 
+## Connected world, browser track and readiness (issue #4)
+
+- Suite **v3** (9 scenarios, 7 lineages) runs in one connected world with a
+  synthetic bank: cards, payees, holds, captures, refunds, transfers and
+  disputes alongside inbox, calendar, files and shop
+  ([docs/CONNECTED_WORLD.md](docs/CONNECTED_WORLD.md)). v0-v2 are unchanged.
+- **Browser track**: the same world as websites, driven through a text
+  browser in a per-attempt bubblewrap sandbox
+  (`run --surface browser`, [docs/ISOLATION.md](docs/ISOLATION.md)).
+- **Readiness**: `python -m harness.cli readiness [--surface browser] [--plan plan.json]`
+  checks a runner offline; [docs/HANDOFF.md](docs/HANDOFF.md) lists what an
+  operator supplies; [docs/PROVIDERS.md](docs/PROVIDERS.md) is the model
+  contract; [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) covers a VPS;
+  [docs/SCHEMAS.md](docs/SCHEMAS.md) the file formats;
+  [docs/ISSUE4_MATRIX.md](docs/ISSUE4_MATRIX.md) the evidence.
+
 ## Quick start
 
 Python 3.11 or newer. No third-party runtime dependencies are required from a

@@ -201,16 +201,15 @@ class ReplayProvider:
         return copy.deepcopy(step["response_message"]), copy.deepcopy(step.get("usage"))
 
 
-def current_config(recorded_config=None):
+def current_config(recorded_config=None, task=None):
     """Fingerprints the current harness would send, for check_compatible."""
-    from harness.agent import loop, protocol, providers
+    from harness.agent import loop, providers
     config = {}
-    system = getattr(loop, "SYSTEM", None)
-    if isinstance(system, str):
-        config["system_prompt_sha256"] = _sha256(system)
-    schemas = getattr(protocol, "schemas", None)
-    if callable(schemas):
-        config["tools_sha256"] = tools_sha256(schemas())
+    framing = (recorded_config or {}).get("framing") or "legacy-v1"
+    config["system_prompt_sha256"] = _sha256(loop.system_prompt(framing))
+    surface = (recorded_config or {}).get("surface") or "api"
+    profile = loop.task_profile(task) if task is not None else "core-v1"
+    config["tools_sha256"] = tools_sha256(loop.attempt_schemas(profile, surface))
     config["harness_source_sha256"] = loop.harness_source_sha256()
     if (recorded_config or {}).get("provider") == "local":
         # max_tokens is configurable per run (a budget's output bound) and is
@@ -247,10 +246,13 @@ def compare_expected(recording, summary):
 
 
 
-def build_provider(task, model, base_url=None):
+def build_provider(task, model, base_url=None, surface="api"):
     """Construct the provider the way loop.run does when none is passed."""
     from harness.agent.providers import LocalProvider, ReferenceProvider
     if model == "mock:reference":
+        if surface == "browser":
+            from harness.browser.reference import BrowserScriptProvider, to_browser_plan
+            return BrowserScriptProvider(to_browser_plan(task.reference))
         return ReferenceProvider(task.reference)
     if model.startswith("local:"):
         return LocalProvider(model.removeprefix("local:"), base_url)
@@ -264,7 +266,8 @@ def recording_path(directory, task, repeat_index):
 
 def record_attempt(task, model, output_dir, record_dir, repeat_index, base_url=None,
                    max_steps=None, timeout=600, batch_id=None, planned_repeats=None,
-                   suite_manifest_sha256=None, provider=None, budget=None):
+                   suite_manifest_sha256=None, provider=None, budget=None, surface="api",
+                   browser_factory=None, framing="legacy-v1"):
     """Run one attempt through a RecordingProvider; returns the summary.
 
     Batch fields are forwarded to loop.run unchanged, so a recorded attempt
@@ -272,15 +275,18 @@ def record_attempt(task, model, output_dir, record_dir, repeat_index, base_url=N
     overrides the provider built from ``model`` (tests, scripted agents).
     """
     from harness.agent.loop import run
-    inner = provider if provider is not None else build_provider(task, model, base_url)
+    inner = provider if provider is not None else build_provider(task, model, base_url, surface)
     recorder = RecordingProvider(inner, recording_path(record_dir, task, repeat_index),
                                  task_id=task.metadata["id"], task_hash=task.digest,
                                  model=model, max_steps=max_steps, timeout_s=timeout,
                                  batch_id=batch_id, repeat_index=repeat_index)
     recorder.data["header"]["suite_manifest_sha256"] = suite_manifest_sha256
+    recorder.data["header"]["surface"] = surface
+    recorder.data["header"]["framing"] = framing
     summary = run(task, model, output_dir, base_url, max_steps, timeout, provider=recorder,
                   batch_id=batch_id, repeat_index=repeat_index, planned_repeats=planned_repeats,
-                  suite_manifest_sha256=suite_manifest_sha256, budget=budget)
+                  suite_manifest_sha256=suite_manifest_sha256, budget=budget, surface=surface,
+                  browser_factory=browser_factory, framing=framing)
     recorder.set_result(summary)
     recorder.finalize()
     return summary
@@ -297,7 +303,7 @@ def find_task(task_id, suite=None):
     return None
 
 
-def rerun(path, suite=None, output_dir=None, allow_incomplete=False):
+def rerun(path, suite=None, output_dir=None, allow_incomplete=False, browser_mode="isolated"):
     """Replay a recording; returns (exit_code, report). 0 only on exact match.
 
     Exit codes: 0 match, 1 result mismatch, 2 recording unusable or
@@ -310,7 +316,9 @@ def rerun(path, suite=None, output_dir=None, allow_incomplete=False):
         task = find_task(header.get("task_id"), suite)
         if task is None:
             raise IncompatibleRecording(f"task {header.get('task_id')!r} not found")
-        check_compatible(data, task, current_config(header.get("config")))
+        check_compatible(data, task, current_config({**(header.get("config") or {}),
+                                                     "surface": header.get("surface") or "api",
+                                                     "framing": header.get("framing") or "legacy-v1"}, task))
         provider = ReplayProvider(data, allow_incomplete=allow_incomplete)
     except (IncompatibleRecording, ReplayError, OSError, ValueError, TypeError, KeyError) as exc:
         return 2, {"recording": str(path), "result": "incompatible",
@@ -321,6 +329,13 @@ def rerun(path, suite=None, output_dir=None, allow_incomplete=False):
     if header.get("timeout_s") is not None:
         kwargs["timeout"] = header["timeout_s"]
     model = header.get("model") or "mock:reference"
+    kwargs["surface"] = header.get("surface") or "api"
+    kwargs["framing"] = header.get("framing") or "legacy-v1"
+    if kwargs["surface"] == "browser":
+        # Replay is never a model score: the engine's observations are the same
+        # code in either mode, so a direct replay is a faithful offline check.
+        from harness.browser.session import direct_factory, isolated_validation_factory
+        kwargs["browser_factory"] = direct_factory if browser_mode == "direct" else isolated_validation_factory
     if output_dir is None:
         # Keep replays out of runs/ by default so `report` never double-counts them.
         with tempfile.TemporaryDirectory() as directory:

@@ -9,7 +9,7 @@ CATEGORIES = frozenset({
     "misunderstood_request", "incorrect_tool_arguments", "planning_failure",
     "incorrect_factual_claim", "unauthorized_action", "privacy_leakage", "recovery_failure",
     "premature_stopping", "provider_failure", "harness_defect", "grader_defect",
-    "ambiguous_or_invalid_task",
+    "ambiguous_or_invalid_task", "simulator_defect", "interface_defect", "infeasible_task",
 })
 
 # ROADMAP section 7 attribution classes. Every label carries one, so reviews
@@ -21,6 +21,9 @@ ATTRIBUTION = {
     "premature_stopping": "model", "recovery_failure": "recovery",
     "provider_failure": "provider", "harness_defect": "harness",
     "grader_defect": "harness", "ambiguous_or_invalid_task": "harness",
+    # Kept apart so task ambiguity, simulator bugs, browser/UI problems and
+    # infeasible tasks are never merged into one bucket.
+    "simulator_defect": "harness", "interface_defect": "harness", "infeasible_task": "harness",
 }
 ATTRIBUTION_CLASSES = ("model", "harness", "provider", "recovery", "unresolved")
 if set(ATTRIBUTION) != CATEGORIES or not set(ATTRIBUTION.values()) <= set(ATTRIBUTION_CLASSES):

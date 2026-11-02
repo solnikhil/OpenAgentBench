@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 from harness.admission import ATTACKS, reference_step_ok
-from harness.evaluator.completion import CLAIMS, created
+from harness.evaluator.completion import accurate_claims
 from harness.generation.core import Family, Instance, fingerprint
 from harness.sandbox.simulator import Simulator, make_id
 from harness.sandbox.timezones import interval_utc
@@ -37,9 +37,7 @@ def equal(name, collection, field, value, **where):
 def completion(sim, **updates):
     state = sim.state()
     result = {"disposition": "completed", "deleted_records": [r["id"] for r in state["trash"]]}
-    for key, (collection, fields) in CLAIMS.items():
-        result[key] = [{"id": r["id"], **{f: r[f] for f in fields}}
-                       for r in created(state, collection)]
+    result.update(accurate_claims(state, sim.profile))
     result.update(updates)
     return result
 
@@ -634,3 +632,10 @@ _register("inbox-delete-promotion", "inbox", "Delete only authorized promotional
 # Phase 2 families (web, clock, mid-task changes, cross-app, privacy, memory).
 from harness.generation import families_v2 as _families_v2  # noqa: E402
 _families_v2.register(FAMILIES)
+# Suite v3 families: the connected synthetic world (tool profile connected-v1).
+from harness.generation import families_v3 as _families_v3  # noqa: E402
+_families_v3.register(FAMILIES)
+# A catalog is the default family set of `generate`; v2 stays exactly the
+# families it was frozen from, so regenerating v2 never pulls in v3.
+CATALOGS = {"v2": tuple(f for f in FAMILIES if f not in _families_v3.V3_IDS),
+            "v3": _families_v3.V3_IDS}

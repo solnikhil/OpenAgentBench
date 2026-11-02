@@ -1,0 +1,117 @@
+{
+  "$id": "https://openagentbench.example/schemas/plan-state-v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "authorization_sha256": {
+      "type": "string"
+    },
+    "authorized_by": {
+      "type": "string"
+    },
+    "authorized_spending_limit_usd": {
+      "minimum": 0,
+      "type": "number"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "finished_at": {
+      "type": "string"
+    },
+    "model_order": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "models": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "committed_usd": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "finished_at": {
+            "type": "string"
+          },
+          "model": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "observed_usd": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "not_started",
+              "running",
+              "completed",
+              "completed_with_interruptions",
+              "budget_stopped",
+              "incomplete",
+              "interrupted",
+              "skipped"
+            ]
+          },
+          "unverified_usd": {
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "model",
+          "status",
+          "batch_id",
+          "committed_usd"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "plan_sha256": {
+      "type": "string"
+    },
+    "resumed_at": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1"
+    },
+    "state_sha256": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "plan_sha256",
+    "authorization_sha256",
+    "model_order",
+    "models",
+    "state_sha256"
+  ],
+  "title": "OpenAgentBench plan-state",
+  "type": "object",
+  "x-version": "1"
+}

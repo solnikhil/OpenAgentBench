@@ -241,7 +241,8 @@ class PlanExecution(unittest.TestCase):
                 "pricing": {"pricing_version": "test-2026-11", "source": "test fixture",
                             "effective_date": "2026-11-01"},
                 "models": [{"model": f"model-{i}", "base_url": "http://127.0.0.1:9/v1", "role": roles[i],
-                            "input_per_mtok": 1, "output_per_mtok": 2} for i in range(models)],
+                            "input_per_mtok": 1, "output_per_mtok": 2, "capabilities": CAPABILITIES}
+                           for i in range(models)],
                 "repeats": 2, "max_steps": 12, "timeout_s": 60, "max_input_tokens_per_call": 20000,
                 "max_output_tokens_per_call": 64, "spending_limit_usd": 5}
 
@@ -308,6 +309,11 @@ class PlanExecution(unittest.TestCase):
             plan_evaluation(spec)
 
 
+CAPABILITIES = {"protocol": "openai-chat-completions/1", "tool_calling": "openai-functions",
+                "usage": "prompt_completion_tokens", "max_tokens_enforced": True,
+                "reasoning_tokens": "none", "cached_input": "none", "hidden_prompt_tokens_max": 0}
+
+
 class PilotTemplates(unittest.TestCase):
     ROOT = Path(__file__).resolve().parents[1] / "pilots"
 
@@ -315,13 +321,14 @@ class PilotTemplates(unittest.TestCase):
         spec = json.loads((self.ROOT / name).read_text())
         for i, model in enumerate(spec["models"]):
             model.update(model=f"test-model-{i}", base_url="http://127.0.0.1:9/v1",
-                         input_per_mtok=0.0, output_per_mtok=0.0)
+                         input_per_mtok=0.0, output_per_mtok=0.0, capabilities=dict(CAPABILITIES))
         spec["spending_limit_usd"] = 1
         spec["pricing"] = {"pricing_version": "t", "source": "t", "effective_date": "2026-11-01"}
         return spec
 
     def test_templates_are_refused_until_every_choice_is_explicit(self):
-        for name in ("shakedown-template.json", "expanded-pilot-template.json"):
+        for name in ("shakedown-template.json", "expanded-pilot-template.json", "v3-connected-api-template.json",
+                     "v3-browser-template.json", "v3-disclosed-framing-template.json"):
             with self.assertRaises(ValueError):
                 plan_evaluation(json.loads((self.ROOT / name).read_text()))
 
@@ -331,6 +338,13 @@ class PilotTemplates(unittest.TestCase):
         expanded = plan_evaluation(self.filled("expanded-pilot-template.json"))
         tasks = len(suite_tasks("v2"))
         self.assertEqual(len(expanded["task_plan"]) * len(expanded["models"]), tasks * 5 * 3)
+        self.assertEqual(len(expanded["task_plan"]) * len(expanded["models"]), 600)
+        for name, surface, framing in (("v3-connected-api-template.json", "api", "legacy-v1"),
+                                       ("v3-browser-template.json", "browser", "legacy-v1"),
+                                       ("v3-disclosed-framing-template.json", "api", "disclosed")):
+            plan = plan_evaluation(self.filled(name))
+            self.assertEqual(len(plan["task_plan"]) * len(plan["models"]), len(suite_tasks("v3")) * 5 * 3)
+            self.assertEqual((plan["surface"], plan["framing"]), (surface, framing))
 
 
 class PricingVersions(unittest.TestCase):

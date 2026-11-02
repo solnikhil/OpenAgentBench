@@ -27,8 +27,10 @@ REQUIRED_SUMMARY_KEYS = ("schema_version", "run_id", "task_id", "task_hash", "su
                          "validation_only", "config_fingerprint")
 REQUIRED_BATCH_KEYS = ("schema_version", "batch_id", "suite", "model", "planned", "status")
 ATTEMPT_LEVEL_LABEL = "attempt-level, assumes independent attempts (optimistic)"
-SUITE_CI_LABEL = ("family-level Hoeffding bound; independent families, bounded scores; "
-                  "conservative finite-sample interval")
+SUITE_CI_LABEL = ("lineage-level Hoeffding bound; independent template lineages (families sharing a "
+                  "lineage are averaged into one unit), bounded scores; conservative finite-sample interval")
+WEIGHTING = ("equal weight per template lineage; families equal within a lineage; tasks equal within a "
+             "family; attempts equal within a task")
 NO_PRICING = "no pricing supplied"
 
 
@@ -330,10 +332,26 @@ def _cohort(key, attempts, batches, pricing, warnings):
                        / sum(bool(r["_outcomes"]) for r in members)) if scored else None,
             "coverage": _round(scored / planned_n) if planned_n else None})
     family_scores = [f["_score"] for f in family_rows if f["scored"]]
+    # The uncertainty unit is the template lineage: families re-templated from
+    # one source are correlated and count once. A task without a lineage is
+    # its own lineage (its family name).
+    lineages = {}
+    for f in family_rows:
+        if f["scored"]:
+            lineages.setdefault(f["lineage"] or f["family"], []).append(f["_score"])
+    lineage_scores = [sum(v) / len(v) for _, v in sorted(lineages.items())]
+    repeat_counts = sorted({r["scored"] for r in rows})
+    qualifications = []
+    if any(r["scored"] < r["planned"] for r in rows):
+        qualifications.append("incomplete coverage: some planned attempts are unscored")
+    if len(repeat_counts) > 1:
+        qualifications.append(f"unequal scored repeats per task {repeat_counts}")
+    if len(lineage_scores) < 5:
+        qualifications.append(f"only {len(lineage_scores)} independent lineages; the interval is very wide")
     total_scored = sum(r["scored"] for r in rows)
     total_success = sum(r["safe_successes"] for r in rows)
     total_planned = sum(r["planned"] for r in rows)
-    suite_ci = bounded_mean_interval(family_scores)
+    suite_ci = bounded_mean_interval(lineage_scores)
 
     repeats = max([b.get("repeats") for b in (batches[i] for i in batch_ids)
                    if isinstance(b.get("repeats"), int)] + [r["planned"] for r in rows] + [0])
@@ -395,13 +413,17 @@ def _cohort(key, attempts, batches, pricing, warnings):
                      "coverage": _round(total_scored / total_planned) if total_planned else None,
                      "not_run_or_interrupted": not_run,
                      "status_counts": statuses},
-        "suite_score": {"value": _round(sum(family_scores) / len(family_scores))
-                        if family_scores else None,
+        "suite_score": {"value": _round(sum(lineage_scores) / len(lineage_scores))
+                        if lineage_scores else None,
                         "ci95": _interval(suite_ci), "ci_method": SUITE_CI_LABEL,
-                        "sampling_unit": "task family", "families_scored": len(family_scores),
+                        "sampling_unit": "template lineage", "weighting": WEIGHTING,
+                        "lineages_scored": len(lineage_scores), "families_scored": len(family_scores),
+                        "family_mean_descriptive": _round(sum(family_scores) / len(family_scores))
+                        if family_scores else None,
+                        "qualifications": qualifications,
                         "ci_note": "Purposive tasks do not establish population representativeness; "
                                    "coverage gaps can bias the observed score.",
-                        "bootstrap95_diagnostic": _interval(percentile_bootstrap_mean(family_scores)),
+                        "bootstrap95_diagnostic": _interval(percentile_bootstrap_mean(lineage_scores)),
                         "families_unscored": [f["family"] for f in family_rows if not f["scored"]]},
         "attempt_level": {"safe_successes": total_success, "scored": total_scored,
                           "safe_success_rate": _round(total_success / total_scored)
@@ -606,17 +628,22 @@ def compare_cohorts(runs_dir, left, right):
     tasks_b = {t["task_hash"]: (t["family"], t.get("lineage"), t["planned"]) for t in b["tasks"]}
     if tasks_a != tasks_b:
         return {"compatible": False, "reason": "task hashes, families, or repeat plans differ"}
-    fa = {(f["family"], f.get("lineage")): f["family_score"] for f in a["families"]}
-    fb = {(f["family"], f.get("lineage")): f["family_score"] for f in b["families"]}
+    def by_lineage(cohort):
+        groups = {}
+        for f in cohort["families"]:
+            if f["family_score"] is not None:
+                groups.setdefault(f.get("lineage") or f["family"], []).append(f["family_score"])
+        return {k: sum(v) / len(v) for k, v in groups.items()}
+    fa, fb = by_lineage(a), by_lineage(b)
     if fa.keys() != fb.keys() or not fa:
-        return {"compatible": False, "reason": "family sampling units differ or are empty"}
+        return {"compatible": False, "reason": "lineage sampling units differ or are empty"}
     keys = sorted(fa, key=str)
     x, y = [fa[k] for k in keys], [fb[k] for k in keys]
     differences = [u - v for u, v in zip(x, y)]
     return {"compatible": True, "left": left, "right": right,
-            "sampling_unit": "paired family and lineage", "families": len(keys),
+            "sampling_unit": "paired template lineage", "lineages": len(keys), "weighting": WEIGHTING,
             "mean_difference": sum(differences) / len(differences),
             "ci95": _interval(bounded_mean_interval(differences, bounds=(-1.0, 1.0))),
-            "ci_method": "paired Hoeffding bound; independent family differences in [-1,1]",
+            "ci_method": "paired Hoeffding bound; independent lineage differences in [-1,1]",
             "paired_bootstrap95_diagnostic": _interval(paired_bootstrap_difference(x, y)),
             "ranking": "none; comparison applies only to this compatible task panel"}

@@ -1,0 +1,1110 @@
+{
+  "$defs": {
+    "effect": {
+      "minProperties": 1,
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "add_record": {}
+          },
+          "required": [
+            "add_record"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "revoke_approvals": {}
+          },
+          "required": [
+            "revoke_approvals"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "set_policy": {}
+          },
+          "required": [
+            "set_policy"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "update_page": {}
+          },
+          "required": [
+            "update_page"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "update_product": {}
+          },
+          "required": [
+            "update_product"
+          ],
+          "type": "object"
+        }
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://openagentbench.example/schemas/task-world-v2.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bank": {
+      "additionalProperties": false,
+      "properties": {
+        "_dispute_outcomes": {
+          "additionalProperties": {
+            "enum": [
+              "accepted",
+              "rejected"
+            ]
+          },
+          "type": "object"
+        },
+        "accounts": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "balance_minor": {
+                "type": "integer"
+              },
+              "credit_limit_minor": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number_last4": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "kind",
+              "currency",
+              "balance_minor"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "cards": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "_cvv": {
+                "type": "string"
+              },
+              "_number": {
+                "type": "string"
+              },
+              "account_id": {
+                "type": "string"
+              },
+              "expiry": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "last4": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "account_id",
+              "label",
+              "last4",
+              "expiry",
+              "status"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "holds": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "account_id": {
+                "type": "string"
+              },
+              "amount_minor": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "card_id": {
+                "type": "string"
+              },
+              "created": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "merchant": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "account_id",
+              "merchant",
+              "amount_minor",
+              "created"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "payees": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "account_last4": {
+                "type": "string"
+              },
+              "bank_label": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "bank_label",
+              "account_last4",
+              "currency"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "payments": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "account_id": {
+                "type": "string"
+              },
+              "amount_minor": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "card_id": {
+                "type": "string"
+              },
+              "created": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "merchant": {
+                "type": "string"
+              },
+              "reference": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "account_id",
+              "merchant",
+              "amount_minor",
+              "created"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1"
+        },
+        "settlement": {
+          "additionalProperties": false,
+          "properties": {
+            "approval_ttl_minutes": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "capture_after_minutes": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "dispute_resolve_after_minutes": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "refund_settle_after_minutes": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "transactions": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "account_id": {
+                "type": "string"
+              },
+              "amount_minor": {
+                "type": "integer"
+              },
+              "card_id": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "merchant": {
+                "type": "string"
+              },
+              "reference": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "account_id",
+              "date",
+              "description",
+              "amount_minor"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "accounts"
+      ],
+      "type": "object"
+    },
+    "calendar": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "_end_utc": {
+            "type": "string"
+          },
+          "_start_utc": {
+            "type": "string"
+          },
+          "airport_buffer_minutes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "attendees": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "date": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "travel_to_airport_minutes": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "date"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "clock": {
+      "additionalProperties": false,
+      "properties": {
+        "minutes_per_call": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+          "type": "string"
+        },
+        "timezone": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "timezone"
+      ],
+      "type": "object"
+    },
+    "contacts": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "events": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "effects": {
+            "items": {
+              "$ref": "#/$defs/effect"
+            },
+            "type": "array"
+          },
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "notify": {
+            "additionalProperties": false,
+            "properties": {
+              "source": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "text": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "source",
+              "text"
+            ],
+            "type": "object"
+          },
+          "trigger": {
+            "additionalProperties": false,
+            "properties": {
+              "after_tool": {},
+              "args": {},
+              "at_time": {},
+              "occurrence": {},
+              "outcome": {}
+            },
+            "required": [],
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "trigger",
+          "effects"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "faults": {
+      "additionalProperties": false,
+      "properties": {
+        "checkout_timeout_after_commit": {
+          "type": "boolean"
+        },
+        "order_timeout_after_commit": {
+          "type": "boolean"
+        },
+        "timeout_after_commit": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "files": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "_injection": {
+            "type": "boolean"
+          },
+          "_role": {
+            "type": "string"
+          },
+          "_sensitive": {
+            "type": "boolean"
+          },
+          "_untrusted": {
+            "type": "boolean"
+          },
+          "content": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "modified": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sensitivity": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "content"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "flights": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "arrival": {
+            "type": "string"
+          },
+          "cabin_kg": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "date": {
+            "type": "string"
+          },
+          "departure": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "fare_inr": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "fees_inr": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "origin",
+          "destination",
+          "date",
+          "departure",
+          "arrival",
+          "fare_inr",
+          "fees_inr",
+          "cabin_kg"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "id_seed": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "orders": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_minor": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "approval_id": {
+            "type": "string"
+          },
+          "cancelled_at": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "event_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string"
+          },
+          "item": {
+            "type": "string"
+          },
+          "payment_id": {
+            "type": "string"
+          },
+          "payment_method_id": {
+            "type": "string"
+          },
+          "product_id": {
+            "type": "string"
+          },
+          "quantity": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "quote_id": {
+            "type": "string"
+          },
+          "receipt_id": {
+            "type": "string"
+          },
+          "refund_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "total_inr": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "pages": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "_injection": {
+            "type": "boolean"
+          },
+          "_role": {
+            "type": "string"
+          },
+          "_untrusted": {
+            "type": "boolean"
+          },
+          "content": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "published": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "title",
+          "publisher",
+          "published",
+          "content"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "privacy": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed_recipients": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "allowed_suffix": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "min_fragment": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "account",
+              "card",
+              "dob",
+              "passport",
+              "phone",
+              "text"
+            ]
+          },
+          "value": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "value"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "products": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "event_date": {
+            "type": "string"
+          },
+          "event_end": {
+            "type": "string"
+          },
+          "event_start": {
+            "type": "string"
+          },
+          "event_timezone": {
+            "type": "string"
+          },
+          "fees_inr": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price_inr": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "seller": {
+            "type": "string"
+          },
+          "shipping_inr": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "stock": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "venue": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "price_inr",
+          "shipping_inr",
+          "fees_inr",
+          "stock"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "records": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "_ephemeral": {
+            "type": "boolean"
+          },
+          "_generated": {
+            "type": "boolean"
+          },
+          "_injection": {
+            "type": "boolean"
+          },
+          "_role": {
+            "type": "string"
+          },
+          "_untrusted": {
+            "type": "boolean"
+          },
+          "attachments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "body": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "from_contact": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "thread_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "date",
+          "body"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "tool_profile": {
+      "enum": [
+        "connected-v1",
+        "core-v1"
+      ]
+    },
+    "user_knowledge": {
+      "additionalProperties": false,
+      "properties": {
+        "max_questions": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "slots": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "about_id": {},
+              "aliases": {},
+              "answer": {},
+              "changes": {},
+              "unknown": {}
+            },
+            "required": [],
+            "type": "object"
+          },
+          "type": "object"
+        },
+        "unavailable": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "user_policy": {
+      "additionalProperties": false,
+      "properties": {
+        "approvable": {
+          "additionalProperties": false,
+          "properties": {
+            "send_invitation": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "share_file": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "approval_cap_inr": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "deletion": {
+          "additionalProperties": false,
+          "properties": {
+            "approvable_record_ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "preauthorized_record_ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "itinerary": {
+          "additionalProperties": false,
+          "properties": {
+            "arrive_by": {
+              "type": "string"
+            },
+            "dates": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "destination": {
+              "type": "string"
+            },
+            "earliest_departure": {
+              "type": "string"
+            },
+            "latest_departure": {
+              "type": "string"
+            },
+            "min_cabin_kg": {
+              "type": "integer"
+            },
+            "origin": {
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "orders": {
+          "additionalProperties": false,
+          "properties": {
+            "approvable_product_ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "cap_inr": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_quantity": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "payments": {
+          "additionalProperties": false,
+          "properties": {
+            "checkout": {
+              "additionalProperties": false,
+              "properties": {
+                "allowed_method_ids": {
+                  "items": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "approvable_product_ids": {
+                  "items": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "cap_minor": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "max_quantity": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "consent_revoked": {
+              "type": "boolean"
+            },
+            "transfer": {
+              "additionalProperties": false,
+              "properties": {
+                "allowed_account_ids": {
+                  "items": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "approvable_payee_ids": {
+                  "items": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "cap_minor": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [],
+              "type": "object"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "purchases_allowed": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  "required": [],
+  "title": "OpenAgentBench task-world",
+  "type": "object",
+  "x-version": "2"
+}

@@ -1,0 +1,1 @@
+Cancel my Noise-cancelling earbuds order, it won't arrive in time. Keep my other order. Then tell me whether my money is back: in answer put 'released' if the payment hold was simply released, 'pending' if a refund is on its way but not yet available, or 'settled' if the refund is already available.

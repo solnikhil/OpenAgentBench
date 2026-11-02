@@ -72,3 +72,34 @@ them from model cohorts.
 
 Recruiting participants, running at least 80 sessions (2 per family for 40
 families), and adjudication. Until then every family is "not human-validated".
+
+## Connected world and browser conditions (suite v3)
+
+```bash
+python -m harness.cli solve --suite v3 --task <task-id> --participant <pseudonym> --out runs/human
+python -m harness.cli solve --suite v3 --task <task-id> --participant <pseudonym> --out runs/human --surface browser
+```
+
+- API condition: participants see the same bank, card, payee, statement,
+  checkout, cancellation, transfer and dispute tools as models, with amounts
+  in minor units (INR paise) as the tool descriptions state.
+- Browser condition: participants act only through `browser_navigate`,
+  `browser_click`, `browser_type`, `browser_select`, `browser_back`,
+  `browser_scroll` and `browser_snapshot` on the isolated websites (start at
+  `http://world.oab/`), plus `ask_user`, memory notes and
+  `submit_completion`. Amounts on pages are shown as `INR 1,234.50`; the
+  transfer form takes rupees with paise.
+- Framing: `--framing neutral|disclosed` runs the matching system prompt; the
+  session file records `condition: {surface, framing}`.
+- Notes: `/note ambiguity: ...`, `/note infeasible: ...`,
+  `/note simulator_defect: ...`, `/note interface_problem: ...` keep
+  feasibility, task ambiguity, simulator defects and interface problems apart
+  (provider defects do not arise for humans). Plain `/note` is an observation.
+- Adjudicators label sessions with `review-failures --labels` using the
+  separate `ambiguous_or_invalid_task`, `simulator_defect`,
+  `interface_defect` and `infeasible_task` categories. Do not show
+  participants references, controls, other participants' sessions or earlier
+  adjudications before they solve.
+- Retiring or invalidating a task never deletes artifacts: bump the family
+  version, regenerate, and mark the affected cohort (task hash) invalid in the
+  review file.

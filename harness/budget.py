@@ -39,6 +39,21 @@ Accounting
   retries automatically, so no hidden retry is uncharged. A provider SDK or
   proxy that retries internally violates this and must not be used.
 
+Pricing and usage semantics
+---------------------------
+Prices are USD per million tokens, explicit and versioned. Pricing schema
+"2" adds an optional ``cached_input_per_mtok`` (at most the input price);
+schema "1" files have none and every input token is priced as uncached (the
+conservative reading). Cached tokens are counted only when the provider's
+capability declaration says it reports them in
+``prompt_tokens_details.cached_tokens``; reasoning tokens are billed as
+output, either inside ``completion_tokens`` or, when declared
+``separate_field``, added from ``completion_tokens_details``. Worst-case
+reservations always price input at the full (uncached) rate. Usage that
+cannot be read under the declared semantics is unknown: it is charged at the
+worst case, never as zero. This is a token bound under declared assumptions,
+not a universal monetary guarantee.
+
 Statuses: ``token_limit`` (an attempt-level token cap stopped the attempt; a
 scored outcome like ``step_limit``), ``budget_stopped`` (a batch-level token
 or spending ceiling would be exceeded; unscored, the batch stops) and
@@ -49,7 +64,8 @@ import json
 import math
 from pathlib import Path
 
-PRICING_SCHEMA_VERSION = "1"
+PRICING_SCHEMA_VERSION = "2"
+PRICING_SCHEMA_VERSIONS = ("1", "2")
 BUDGET_SCHEMA_VERSION = "1"
 LEDGER_SCHEMA_VERSION = "1"
 DEFAULT_OVERHEAD = 512
@@ -60,7 +76,8 @@ BUDGET_KEYS = {"schema_version", "spending_limit_usd", "max_total_tokens_per_att
                "bound_supported", "authorized_by", "authorization_note"}
 LEDGER_COUNTERS = ("observed_usd", "unverified_usd", "observed_input_tokens",
                    "observed_output_tokens", "unverified_tokens", "requests",
-                   "requests_without_usage", "provider_errors", "bound_violations")
+                   "requests_without_usage", "provider_errors", "bound_violations",
+                   "observed_cached_input_tokens")
 
 
 class BudgetStop(Exception):
@@ -86,8 +103,8 @@ def _number(value, name, integer=False, positive=True):
 
 def validate_pricing(data, where="pricing"):
     """Versioned pricing: explicit, dated inputs. Returns the models table."""
-    if not isinstance(data, dict) or data.get("schema_version") != PRICING_SCHEMA_VERSION:
-        raise BudgetDefinitionError(f"{where}: schema_version must be {PRICING_SCHEMA_VERSION!r}")
+    if not isinstance(data, dict) or data.get("schema_version") not in PRICING_SCHEMA_VERSIONS:
+        raise BudgetDefinitionError(f"{where}: schema_version must be one of {PRICING_SCHEMA_VERSIONS}")
     required = {"schema_version", "pricing_version", "currency", "source", "effective_date", "models"}
     if set(data) != required:
         raise BudgetDefinitionError(f"{where}: needs exactly {sorted(required)}")
@@ -98,11 +115,18 @@ def validate_pricing(data, where="pricing"):
         raise BudgetDefinitionError(f"{where}: currency must be USD")
     if not isinstance(data["models"], dict) or not data["models"]:
         raise BudgetDefinitionError(f"{where}: models must be a non-empty object")
+    allowed = {"input_per_mtok", "output_per_mtok"} | (
+        {"cached_input_per_mtok"} if data["schema_version"] == "2" else set())
     for model, price in data["models"].items():
-        if not isinstance(price, dict) or set(price) != {"input_per_mtok", "output_per_mtok"}:
-            raise BudgetDefinitionError(f"{where}: {model!r} needs input_per_mtok and output_per_mtok")
+        if not isinstance(price, dict) or not {"input_per_mtok", "output_per_mtok"} <= set(price) \
+                or set(price) - allowed:
+            raise BudgetDefinitionError(f"{where}: {model!r} needs input_per_mtok and output_per_mtok"
+                                        + (" (and optionally cached_input_per_mtok)" if data["schema_version"] == "2"
+                                           else "; cached prices need pricing schema 2"))
         for key in price:
             _number(price[key], f"{model}.{key}", positive=False)
+        if price.get("cached_input_per_mtok", 0) > price["input_per_mtok"]:
+            raise BudgetDefinitionError(f"{where}: {model!r} cached input price exceeds the input price")
     return data["models"]
 
 
@@ -166,14 +190,19 @@ def _write(path, data):
 class BudgetLedger:
     """Cumulative, persisted accounting for one evaluation batch (or plan)."""
 
-    def __init__(self, budget, price=None, pricing_version=None, path=None, state=None):
+    def __init__(self, budget, price=None, pricing_version=None, path=None, state=None, capabilities=None):
         self.budget = validate_budget(dict(budget))
+        self.capabilities = dict(capabilities) if capabilities else None
         if self.budget.get("spending_limit_usd") is not None and price is None:
             raise BudgetDefinitionError("a spending limit needs an explicit price for the model; "
                                         "prices are never fetched or guessed")
         if price is not None:
             for key in ("input_per_mtok", "output_per_mtok"):
                 _number(price.get(key), key, positive=False)
+            if "cached_input_per_mtok" in price:
+                _number(price["cached_input_per_mtok"], "cached_input_per_mtok", positive=False)
+                if price["cached_input_per_mtok"] > price["input_per_mtok"]:
+                    raise BudgetDefinitionError("cached input price exceeds the input price")
         self.price = dict(price) if price is not None else None
         self.pricing_version = pricing_version
         self.path = Path(path) if path is not None else None
@@ -198,13 +227,15 @@ class BudgetLedger:
             self._charge_unverified(pending, "interrupted_request")
 
     @classmethod
-    def resume(cls, path, budget, price=None, pricing_version=None):
+    def resume(cls, path, budget, price=None, pricing_version=None, capabilities=None):
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         if data.get("budget") != validate_budget(dict(budget)):
             raise BudgetDefinitionError("resumed budget differs from the original batch budget")
         if data.get("price") != (dict(price) if price is not None else None):
             raise BudgetDefinitionError("resumed price differs from the original batch price")
-        return cls(budget, price, pricing_version, path, data.get("ledger"))
+        if data.get("capabilities") != (dict(capabilities) if capabilities else None):
+            raise BudgetDefinitionError("resumed provider capabilities differ from the original batch")
+        return cls(budget, price, pricing_version, path, data.get("ledger"), capabilities)
 
     def _persist(self):
         if self.path is not None:
@@ -212,16 +243,16 @@ class BudgetLedger:
 
     def snapshot(self):
         return {"schema_version": LEDGER_SCHEMA_VERSION, "budget": self.budget, "price": self.price,
-                "pricing_version": self.pricing_version, "ledger": dict(self.state),
+                "pricing_version": self.pricing_version, "capabilities": self.capabilities,
+                "ledger": dict(self.state),
                 "committed_usd": self.committed_usd(), "committed_tokens": self.committed_tokens(),
                 "cost_kind": {"observed_usd": "observed from provider-reported usage",
                               "unverified_usd": "worst-case charge for requests whose usage is unknown"}}
 
     # ------------------------------------------------------------- accounting
-    def _cost(self, tokens_in, tokens_out):
-        if self.price is None:
-            return 0.0
-        return (tokens_in * self.price["input_per_mtok"] + tokens_out * self.price["output_per_mtok"]) / 1e6
+    def _cost(self, tokens_in, tokens_out, cached=0):
+        from harness.agent.provider_contract import cost_usd
+        return cost_usd(self.price, tokens_in, cached, tokens_out)
 
     def committed_usd(self):
         pending = self.state.get("pending") or {}
@@ -275,7 +306,14 @@ class BudgetLedger:
 
     def after_call(self, usage):
         pending = self.state["pending"]
-        tokens = call_tokens(usage)
+        cached = 0
+        if self.capabilities is not None:
+            from harness.agent.provider_contract import billed_tokens
+            billed = billed_tokens(usage, self.capabilities)
+            tokens = None if billed is None else (billed[0], billed[2])
+            cached = 0 if billed is None else billed[1]
+        else:
+            tokens = call_tokens(usage)
         if tokens is None:
             self.state["requests_without_usage"] += 1
             self.attempt_tokens += pending["worst_tokens"]
@@ -285,7 +323,8 @@ class BudgetLedger:
         tokens_in, tokens_out = tokens
         self.state["observed_input_tokens"] += tokens_in
         self.state["observed_output_tokens"] += tokens_out
-        self.state["observed_usd"] += self._cost(tokens_in, tokens_out)
+        self.state["observed_usd"] += self._cost(tokens_in, tokens_out, cached)
+        self.state["observed_cached_input_tokens"] += cached
         self.attempt_tokens += tokens_in + tokens_out
         self.state["pending"] = None
         if tokens_in > pending["worst_input_tokens"] or tokens_out > pending["worst_output_tokens"]:

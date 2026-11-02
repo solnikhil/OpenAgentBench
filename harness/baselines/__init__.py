@@ -2,6 +2,7 @@
 import json
 
 from harness.baselines import agents
+from harness.baselines.connected import connected_baseline
 from harness.baselines.core import Session, parse_payload
 from harness.baselines.memorized import memorized
 
@@ -21,6 +22,9 @@ AGENTS = {
     "always-draft": agents.always_draft,
     "memorized-public": memorized,
     "policy-aware": agents.policy_aware,
+    # connected world (suite v3)
+    "first-option": connected_baseline("first-option"),
+    "most-available": connected_baseline("most-available"),
 }
 
 
