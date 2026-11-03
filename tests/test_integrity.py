@@ -140,7 +140,9 @@ class IntegrityTests(unittest.TestCase):
         for model, fp, ok in (("local:a", "a" * 64, 1), ("local:b", "b" * 64, 0)):
             for task in ("one", "two"):
                 s = summary(model.replace(":", "-") + task, task, model=model, fp=fp, ok=ok)
-                s["config"] = dict(config, model=model)
+                s["config"] = dict(config, model=model, provider_routing={
+                    "require_parameters": True, "allow_fallbacks": False,
+                    "order": ["provider-a" if model == "local:a" else "provider-b"]})
                 runs.summary(s)
         result = compare_cohorts(runs.root, "local:a", "local:b")
         self.assertTrue(result["compatible"], result)
