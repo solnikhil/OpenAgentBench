@@ -1,6 +1,7 @@
 import http.client
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
@@ -62,7 +63,8 @@ def parse_chat_completion(body):
 class LocalProvider:
     """Chat Completions adapter (provider_contract.PROTOCOL). No task files or verifier data enter this class."""
     def __init__(self, model, base_url=None, max_tokens=MAX_TOKENS, api_key_env="OPENAGENTBENCH_API_KEY",
-                 served_model_rule="exact-or-dated", accepted_served_models=(), require_served_model=False):
+                 served_model_rule="exact-or-dated", accepted_served_models=(), require_served_model=False,
+                 openrouter_provider=None):
         self.model = model
         self.served_model_rule = served_model_rule
         self.accepted_served_models = tuple(accepted_served_models)
@@ -85,6 +87,15 @@ class LocalProvider:
         # Name the server reported it actually served; filled after the first
         # reply. Stays None if the server omits it. Best-effort evidence only.
         self._is_openrouter = parts.hostname in {"openrouter.ai", "eu.openrouter.ai"}
+        if openrouter_provider is not None and (not self._is_openrouter or
+                not isinstance(openrouter_provider, str) or
+                not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9/._-]*", openrouter_provider)):
+            raise ValueError("openrouter_provider must be a valid OpenRouter provider slug")
+        self.provider_routing = None
+        if self._is_openrouter:
+            self.provider_routing = {"require_parameters": True, "allow_fallbacks": False}
+            if openrouter_provider is not None:
+                self.provider_routing["order"] = [openrouter_provider]
         self.served_model = None
 
     def describe(self):
@@ -92,7 +103,7 @@ class LocalProvider:
         return {"provider": "openrouter" if self._is_openrouter else "local", "protocol": PROTOCOL,
                 "base_url_host": urlsplit(self.base_url).hostname,
                 "temperature": TEMPERATURE, "max_tokens": self.max_tokens,
-                "tool_choice": TOOL_CHOICE}
+                "tool_choice": TOOL_CHOICE, "provider_routing": self.provider_routing}
 
     def complete(self, messages, tools, timeout):
         payload = {"model": self.model, "messages": messages, "tools": tools,
@@ -105,9 +116,7 @@ class LocalProvider:
             # tools, tool_choice, temperature, or the output limit.
             if not key:
                 raise ProviderError(f"OpenRouter credential environment variable {self.api_key_env} is not set")
-            payload["provider"] = {"require_parameters": True}
-            # OpenRouter documents this opt-in for token usage in responses.
-            payload["usage"] = {"include": True}
+            payload["provider"] = self.provider_routing
         key = key or "local"
         redact.register(key if key != "local" else None)
         request = urllib.request.Request(self.base_url + "/chat/completions",
