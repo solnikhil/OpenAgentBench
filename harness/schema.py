@@ -301,7 +301,8 @@ def _model_entry(planned):
     from harness.pilot import MODEL_FIELDS
     props = {"model": NONEMPTY, "base_url": NONEMPTY, "api_key_env": {"type": "string",
                                                                        "pattern": r"^[A-Za-z_][A-Za-z0-9_]*$"},
-             "input_per_mtok": NUM0, "output_per_mtok": NUM0, "cached_input_per_mtok": NUM0,
+             "openrouter_provider": NONEMPTY, "input_per_mtok": NUM0, "output_per_mtok": NUM0,
+              "cached_input_per_mtok": NUM0,
              "role": {"enum": ["strong", "cheaper", "weaker"]}, "capabilities": capabilities_schema()}
     assert set(props) == MODEL_FIELDS
     if planned:
