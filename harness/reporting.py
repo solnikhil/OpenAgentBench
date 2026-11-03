@@ -597,8 +597,8 @@ def report(runs_dir, as_json=False, pricing_path=None):
 def compare_cohorts(runs_dir, left, right):
     """Paired family comparison, refusing ambiguous or incompatible cohorts.
 
-    Model labels identify exactly one cohort each. Only model identity and
-    endpoint host may differ in captured configuration; all experimental
+    Model labels identify exactly one cohort each. Model identity, endpoint
+    host and pinned upstream routing may differ; all other experimental
     settings, task hashes and coverage must agree. No ranking is produced.
     """
     report = build_report(runs_dir)
@@ -614,7 +614,11 @@ def compare_cohorts(runs_dir, left, right):
     for key in ("suite", "suite_manifest_sha256"):
         if a[key] != b[key] or not a[key]:
             return {"compatible": False, "reason": f"{key} differs or is missing"}
-    ignored = {"model", "requested_model", "served_model", "base_url_host", "harness_dirty"}
+    # Upstream selection belongs to each model, like its endpoint host.
+    # It remains in the per-model fingerprint, so drift within a model still
+    # creates separate cohorts and prevents a misleading comparison.
+    ignored = {"model", "requested_model", "served_model", "base_url_host",
+               "provider_routing", "harness_dirty"}
     ca = {k: v for k, v in a["config"].items() if k not in ignored}
     cb = {k: v for k, v in b["config"].items() if k not in ignored}
     required = {"provider", "temperature", "max_tokens", "tool_choice", "max_steps", "timeout_s",
