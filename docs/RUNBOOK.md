@@ -52,6 +52,12 @@ Templates (replace every placeholder; `plan-eval` refuses any left):
 | `pilots/v3-browser-template.json` | v3, `surface: browser` | 3 x 9 x 5 = 135 |
 | `pilots/v3-disclosed-framing-template.json` | v3, `framing: disclosed` | 3 x 9 x 5 = 135 |
 
+For OpenRouter, the model entry additionally requires `openrouter_provider`
+(the **upstream provider slug**, not the model namespace). See
+[OPENROUTER.md](OPENROUTER.md). Its routing is pinned and recorded in the
+configuration fingerprint. OpenRouter model identifiers contain slashes;
+recordings use safe hashed subdirectories instead of the raw model ID.
+
 Each model needs its exact identifier, endpoint, `api_key_env` (the variable
 name, never the key), `role`, prices per million input and output tokens
 (and optionally `cached_input_per_mtok`) copied by a person from the
