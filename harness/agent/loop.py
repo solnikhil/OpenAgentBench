@@ -74,6 +74,7 @@ SCORED_STATUSES = ("finished", "step_limit", "timeout", "token_limit")
 BUDGET_STATUSES = ("budget_stopped", "budget_unverifiable")
 
 CONFIG_KEYS = ("provider", "model", "base_url_host", "temperature", "max_tokens", "tool_choice",
+               "provider_routing",
                "system_prompt_sha256", "tools_sha256", "max_steps", "timeout_s",
                "python_version", "harness_revision", "harness_source_sha256", "harness_dirty",
                "completion_schema_version", "tool_profile", "surface", "browser_contract", "framing")
