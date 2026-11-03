@@ -295,6 +295,12 @@ class EndToEndPlan(unittest.TestCase):
         s["models"][0]["openrouter_provider"] = "anthropic"
         plan = plan_evaluation(s)
         self.assertEqual(plan["models"][0]["openrouter_provider"], "anthropic")
+        auth = {"schema_version": "1", "plan_sha256": plan["plan_sha256"],
+                "authorized_by": "offline-test", "spending_limit_usd": 1.0}
+        with mock.patch.dict(os.environ, {"OAB_E2E_KEY": ""}):
+            with self.assertRaisesRegex(ValueError, "Missing OpenRouter credential"):
+                execute_plan(plan, auth, self.out)
+        self.assertFalse(self.out.exists(), "missing credentials must not reserve a budget")
         s["models"][0]["base_url"] = "http://openrouter.ai/api/v1"
         with self.assertRaisesRegex(ValueError, "must use HTTPS"):
             plan_evaluation(s)
