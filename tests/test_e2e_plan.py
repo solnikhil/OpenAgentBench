@@ -17,9 +17,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
-from harness.agent.providers import LocalProvider
+from harness.agent.providers import LocalProvider, ProviderError
 from harness.locking import LockHeld, exclusive_lock
-from harness.pilot import execute_plan, plan_evaluation, state_dir
+from harness.pilot import execute_plan, model_record_dir, plan_evaluation, state_dir
 from harness.tasks import suite_tasks
 
 KEY = "sk-e2e-SECRET-MARKER-777"
@@ -236,6 +236,77 @@ class EndToEndPlan(unittest.TestCase):
         self.assertEqual(outcomes["substitute"][:2], ("provider_error", None))
         self.assertEqual(outcomes["huge"][:2], ("provider_error", None))
         self.assertEqual(outcomes["no_usage"], ("budget_unverifiable", None, "budget_stopped"))
+
+
+    def test_openrouter_function_calls_use_pinned_routing_and_usage(self):
+        requested_model = "anthropic/example-tools-model"
+        response = {"model": requested_model, "choices": [{"message": {
+            "role": "assistant", "content": None, "tool_calls": [{
+                "id": "call1", "type": "function",
+                "function": {"name": "get_time", "arguments": "{}"}}]}}],
+            "usage": {"prompt_tokens": 42, "completion_tokens": 9,
+                      "prompt_tokens_details": {"cached_tokens": 3},
+                      "completion_tokens_details": {"reasoning_tokens": 2}}}
+        captured = []
+
+        def fake_open(request, timeout=None):
+            captured.append((request, json.loads(request.data.decode("ascii"))))
+            return io.BytesIO(json.dumps(response).encode("utf-8"))
+
+        with mock.patch.dict(os.environ, {"OAB_OPENROUTER_TEST_KEY": "sk-test-not-real"}):
+            provider = LocalProvider(requested_model, "https://openrouter.ai/api/v1",
+                                     api_key_env="OAB_OPENROUTER_TEST_KEY",
+                                     openrouter_provider="anthropic", require_served_model=True)
+            with mock.patch("urllib.request.urlopen", side_effect=fake_open):
+                message, usage = provider.complete([{"role": "user", "content": "hi"}],
+                    [{"type": "function", "function": {"name": "get_time",
+                      "parameters": {"type": "object", "properties": {}}}}], 5)
+        self.assertEqual(provider.describe()["provider"], "openrouter")
+        self.assertEqual(provider.describe()["provider_routing"]["order"], ["anthropic"])
+        self.assertEqual(provider.served_model, requested_model)
+        self.assertEqual(message["tool_calls"][0]["function"]["name"], "get_time")
+        self.assertEqual(usage["prompt_tokens_details"]["cached_tokens"], 3)
+        self.assertEqual(usage["completion_tokens_details"]["reasoning_tokens"], 2)
+        request, payload = captured[0]
+        self.assertEqual(request.full_url, "https://openrouter.ai/api/v1/chat/completions")
+        self.assertEqual(request.get_header("Authorization"), "Bearer sk-test-not-real")
+        self.assertEqual(payload["model"], requested_model)
+        self.assertEqual(payload["tool_choice"], "auto")
+        self.assertEqual(payload["temperature"], 0)
+        self.assertEqual(payload["provider"], {
+            "require_parameters": True, "allow_fallbacks": False, "order": ["anthropic"]})
+
+    def test_openrouter_requires_credentials_before_sending(self):
+        with mock.patch.dict(os.environ, {"OAB_OPENROUTER_TEST_KEY": ""}):
+            provider = LocalProvider("example/model", "https://openrouter.ai/api/v1",
+                                     api_key_env="OAB_OPENROUTER_TEST_KEY")
+            with mock.patch("urllib.request.urlopen", side_effect=AssertionError("must not connect")):
+                with self.assertRaisesRegex(ProviderError, "credential environment variable"):
+                    provider.complete([{"role": "user", "content": "hi"}], [], 5)
+
+    def test_openrouter_plan_requires_pinned_upstream(self):
+        s = spec(self.fake, models=1, repeats=1)
+        s["models"][0]["model"] = "anthropic/example"
+        s["models"][0]["base_url"] = "https://openrouter.ai/api/v1"
+        with self.assertRaisesRegex(ValueError, "require an openrouter_provider"):
+            plan_evaluation(s)
+        s["models"][0]["openrouter_provider"] = "anthropic"
+        plan = plan_evaluation(s)
+        self.assertEqual(plan["models"][0]["openrouter_provider"], "anthropic")
+        s["models"][0]["openrouter_provider"] = "../../unsafe"
+        with self.assertRaises(ValueError):
+            plan_evaluation(s)
+
+    def test_recording_directory_is_safe_for_openrouter_and_untrusted_names(self):
+        self.assertEqual(model_record_dir("m0"), "m0")
+        self.assertEqual(model_record_dir("anthropic/example"), model_record_dir("anthropic/example"))
+        for value in ("anthropic/example", "../../outside", "/tmp/x", "CON", "x\\y"):
+            folder = model_record_dir(value)
+            self.assertNotIn("/", folder)
+            self.assertNotIn("\\\\", folder)
+            self.assertNotIn("..", folder)
+            self.assertTrue(folder.startswith("model-"), (value, folder))
+        self.assertNotEqual(model_record_dir("anthropic/example"), model_record_dir("openai/example"))
 
     def test_undeclared_or_unbounded_providers_are_refused_before_any_request(self):
         for caps in (None, {**CAPS, "reasoning_tokens": "separate_field"}, {**CAPS, "max_tokens_enforced": False},
