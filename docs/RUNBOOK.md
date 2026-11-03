@@ -182,6 +182,17 @@ batch file and ledger, and writes `retention.json` saying which runs can no
 longer be inspected step by step. Every command refuses paths outside the
 artifact root and symlinks.
 
+## Free-tier endpoints
+
+Before using a free endpoint, record its account-specific request/token quotas
+and data-use terms alongside the plan. A task attempt can require many API
+requests; a daily request allowance is not a daily task allowance. Use only
+endpoints confirmed free for the selected account and model, with no paid
+fallback or automatic model substitution. Keep rate-limit failures visible
+as provider failures, not model scores, and use the documented recovery rules
+rather than silently retrying or discarding affected attempts. Reserve private
+held-out tasks for endpoints whose data-use terms meet the evaluation policy.
+
 ## Adding another model later
 
 Write a plan with only the new model and the same suite, repeats, budgets and
