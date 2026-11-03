@@ -30,6 +30,13 @@ def _reject_nonfinite(value):
 _TRANSPORT_ERRORS = (OSError, http.client.HTTPException, ValueError, RecursionError)
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Do not forward an OpenRouter bearer token to another origin."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def parse_chat_completion(body):
     """Return (assistant_message, usage, served_model) or raise ProviderError.
 
@@ -87,6 +94,8 @@ class LocalProvider:
         # Name the server reported it actually served; filled after the first
         # reply. Stays None if the server omits it. Best-effort evidence only.
         self._is_openrouter = parts.hostname in {"openrouter.ai", "eu.openrouter.ai"}
+        if self._is_openrouter and parts.scheme != "https":
+            raise ValueError("OpenRouter endpoints must use HTTPS")
         if openrouter_provider is not None and (not self._is_openrouter or
                 not isinstance(openrouter_provider, str) or
                 not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9/._-]*", openrouter_provider)):
@@ -123,7 +132,10 @@ class LocalProvider:
             data=json.dumps(payload).encode("ascii"), headers={
                 "Content-Type": "application/json", "Authorization": "Bearer " + key})
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+            # OpenRouter redirects must fail instead of forwarding bearer keys.
+            opener = (urllib.request.build_opener(_NoRedirect()).open
+                      if self._is_openrouter else urllib.request.urlopen)
+            with opener(request, timeout=timeout) as response:
                 headers = getattr(response, "headers", None)
                 declared = headers.get("Content-Length") if headers is not None else None
                 if isinstance(declared, str) and declared.isdigit() and int(declared) > MAX_RESPONSE_BYTES:
