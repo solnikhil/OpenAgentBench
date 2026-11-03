@@ -165,6 +165,8 @@ def plan_evaluation(spec):
         upstream = model.get("openrouter_provider")
         is_openrouter = endpoint.hostname in {"openrouter.ai", "eu.openrouter.ai"}
         if is_openrouter:
+            if endpoint.scheme != "https":
+                raise ValueError(f"{name}: OpenRouter endpoints must use HTTPS")
             if not isinstance(upstream, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9/._-]*", upstream):
                 raise ValueError(f"{name}: OpenRouter plans require an openrouter_provider slug to pin routing")
         elif upstream is not None:
