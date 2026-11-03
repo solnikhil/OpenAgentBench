@@ -36,23 +36,23 @@ OpenRouter-specific fields are illustrated below (not a complete plan):
   "base_url": "https://openrouter.ai/api/v1",
   "api_key_env": "OPENROUTER_API_KEY",
   "openrouter_provider": "anthropic",
-  "input_per_mtok": 0,
-  "output_per_mtok": 0,
+  "input_per_mtok": null,
+  "output_per_mtok": null,
   "capabilities": {
     "protocol": "openai-chat-completions/1",
     "tool_calling": "openai-functions",
     "usage": "prompt_completion_tokens",
-    "max_tokens_enforced": true,
-    "reasoning_tokens": "included_in_completion_tokens",
-    "cached_input": "reported_in_prompt_tokens_details",
-    "hidden_prompt_tokens_max": 0,
+    "max_tokens_enforced": null,
+    "reasoning_tokens": null,
+    "cached_input": null,
+    "hidden_prompt_tokens_max": null,
     "served_model_rule": "exact",
     "accepted_served_models": []
   }
 }
 ```
 
-**Values above are illustrative, not verified provider declarations or prices.**
+**Values above deliberately fail validation until verified and filled.**
 Replace the model ID and both numeric prices with checked values. Set the
 reasoning, caching, and output-cap claims based on the exact model/provider
 combination. If the provider cannot support the declared limits, do not run it
