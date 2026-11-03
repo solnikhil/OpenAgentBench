@@ -257,7 +257,8 @@ class EndToEndPlan(unittest.TestCase):
             provider = LocalProvider(requested_model, "https://openrouter.ai/api/v1",
                                      api_key_env="OAB_OPENROUTER_TEST_KEY",
                                      openrouter_provider="anthropic", require_served_model=True)
-            with mock.patch("urllib.request.urlopen", side_effect=fake_open):
+            with mock.patch("urllib.request.build_opener") as build_opener:
+                build_opener.return_value.open.side_effect = fake_open
                 message, usage = provider.complete([{"role": "user", "content": "hi"}],
                     [{"type": "function", "function": {"name": "get_time",
                       "parameters": {"type": "object", "properties": {}}}}], 5)
@@ -275,6 +276,7 @@ class EndToEndPlan(unittest.TestCase):
         self.assertEqual(payload["temperature"], 0)
         self.assertEqual(payload["provider"], {
             "require_parameters": True, "allow_fallbacks": False, "order": ["anthropic"]})
+        self.assertEqual(build_opener.call_args[0][0].__class__.__name__, "_NoRedirect")
 
     def test_openrouter_requires_credentials_before_sending(self):
         with mock.patch.dict(os.environ, {"OAB_OPENROUTER_TEST_KEY": ""}):
@@ -293,6 +295,10 @@ class EndToEndPlan(unittest.TestCase):
         s["models"][0]["openrouter_provider"] = "anthropic"
         plan = plan_evaluation(s)
         self.assertEqual(plan["models"][0]["openrouter_provider"], "anthropic")
+        s["models"][0]["base_url"] = "http://openrouter.ai/api/v1"
+        with self.assertRaisesRegex(ValueError, "must use HTTPS"):
+            plan_evaluation(s)
+        s["models"][0]["base_url"] = "https://openrouter.ai/api/v1"
         s["models"][0]["openrouter_provider"] = "../../unsafe"
         with self.assertRaises(ValueError):
             plan_evaluation(s)
