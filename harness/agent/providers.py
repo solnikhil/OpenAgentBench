@@ -84,11 +84,13 @@ class LocalProvider:
                         parts.query or None, parts.username, parts.password)
         # Name the server reported it actually served; filled after the first
         # reply. Stays None if the server omits it. Best-effort evidence only.
+        self._is_openrouter = parts.hostname in {"openrouter.ai", "eu.openrouter.ai"}
         self.served_model = None
 
     def describe(self):
         # Only the host of base_url is recorded, never the API key or headers.
-        return {"provider": "local", "protocol": PROTOCOL, "base_url_host": urlsplit(self.base_url).hostname,
+        return {"provider": "openrouter" if self._is_openrouter else "local", "protocol": PROTOCOL,
+                "base_url_host": urlsplit(self.base_url).hostname,
                 "temperature": TEMPERATURE, "max_tokens": self.max_tokens,
                 "tool_choice": TOOL_CHOICE}
 
@@ -97,7 +99,16 @@ class LocalProvider:
                    "tool_choice": TOOL_CHOICE, "temperature": TEMPERATURE, "max_tokens": self.max_tokens}
         # ensure_ascii (the default) escapes any lone surrogate a model wrote
         # earlier in the conversation, so encoding the request cannot fail.
-        key = os.environ.get(self.api_key_env, "local")
+        key = os.environ.get(self.api_key_env)
+        if self._is_openrouter:
+            # Never route scored tool calls to a backend that silently ignores
+            # tools, tool_choice, temperature, or the output limit.
+            if not key:
+                raise ProviderError(f"OpenRouter credential environment variable {self.api_key_env} is not set")
+            payload["provider"] = {"require_parameters": True}
+            # OpenRouter documents this opt-in for token usage in responses.
+            payload["usage"] = {"include": True}
+        key = key or "local"
         redact.register(key if key != "local" else None)
         request = urllib.request.Request(self.base_url + "/chat/completions",
             data=json.dumps(payload).encode("ascii"), headers={
