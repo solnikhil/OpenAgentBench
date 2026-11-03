@@ -62,7 +62,7 @@ A concurrent invocation refuses. See [RUNBOOK.md](RUNBOOK.md#5-execute-the-only-
 | Batch plan and statuses | `<output>/<batch-id>/batch.json` |
 | Budget ledger | `<output>/<batch-id>/budget.json` |
 | Per attempt | `<output>/<batch-id>/<run-id>/{summary.json,trace.jsonl,final_state.json,replay.html}` |
-| Recordings | `<record-dir>/<model>/<task>-r<k>.recording.json` |
+| Recordings | `<record-dir>/<safe-model-dir>/<task>-r<k>.recording.json` (OpenRouter model IDs are hashed) |
 | Readiness | `--out` file (JSON) |
 
 ## Known limitations
