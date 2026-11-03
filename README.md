@@ -114,6 +114,13 @@ and on windows-latest with Python 3.12, with no secrets and no model calls.
 The mock replays a privileged reference plan to validate the harness. Its
 success is never counted as model performance.
 
+Run a real model against a Chat Completions-compatible endpoint.
+For **OpenRouter model benchmarking**, use the pinned upstream provider and
+explicitly budgeted plan workflow in [docs/OPENROUTER.md](docs/OPENROUTER.md).
+OpenRouter supports function calls through its Chat Completions API, but
+individual model/provider capability declarations must be verified before a
+paid run. No live model benchmark is claimed by the offline tests.
+
 Run a real model against a Chat Completions-compatible endpoint:
 
 ```bash
