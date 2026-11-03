@@ -25,6 +25,7 @@ second concurrent invocation refuses instead of spending the same allowance.
 import hashlib
 import json
 import math
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -38,7 +39,7 @@ from harness.tasks import suite_tasks
 MAX_PLANNED_ATTEMPTS = 100000
 PLAN_SCHEMA_VERSION = "2"
 STATE_SCHEMA_VERSION = "1"
-MODEL_FIELDS = {"model", "base_url", "api_key_env", "input_per_mtok", "output_per_mtok", "cached_input_per_mtok",
+MODEL_FIELDS = {"model", "base_url", "api_key_env", "openrouter_provider", "input_per_mtok", "output_per_mtok", "cached_input_per_mtok",
                 "role", "capabilities"}
 
 
@@ -161,6 +162,13 @@ def plan_evaluation(spec):
         if endpoint.scheme not in {"http", "https"} or not endpoint.hostname \
                 or endpoint.username or endpoint.password or endpoint.query or endpoint.fragment:
             raise ValueError("Endpoint must be an HTTP(S) URL without credentials, query or fragment")
+        upstream = model.get("openrouter_provider")
+        is_openrouter = endpoint.hostname in {"openrouter.ai", "eu.openrouter.ai"}
+        if is_openrouter:
+            if not isinstance(upstream, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9/._-]*", upstream):
+                raise ValueError(f"{name}: OpenRouter plans require an openrouter_provider slug to pin routing")
+        elif upstream is not None:
+            raise ValueError(f"{name}: openrouter_provider is only valid for OpenRouter endpoints")
         env = model.get("api_key_env", "OPENAGENTBENCH_API_KEY")
         if not isinstance(env, str) or not env.isidentifier():
             raise ValueError("api_key_env must name an environment variable, never its value")
@@ -300,6 +308,23 @@ def _model_budget(plan_doc, auth, remaining):
             "authorized_by": auth["authorized_by"]}
 
 
+def model_record_dir(model):
+    """Filesystem-safe deterministic name for model-scoped recordings.
+
+    OpenRouter model ids contain '/', so never join their raw values to a
+    filesystem directory (especially if a plan includes '..' components).
+    Preserve simple legacy names for existing recordings and replay tests.
+    """
+    if (re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,62}", model)
+            and not model.endswith(".")
+            and model.split(".")[0].upper() not in {
+                "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5",
+                "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4",
+                "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"}):
+        return model
+    return "model-" + hashlib.sha256(model.encode("utf-8")).hexdigest()[:20]
+
+
 def execute_plan(plan_doc, auth, output_dir, record_dir=None, provider_factory=None, resume=False):
     """Run (or resume) an authorized plan model by model under one cumulative spending limit.
 
@@ -397,12 +422,13 @@ def execute_plan(plan_doc, auth, output_dir, record_dir=None, provider_factory=N
                                      model.get("api_key_env", "OPENAGENTBENCH_API_KEY"),
                                      served_model_rule=caps["served_model_rule"],
                                      accepted_served_models=caps["accepted_served_models"],
-                                     require_served_model=True)
+                                     require_served_model=True,
+                                     openrouter_provider=model.get("openrouter_provider"))
 
             def attempt(task, label, out, ledger=ledger, make_provider=make_provider, **kwargs):
                 common = dict(surface=plan_doc.get("surface", "api"), framing=plan_doc.get("framing", "legacy-v1"))
                 if record_dir is not None:
-                    return recording.record_attempt(task, label, out, Path(record_dir) / model["model"],
+                    return recording.record_attempt(task, label, out, Path(record_dir) / model_record_dir(model["model"]),
                                                     kwargs["repeat_index"], None, plan_doc["max_steps"],
                                                     plan_doc["timeout_s"], batch_id=kwargs.get("batch_id"),
                                                     planned_repeats=kwargs.get("planned_repeats"),
