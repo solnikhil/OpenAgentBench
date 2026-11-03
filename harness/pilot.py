@@ -25,6 +25,7 @@ second concurrent invocation refuses instead of spending the same allowance.
 import hashlib
 import json
 import math
+import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -344,6 +345,14 @@ def execute_plan(plan_doc, auth, output_dir, record_dir=None, provider_factory=N
     verify_plan(plan_doc)
     limit = verify_authorization(auth, plan_doc)
     capabilities = verify_capabilities(plan_doc)
+    # Fail before creating any budget reservation or checkpoint if a pinned
+    # remote provider has no credentials. Otherwise the absent-key failure
+    # would be conservatively charged as an unverified network request.
+    for model in plan_doc["models"]:
+        if urlsplit(model["base_url"]).hostname in {"openrouter.ai", "eu.openrouter.ai"}:
+            env = model.get("api_key_env", "OPENAGENTBENCH_API_KEY")
+            if not os.environ.get(env):
+                raise ValueError(f"Missing OpenRouter credential environment variable {env}")
     by_id = {t.metadata["id"]: t for t in suite_tasks(plan_doc["suite"])}
     tasks = [by_id[i] for i in plan_doc["task_ids"]]
     output_dir = Path(output_dir)
