@@ -25,8 +25,14 @@ Code: `harness/agent/providers.py`, `harness/agent/provider_contract.py`,
 - Model output (scored): anything inside a well-formed tool call, including
   unknown tools, bad JSON arguments and wrong types.
 
-Other providers are not added. A provider is usable only if an operator has
-checked that it meets this contract and can declare the capabilities below.
+The OpenRouter Chat Completions endpoint is supported through the same
+adapter. For budgeted plans, the operator must pin one upstream provider with
+`openrouter_provider`; routing sends `require_parameters: true`,
+`allow_fallbacks: false`, and the chosen `order`. Its routing configuration
+is fingerprinted, and OpenRouter keys must be provided in environment
+variables. See [OPENROUTER.md](OPENROUTER.md) for setup and limitations.
+Every model/provider pair still requires a verified capability declaration.
+No live OpenRouter compatibility or price claim follows from offline tests.
 
 ## Model selection
 
