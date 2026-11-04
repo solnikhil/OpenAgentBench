@@ -138,6 +138,12 @@ unverified spend. No ranking.
 
 ## 7. Replay
 
+Use `python -m harness.cli replay <run-dir>` to inspect a saved trace.
+Use `rerun --recording <file>` below to execute the recorded model replies
+through the harness and check reproducibility. Neither operation samples the
+model again. Replayed attempts are excluded from model reports and must not
+be counted as additional repeats or evidence of model consistency.
+
 ```bash
 python -m harness.cli rerun --recording runs/pilot-recordings/<model>/<task>-r0.recording.json
 python -m harness.cli rerun --browser-mode direct --recording ...   # browser recording, in-process
