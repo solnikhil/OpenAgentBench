@@ -38,6 +38,14 @@ provider error. Requested and served models are recorded in every summary.
 
 ## Capability declaration (required for every model in an executable plan)
 
+Keep the evidence for each declaration with the evaluation plan: the provider
+documentation URL, date checked, exact endpoint/model and any compatibility
+probe artifacts. An OpenAI-compatible endpoint label alone does not establish
+that output limits include reasoning tokens or that usage fields account for
+all billed tokens. Offline readiness validates declarations; it does not
+independently verify the remote provider's behavior. Any live probe must follow
+the same spending-authorization requirements as other model requests.
+
 ```json
 "capabilities": {
   "protocol": "openai-chat-completions/1",
