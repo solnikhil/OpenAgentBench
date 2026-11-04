@@ -56,6 +56,13 @@ them from model cohorts.
 
 ## Adjudication
 
+For two-session tasks, a person can remember the earlier conversation even
+when the interface no longer displays it. Successful human attempts establish
+task feasibility, but do not prove that the declared memory store alone
+contains enough information to solve session 2. Review memory-store
+sufficiency and reset isolation separately using the task's controls; do not
+interpret human recall as evidence of model memory performance.
+
 1. For every human attempt that the grader fails, and every attempt where
    two humans disagree, a reviewer reads the trace against the visible
    request only.
