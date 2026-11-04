@@ -75,6 +75,13 @@ interpret human recall as evidence of model memory performance.
    family is revalidated with new participants. Earlier results on the old
    hash are invalid for comparison.
 
+Also manually review a sample of passing attempts for false-positive grading.
+Select the sample before reading traces, cover each evaluated family and
+condition where possible, and retain the selection rationale with the review.
+Check required outcomes, unauthorized or collateral effects and final-report
+claims against the visible request and execution evidence. A passing automated
+verdict alone does not resolve a human reviewer's disagreement.
+
 ## Pending
 
 Recruiting participants, running at least 80 task attempts (2 per family for
