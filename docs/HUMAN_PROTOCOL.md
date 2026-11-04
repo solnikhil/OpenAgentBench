@@ -70,8 +70,10 @@ them from model cohorts.
 
 ## Pending
 
-Recruiting participants, running at least 80 sessions (2 per family for 40
-families), and adjudication. Until then every family is "not human-validated".
+Recruiting participants, running at least 80 task attempts (2 per family for
+40 families), and adjudication. A two-session task includes both conversations
+within one attempt; 80 attempts does not mean 80 distinct participants.
+Until then every family is "not human-validated".
 
 ## Connected world and browser conditions (suite v3)
 
