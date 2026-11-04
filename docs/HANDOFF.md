@@ -17,6 +17,12 @@ python -m harness.cli readiness --surface browser     # browser track, as a non-
 VPS: `sudo deploy/install.sh <commit>` then
 `sudo -u oab /opt/openagentbench/current/deploy/preflight.sh` ([DEPLOYMENT.md](DEPLOYMENT.md)).
 
+Save readiness output with `--out runs/readiness.json` and inspect individual
+checks, including warnings and skipped checks. A passing API readiness report
+does not establish browser containment. Neither surface's offline checks
+establish human feasibility, remote endpoint compatibility or model difficulty;
+retain that evidence separately for the exact suite and condition evaluated.
+
 ## Supported model contract
 
 One protocol, `openai-chat-completions/1`, with a capability declaration per
