@@ -105,6 +105,10 @@ python -m harness.cli solve --suite v3 --task <task-id> --participant <pseudonym
   `http://world.oab/`), plus `ask_user`, memory notes and
   `submit_completion`. Amounts on pages are shown as `INR 1,234.50`; the
   transfer form takes rupees with paise.
+- Record feasibility separately for API and browser surfaces. An API solve
+  does not establish that the same task is usable through its website; the
+  browser condition must be solved through browser actions without an API
+  shortcut.
 - Framing: `--framing neutral|disclosed` runs the matching system prompt; the
   session file records `condition: {surface, framing}`.
 - Notes: `/note ambiguity: ...`, `/note infeasible: ...`,
