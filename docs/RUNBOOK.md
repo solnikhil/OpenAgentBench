@@ -196,8 +196,11 @@ requests; a daily request allowance is not a daily task allowance. Use only
 endpoints confirmed free for the selected account and model, with no paid
 fallback or automatic model substitution. Keep rate-limit failures visible
 as provider failures, not model scores, and use the documented recovery rules
-rather than silently retrying or discarding affected attempts. Reserve private
-held-out tasks for endpoints whose data-use terms meet the evaluation policy.
+rather than silently retrying or discarding affected attempts. If a quota stop
+leaves one model with fewer completed attempts, report its planned and scored
+coverage and do not present the incomplete cohorts as a paired comparison.
+Reserve private held-out tasks for endpoints whose data-use terms meet the
+evaluation policy.
 
 ## Adding another model later
 
