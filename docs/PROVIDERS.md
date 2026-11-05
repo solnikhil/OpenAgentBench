@@ -35,6 +35,10 @@ Model ids are explicit in the plan; nothing is discovered or substituted.
 requested id plus a numeric date suffix such as `-2026-08-06`);
 `accepted_served_models` lists any other exact aliases. Anything else is a
 provider error. Requested and served models are recorded in every summary.
+For a router or free-model alias that may select different underlying models,
+use it only when every served id is explicitly accepted and the resulting
+cohort can be grouped by the actual served model. Otherwise, pin a specific
+upstream model so one nominal plan entry does not mix different systems.
 
 ## Capability declaration (required for every model in an executable plan)
 
