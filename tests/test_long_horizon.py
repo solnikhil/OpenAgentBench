@@ -173,3 +173,14 @@ class ProviderRetryTests(unittest.TestCase):
         self.assertTrue(_final_cut_off([{"finish_reason": "length"}], "finished", ""))
         self.assertFalse(_final_cut_off([{"finish_reason": "stop"}], "finished", ""))
         self.assertFalse(_final_cut_off([{"finish_reason": "length"}], "finished", "Done."))
+
+
+class QuotaTests(unittest.TestCase):
+    def test_far_reset_is_a_spent_quota(self):
+        from harness.agent.providers import QUOTA_WAIT_S, _limit_reset_seconds
+        now = 1_800_000_000
+        self.assertEqual(_limit_reset_seconds({"X-RateLimit-Reset": str((now + 7200) * 1000)}, now), 7200)
+        self.assertEqual(_limit_reset_seconds({"X-RateLimit-Reset": str(now + 30)}, now), 30)
+        self.assertEqual(_limit_reset_seconds({"Retry-After": "12"}, now), 12)
+        self.assertIsNone(_limit_reset_seconds({}, now))
+        self.assertGreater(7200, QUOTA_WAIT_S)

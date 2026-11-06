@@ -19,6 +19,25 @@ class ProviderError(RuntimeError):
 
 # HTTP statuses worth retrying: request timeout, rate limiting, server-side failures.
 TRANSIENT_HTTP = frozenset({408, 409, 425, 429, 500, 502, 503, 504})
+# A rate limit that resets later than this is a spent quota, not a transient failure.
+QUOTA_WAIT_S = 600
+
+
+def _limit_reset_seconds(headers, now=None):
+    """Seconds until a rate limit resets, from Retry-After or X-RateLimit-Reset; None if absent."""
+    import time
+    if headers is None:
+        return None
+    now = time.time() if now is None else now
+    retry = headers.get("Retry-After")
+    if isinstance(retry, str) and retry.strip().isdigit():
+        return int(retry.strip())
+    reset = headers.get("X-RateLimit-Reset")
+    if isinstance(reset, str) and reset.strip().isdigit():
+        value = int(reset.strip())
+        value = value / 1000 if value > 10 ** 11 else value  # milliseconds or seconds since the epoch
+        return max(0, int(value - now))
+    return None
 
 
 TEMPERATURE = 0
@@ -129,6 +148,11 @@ class LocalProvider:
             body = json.loads(raw.decode("utf-8"), parse_constant=_reject_nonfinite)
         except urllib.error.HTTPError as exc:
             # Status code only: provider error bodies may echo request data.
+            wait = _limit_reset_seconds(getattr(exc, "headers", None))
+            if exc.code == 429 and wait is not None and wait > QUOTA_WAIT_S:
+                # A quota that resets far in the future (e.g. a daily cap) is not worth retrying.
+                raise ProviderError(f"Provider request failed (HTTP 429, quota resets in {wait // 60} min)",
+                                    transient=False) from None
             raise ProviderError(f"Provider request failed (HTTP {exc.code})",
                                 transient=exc.code in TRANSIENT_HTTP) from None
         except _TRANSPORT_ERRORS as exc:
