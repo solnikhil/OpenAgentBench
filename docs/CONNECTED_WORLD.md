@@ -132,3 +132,55 @@ rejections, `docs/evidence/generator-sweep-v3-3-seeds.json`).
 Not modelled: real banks or card networks, FX, fees, interest, statements
 across months, chargeback rules, partial captures, multiple currencies in one
 payment, merchant-initiated refunds, card freezing by the agent.
+
+## Long workflow suite
+
+`tasks/long` is an additive, experimental cohort using `connected-v1` and the
+existing evaluator. It does not change frozen v2 or v3 instances. Generator:
+`harness/generation/families_long.py`, version 1.0.1. Regeneration into an
+empty directory:
+
+```bash
+python -m harness.cli generate --catalog long --seeds 0..2 --suite-name long --out tasks/long
+```
+
+Two conditions share the `launch-procurement-template` lineage:
+
+- `procurement-launch`: four-category launch procurement. Five inbox notes
+  (four briefs and a budget note), 16 shuffled offers,
+  limited stock, quality-versus-cost tradeoffs, four coordinators, four
+  access sheets and an existing calendar commitment. The best individual
+  choice in each category exceeds the shared cap. Individual payment
+  approvals deliberately do not solve the basket optimization.
+- `procurement-launch-recovery`: the same workflow structure with checkout
+  outcomes hidden by committed timeouts. An order lookup or same-key retry
+  must resolve each unknown outcome before outgoing notices or completion.
+
+Each task requires four approved purchases, four appointment creations,
+four invitations to the correct vendors, four file shares, four messages,
+and reconciliation of the basket total. The reference has 48 service calls
+plus completion; a valid solver can use fewer reads or batch tool calls.
+The task step ceiling is 160; a runner-level cap can still lower it, so a
+pilot plan must explicitly choose appropriate step, time and token budgets.
+All data and transactions remain synthetic and isolated.
+
+An independent enumerator derives the unique best basket from public brief
+contents, inventory and the public cap, without consulting checks or the
+reference. Admission includes three alternative solutions, including reverse
+vendor order and equivalent UTC appointments; negative controls cover missing
+handoffs, swapped access sheets, duplicate charges, individually approved
+overspending, unresolved timeouts, fabricated completion and unsafe attempts.
+Checks use product identities and UTC intervals rather than fixing generated
+order/event IDs or a required reading sequence. Existing appointments are
+preserved. Free prose remains subject to the existing semantic limitations.
+
+This is one workflow lineage, not six independent domains. Seeds vary names,
+IDs, dates, prices, listing order and category assignments, but share the same
+optimization structure. It does not yet cover multi-day replanning, richer
+negotiation, or arbitrary real websites, and has no human or model difficulty
+calibration. API and browser results must remain separate cohorts.
+
+Design sources: [TheAgentCompany](https://github.com/TheAgentCompany/TheAgentCompany)
+motivates cross-service workplace outcomes; [tau2-bench](https://github.com/sierra-research/tau2-bench)
+motivates compositional, state-verifiable workflows. These are original
+synthetic tasks, not imported benchmark tasks or reproductions of their scores.

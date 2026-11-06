@@ -20,6 +20,22 @@ evaluation tracks, difficulty criteria, milestones and release requirements.
 
 ## Calibration workflow
 
+The separate `long` suite adds six connected procurement workflows (two
+conditions, three fixture seeds, one shared template lineage). Each reference
+uses 48 service calls plus structured completion. Four purchases compete for
+one budget, with stock and quality tradeoffs across 16 offers, followed by
+four calendar appointments, invitations, access-sheet shares and vendor
+updates. The recovery condition adds post-commit checkout timeouts. These
+tasks are uncalibrated; neither call count nor scripted reference success
+establishes model difficulty. Existing v0-v3 scores remain separate.
+See [connected workflows](docs/CONNECTED_WORLD.md#long-workflow-suite).
+
+```bash
+python -m harness.cli validate-tasks --suite long
+python -m harness.cli verify-generated --suite long
+python -m harness.cli validate-generators --catalog long --seeds 3 --out runs/long-sweep.json
+```
+
 The calibration commands are offline. Scripted baselines are diagnostics,
 not model scores or human solves. Prepare a generated suite and inspect its
 admission evidence before interpreting shortcut performance:

@@ -639,3 +639,7 @@ _families_v3.register(FAMILIES)
 # families it was frozen from, so regenerating v2 never pulls in v3.
 CATALOGS = {"v2": tuple(f for f in FAMILIES if f not in _families_v3.V3_IDS),
             "v3": _families_v3.V3_IDS}
+
+from harness.generation import families_long as _families_long  # noqa: E402
+_families_long.register(FAMILIES)
+CATALOGS["long"] = _families_long.LONG_IDS

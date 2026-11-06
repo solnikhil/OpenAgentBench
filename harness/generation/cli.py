@@ -30,7 +30,7 @@ def add_commands(subparsers):
     p.add_argument("--family", choices=sorted(FAMILIES), action="append",
                    help="Repeat to select several families (default: the --catalog families).")
     p.add_argument("--catalog", choices=sorted(CATALOGS), default="v2",
-                   help="Default family set when --family is not given (v2: frozen catalog; v3: connected world).")
+                   help="Default family set when --family is not given (v2: core; v3: connected world; long: procurement workflows).")
     p.add_argument("--seeds", default="0")
     p.add_argument("--balanced-seeds", type=int, metavar="BOUND",
                    help="One seed per family below BOUND, chosen by the declared position-balancing rule")
