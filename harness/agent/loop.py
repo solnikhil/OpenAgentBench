@@ -269,9 +269,12 @@ def _resolve_provider(task, model, base_url, surface="api"):
 
 def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, provider=None,
         batch_id=None, repeat_index=None, planned_repeats=None, suite_manifest_sha256=None,
-        budget=None, surface="api", browser_factory=None, framing="legacy-v1", observer=None):
+        budget=None, surface="api", browser_factory=None, framing="legacy-v1", observer=None,
+        call_timeout=120):
     """Run one attempt. observer, if given, is called as observer(kind, payload)
-    for every trace event (operator display only; it never changes the run)."""
+    for every trace event (operator display only; it never changes the run).
+    call_timeout caps one model request in seconds (default 120); slow local
+    endpoints may need more. It is part of the run config."""
     metadata = task.metadata
     run_id = str(metadata.get("id", "task")) + "-" + uuid.uuid4().hex[:8]
     trace = TraceCollector(Path(output_dir) / run_id)
@@ -289,6 +292,9 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
     profile = task_profile(task)
     prompt = system_prompt(framing)
     config = run_config(provider, model, steps, timeout, profile, surface, framing)
+    if call_timeout != 120:
+        # Only a non-default cap enters the config, so existing cohorts keep their fingerprint.
+        config["call_timeout_s"] = call_timeout
     if budget is not None:
         # Caps that can change model behaviour belong to the cohort; the
         # spending limit and who authorized it only decide whether an attempt
@@ -352,7 +358,7 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
                         break
                 trace.record("llm_request", {"messages": messages, "tools": tools})
                 try:
-                    message, tokens = provider.complete(messages, tools, min(remaining, 120))
+                    message, tokens = provider.complete(messages, tools, min(remaining, call_timeout))
                 except ProviderError:
                     if budget is not None:
                         budget.on_provider_error()

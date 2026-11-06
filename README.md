@@ -118,7 +118,9 @@ prints the full schemas), each model reply with its reasoning when the endpoint
 returns it (`reasoning_content`/`reasoning` fields, thinking blocks or
 `<think>` tags), every tool call and result, and the final grade with each
 check. It writes to stderr, so stdout stays JSON lines, and it does not change
-the run, its fingerprint or its artifacts.
+the run, its fingerprint or its artifacts. Each model request is capped at 120
+seconds; for a slow local model raise it with `--call-timeout SECONDS` (a
+non-default cap is recorded in the run config as `call_timeout_s`).
 
 ```bash
 python -m harness.cli run --suite v4 --task long-offsite-planning-s0 \

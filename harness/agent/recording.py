@@ -267,7 +267,7 @@ def recording_path(directory, task, repeat_index):
 def record_attempt(task, model, output_dir, record_dir, repeat_index, base_url=None,
                    max_steps=None, timeout=600, batch_id=None, planned_repeats=None,
                    suite_manifest_sha256=None, provider=None, budget=None, surface="api",
-                   browser_factory=None, framing="legacy-v1", observer=None):
+                   browser_factory=None, framing="legacy-v1", observer=None, call_timeout=120):
     """Run one attempt through a RecordingProvider; returns the summary.
 
     Batch fields are forwarded to loop.run unchanged, so a recorded attempt
@@ -286,7 +286,7 @@ def record_attempt(task, model, output_dir, record_dir, repeat_index, base_url=N
     summary = run(task, model, output_dir, base_url, max_steps, timeout, provider=recorder,
                   batch_id=batch_id, repeat_index=repeat_index, planned_repeats=planned_repeats,
                   suite_manifest_sha256=suite_manifest_sha256, budget=budget, surface=surface,
-                  browser_factory=browser_factory, framing=framing, observer=observer)
+                  browser_factory=browser_factory, framing=framing, observer=observer, call_timeout=call_timeout)
     recorder.set_result(summary)
     recorder.finalize()
     return summary

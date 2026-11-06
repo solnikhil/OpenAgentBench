@@ -128,6 +128,8 @@ def main(argv=None):
             p.add_argument("--surface", choices=["api", "browser"], default="api",
                            help="api: tool calls; browser: browser/1 websites in an isolated sandbox "
                                 "(connected-v1 suites only; refused when containment fails).")
+            p.add_argument("--call-timeout", type=float, default=120, metavar="SECONDS",
+                           help="Cap on one model request (default 120); raise it for slow local models.")
             p.add_argument("--show", action="store_true",
                            help="Print the prompt, model reasoning and replies, tool calls, tool results "
                                 "and the grade live on stderr (display only; the run is unchanged).")
@@ -364,6 +366,8 @@ def main(argv=None):
             valid = bool(tasks) and validate_tasks(tasks, check_cheats=not args.no_cheats)
             manifest_ok = check_manifest(args.suite, tasks)
             return 0 if valid and manifest_ok else 1
+        if args.call_timeout <= 0:
+            parser.error("call-timeout must be positive")
         if args.repeat < 1 or args.timeout <= 0 or (args.max_steps is not None and args.max_steps < 1):
             parser.error("repeat, timeout and max-steps must be positive")
         if not (args.model == "mock:reference" or args.model.startswith("local:")):
@@ -426,10 +430,10 @@ def main(argv=None):
                     planned_repeats=batch_kwargs.get("planned_repeats"),
                     suite_manifest_sha256=batch_kwargs.get("suite_manifest_sha256"),
                     provider=provider_for(), budget=ledger, surface=args.surface, framing=args.framing,
-                    observer=observer)
+                    observer=observer, call_timeout=args.call_timeout)
             return run(task, model, output_dir, args.base_url, args.max_steps, args.timeout,
                        provider=provider_for(), budget=ledger, surface=args.surface, framing=args.framing,
-                       observer=observer, **batches.supported_kwargs(run, batch_kwargs))
+                       observer=observer, call_timeout=args.call_timeout, **batches.supported_kwargs(run, batch_kwargs))
 
         failed = []
 
