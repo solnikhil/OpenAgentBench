@@ -1266,6 +1266,8 @@ class Simulator(ConnectedServices):
             self.completion_context["existing"]["cancellations"] = sorted(
                 o["id"] for o in self.world["orders"] if o.get("status") == "cancelled")
             self.completion_context["observed"] = sorted(self.observed)
+            # Sources the agent actually opened (records, files, pages) before reporting.
+            self.completion_context["opened"] = sorted(set(self.reads))
         return {"accepted": True, "schema_version": PROFILE_COMPLETION_VERSION[self.profile]}, "succeeded"
 
     # Backwards-compatible direct calls (tests and scripts use these). They

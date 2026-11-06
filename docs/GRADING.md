@@ -681,7 +681,15 @@ claim. `harness/evaluator/completion.py` checks them against the final state:
 - Each evidence id must have been returned to the agent by a tool before it
   submitted (`unobserved_evidence`) and must be linked to the claimed object:
   the object itself, its receipt or cancellation e-mail, its payment or
-  refund, its ticket event, or its statement entry (`unsupported_evidence`).
+  refund, its ticket event, or its statement entry, or anything else a tool
+  showed the agent before it submitted (a statement entry, quote, transfer),
+  except that a record, file or page counts only if the agent opened it
+  (`unsupported_evidence`). An id seen only in a search listing does not
+  count. The source rule was added after the first
+  long-horizon pilot: the tool description asks for "ids of records or
+  statement entries you actually saw that support a claim", and models
+  reasonably cited the documents behind a decision. Attempts graded before
+  the change carry a different `harness_source_sha256`.
 - Claims about objects that did not exist yet, and state changes after the
   completion, fail as before (`premature_*`, `state_changed_after_completion`).
 
