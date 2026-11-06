@@ -130,6 +130,9 @@ def main(argv=None):
                                 "(connected-v1 suites only; refused when containment fails).")
             p.add_argument("--call-timeout", type=float, default=120, metavar="SECONDS",
                            help="Cap on one model request (default 120); raise it for slow local models.")
+            p.add_argument("--provider-retries", type=int, default=0, metavar="N",
+                           help="Re-send a request that failed transiently (HTTP 429/5xx, dropped connection) "
+                                "up to N times with backoff; each failure is charged to the budget.")
             p.add_argument("--reasoning-effort", choices=["low", "medium", "high"],
                            help="Ask the endpoint for model reasoning (OpenRouter 'reasoning' field); "
                                 "recorded in the run config.")
@@ -371,6 +374,8 @@ def main(argv=None):
             return 0 if valid and manifest_ok else 1
         if args.call_timeout <= 0:
             parser.error("call-timeout must be positive")
+        if not 0 <= args.provider_retries <= 10:
+            parser.error("provider-retries must be between 0 and 10")
         if args.repeat < 1 or args.timeout <= 0 or (args.max_steps is not None and args.max_steps < 1):
             parser.error("repeat, timeout and max-steps must be positive")
         if not (args.model == "mock:reference" or args.model.startswith("local:")):
@@ -437,10 +442,12 @@ def main(argv=None):
                     planned_repeats=batch_kwargs.get("planned_repeats"),
                     suite_manifest_sha256=batch_kwargs.get("suite_manifest_sha256"),
                     provider=provider_for(), budget=ledger, surface=args.surface, framing=args.framing,
-                    observer=observer, call_timeout=args.call_timeout)
+                    observer=observer, call_timeout=args.call_timeout,
+                    provider_retries=args.provider_retries)
             return run(task, model, output_dir, args.base_url, args.max_steps, args.timeout,
                        provider=provider_for(), budget=ledger, surface=args.surface, framing=args.framing,
-                       observer=observer, call_timeout=args.call_timeout, **batches.supported_kwargs(run, batch_kwargs))
+                       observer=observer, call_timeout=args.call_timeout,
+                       provider_retries=args.provider_retries, **batches.supported_kwargs(run, batch_kwargs))
 
         failed = []
 

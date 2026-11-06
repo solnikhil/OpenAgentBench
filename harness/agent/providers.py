@@ -10,7 +10,15 @@ from harness.agent.provider_contract import MAX_RESPONSE_BYTES, PROTOCOL, served
 
 
 class ProviderError(RuntimeError):
-    pass
+    """A failed model request. transient: the same request may succeed if retried
+    (rate limit, server overload, dropped connection), never a model output."""
+    def __init__(self, message="", transient=False):
+        super().__init__(message)
+        self.transient = transient
+
+
+# HTTP statuses worth retrying: request timeout, rate limiting, server-side failures.
+TRANSIENT_HTTP = frozenset({408, 409, 425, 429, 500, 502, 503, 504})
 
 
 TEMPERATURE = 0
@@ -121,10 +129,13 @@ class LocalProvider:
             body = json.loads(raw.decode("utf-8"), parse_constant=_reject_nonfinite)
         except urllib.error.HTTPError as exc:
             # Status code only: provider error bodies may echo request data.
-            raise ProviderError(f"Provider request failed (HTTP {exc.code})") from None
+            raise ProviderError(f"Provider request failed (HTTP {exc.code})",
+                                transient=exc.code in TRANSIENT_HTTP) from None
         except _TRANSPORT_ERRORS as exc:
-            # Do not persist headers, keys or provider response bodies.
-            raise ProviderError(f"Provider request failed ({type(exc).__name__})") from None
+            # Do not persist headers, keys or provider response bodies. A broken
+            # connection or timeout is transient; a body that is not JSON is not.
+            transient = isinstance(exc, (OSError, http.client.HTTPException))
+            raise ProviderError(f"Provider request failed ({type(exc).__name__})", transient=transient) from None
         message, usage, served = parse_chat_completion(body)
         # Record only the model name the server reports, not the body.
         if served is not None:

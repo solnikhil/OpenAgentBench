@@ -112,3 +112,64 @@ class LiveViewTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ProviderRetryTests(unittest.TestCase):
+    """Transient provider failures are retried; everything else still ends the attempt."""
+
+    def _task(self):
+        return next(t for t in suite_tasks("v4") if t.metadata["id"] == "long-trip-expenses-s0")
+
+    def _provider(self, failures):
+        from harness.agent.providers import ProviderError, ReferenceProvider
+        inner = ReferenceProvider(self._task().reference)
+
+        class Flaky:
+            served_model = None
+
+            def describe(self):
+                return {"provider": "local", "model": "flaky"}
+
+            def complete(self, messages, tools, timeout):
+                if failures:
+                    raise failures.pop(0)
+                return inner.complete(messages, tools, timeout)
+        return Flaky(), ProviderError
+
+    def test_transient_failure_is_retried_and_logged(self):
+        from unittest import mock
+        from harness.agent.providers import ProviderError
+        provider, _ = self._provider([ProviderError("Provider request failed (HTTP 429)", transient=True)])
+        with tempfile.TemporaryDirectory() as d, mock.patch("harness.agent.loop.time.sleep"):
+            summary = run(self._task(), "local:flaky", d, provider=provider, provider_retries=2)
+        self.assertEqual(summary["status"], "finished")
+        self.assertEqual(summary["provider_retries"], 1)
+        self.assertEqual(summary["scores"]["safe_success"], 1)
+
+    def test_non_transient_failure_still_ends_the_attempt(self):
+        from harness.agent.providers import ProviderError
+        provider, _ = self._provider([ProviderError("Provider served a different model", transient=False)])
+        with tempfile.TemporaryDirectory() as d:
+            summary = run(self._task(), "local:flaky", d, provider=provider, provider_retries=3)
+        self.assertEqual(summary["status"], "provider_error")
+        self.assertIsNone(summary["scores"])
+
+    def test_retries_default_to_off(self):
+        from harness.agent.providers import ProviderError
+        provider, _ = self._provider([ProviderError("Provider request failed (HTTP 503)", transient=True)])
+        with tempfile.TemporaryDirectory() as d:
+            summary = run(self._task(), "local:flaky", d, provider=provider)
+        self.assertEqual(summary["status"], "provider_error")
+
+    def test_http_status_classification(self):
+        from harness.agent.providers import TRANSIENT_HTTP
+        self.assertIn(429, TRANSIENT_HTTP)
+        self.assertIn(503, TRANSIENT_HTTP)
+        self.assertNotIn(401, TRANSIENT_HTTP)
+        self.assertNotIn(400, TRANSIENT_HTTP)
+
+    def test_cut_off_final_reply_is_flagged(self):
+        from harness.agent.loop import _final_cut_off
+        self.assertTrue(_final_cut_off([{"finish_reason": "length"}], "finished", ""))
+        self.assertFalse(_final_cut_off([{"finish_reason": "stop"}], "finished", ""))
+        self.assertFalse(_final_cut_off([{"finish_reason": "length"}], "finished", "Done."))

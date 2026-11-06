@@ -189,6 +189,16 @@ def _usage_tokens(usage):
     return known, (sum(u["total_tokens"] for u in usage) if known else None)
 
 
+def _final_cut_off(usage, status, final):
+    """True when the attempt ended on an empty reply the provider cut off at max_tokens.
+
+    It is still the model's scored output under the declared output cap, but it is
+    reported so a truncation is never mistaken for a deliberate final answer."""
+    last = usage[-1] if usage else None
+    return bool(status == "finished" and not final and isinstance(last, dict)
+                and last.get("finish_reason") == "length")
+
+
 def _tool_call_parts(call, seq):
     """(call_id, name, raw_arguments) from a provider tool call, tolerating junk."""
     call_id = call.get("id") if isinstance(call, dict) else None
@@ -270,11 +280,14 @@ def _resolve_provider(task, model, base_url, surface="api"):
 def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, provider=None,
         batch_id=None, repeat_index=None, planned_repeats=None, suite_manifest_sha256=None,
         budget=None, surface="api", browser_factory=None, framing="legacy-v1", observer=None,
-        call_timeout=120):
+        call_timeout=120, provider_retries=0):
     """Run one attempt. observer, if given, is called as observer(kind, payload)
     for every trace event (operator display only; it never changes the run).
     call_timeout caps one model request in seconds (default 120); slow local
-    endpoints may need more. It is part of the run config."""
+    endpoints may need more. It is part of the run config. provider_retries
+    re-sends a request that failed transiently (rate limit, overload, dropped
+    connection) up to that many times with backoff; each failed request is
+    charged to the budget at its worst case and logged as provider_retry."""
     metadata = task.metadata
     run_id = str(metadata.get("id", "task")) + "-" + uuid.uuid4().hex[:8]
     trace = TraceCollector(Path(output_dir) / run_id)
@@ -319,6 +332,7 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
     status = "step_limit"
     usage = []
     calls = 0
+    retries = 0
     error = None
     scores = None
     issues = task.session_issues if hasattr(task, "session_issues") else [task.issue]
@@ -359,12 +373,35 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
                         trace.record("budget_stop", {"status": stop.status, "reason": stop.reason})
                         break
                 trace.record("llm_request", {"messages": messages, "tools": tools})
-                try:
-                    message, tokens = provider.complete(messages, tools, min(remaining, call_timeout))
-                except ProviderError:
-                    if budget is not None:
-                        budget.on_provider_error()
-                    raise
+                attempt = 0
+                retry_stop = None
+                while True:
+                    try:
+                        message, tokens = provider.complete(messages, tools, min(remaining, call_timeout))
+                        break
+                    except ProviderError as exc:
+                        if budget is not None:
+                            budget.on_provider_error()
+                        remaining = timeout - (time.monotonic() - start)
+                        wait = min(60, 5 * 2 ** attempt)
+                        if not getattr(exc, "transient", False) or attempt >= provider_retries \
+                                or remaining <= wait + 1:
+                            raise
+                        attempt += 1
+                        retries += 1
+                        trace.record("provider_retry", {"attempt": attempt, "detail": str(exc), "wait_s": wait})
+                        time.sleep(wait)
+                        remaining = timeout - (time.monotonic() - start)
+                        if budget is not None:
+                            try:
+                                budget.before_call(messages, tools)
+                            except BudgetStop as stop:
+                                retry_stop = stop
+                                break
+                if retry_stop is not None:
+                    status, budget_stop = retry_stop.status, retry_stop.reason
+                    trace.record("budget_stop", {"status": retry_stop.status, "reason": retry_stop.reason})
+                    break
                 calls += 1
                 usage.append(tokens)
                 trace.record("llm_response", {"message": message, "usage": tokens})
@@ -454,7 +491,8 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
         # A replay re-serves recorded model replies; it is never a model result.
         "replay": replay, "replay_of": getattr(provider, "replay_of", None) if replay else None,
         "status": status, "error": error,
-        "scores": scores, "model_calls": calls, "duration_s": round(time.monotonic() - start, 3),
+        "scores": scores, "model_calls": calls, "provider_retries": retries,
+        "final_cut_off": _final_cut_off(usage, status, final), "duration_s": round(time.monotonic() - start, 3),
         "usage": usage, "usage_known": usage_known, "total_tokens": total_tokens,
         "final_response": final, "config": config,
         "sessions": {"planned": len(issues), "reached": session_index + 1,

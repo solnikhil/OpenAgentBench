@@ -177,6 +177,10 @@ class LiveView:
         ok = not (isinstance(result, dict) and result.get("ok") is False)
         self._block("TOOL RESULT" + ("" if ok else " (error)"), "result" if ok else "bad", text)
 
+    def _on_provider_retry(self, p):
+        self._out(self._paint("bad", f"  provider failed ({p.get('detail')}); retry {p.get('attempt')} "
+                                     f"in {p.get('wait_s')}s"))
+
     def _on_provider_error(self, p):
         self._block("PROVIDER ERROR (not a model score)", "bad", str(p.get("detail")), limit=0)
 
