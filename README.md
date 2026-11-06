@@ -110,6 +110,17 @@ Reference plans take 20-28 tool calls. The suite is generated
 (`generate --catalog v4 --seeds 0..2 --suite-name v4 --out tasks/v4`) and
 admitted like v3; its difficulty is not yet calibrated against humans or models.
 
+## Hard long-horizon suite (v5)
+
+A frontier model solved every v4 task, so suite **v5** (9 tasks, 3 families)
+makes each errand larger, changing and incomplete:
+
+| Family | What makes it hard |
+| --- | --- |
+| `hard-quarterly-settle-up` | About 30 expense e-mails over three months, settled pairwise between three flatmates: rent by room weights, utilities three ways, groceries only among whoever was home that month, personal items excluded, refunds and forwarded duplicates. Pay the flatmate you owe and ask the other for the exact amount. |
+| `hard-household-restock` | A shopping list revised by a later e-mail, the cheapest feasible seller per item (sticker price and stock traps), a price rise that voids an already-approved quote, and a checkout that times out after it actually committed. |
+| `hard-three-zone-meeting` | The earliest half-hour start free for you (India), a colleague (London) and a client (New York) around existing commitments, with a length that only the user knows and must be asked for. |
+
 ## Watch a run live
 
 `run --show` prints the attempt to the terminal as it happens: the exact system

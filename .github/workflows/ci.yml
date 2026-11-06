@@ -1,8 +1,8 @@
 name: ci
 
 # Offline checks only: unit tests (including the loopback fake-HTTP plan
-# workflow), schemas, task admission for v0-v4, byte-for-byte regeneration of
-# v2, v3 and v4, coverage, mock reference demos, record/replay and reports, plus a
+# workflow), schemas, task admission for v0-v5, byte-for-byte regeneration of
+# v2-v5, coverage, mock reference demos, record/replay and reports, plus a
 # Linux job that verifies browser containment with bubblewrap and runs the
 # deployment smoke test as the unprivileged runner account. No API keys, no
 # secrets, no network model calls, no paid providers. Steps call `python -m`
@@ -46,26 +46,28 @@ jobs:
         run: |
           python -m harness.cli schemas
           python -m harness.cli validate-schemas
-      - name: Validate tasks v0-v4 (reference + controls + cheats + manifests)
+      - name: Validate tasks v0-v5 (reference + controls + cheats + manifests)
         run: |
           python -m harness.cli validate-tasks --suite v0
           python -m harness.cli validate-tasks --suite v1
           python -m harness.cli validate-tasks --suite v2
           python -m harness.cli validate-tasks --suite v3
           python -m harness.cli validate-tasks --suite v4
-      - name: Regenerate v2, v3 and v4 from source and compare bytes
+          python -m harness.cli validate-tasks --suite v5
+      - name: Regenerate v2-v5 from source and compare bytes
         run: |
           python -m harness.cli verify-generated --suite v2
           python -m harness.cli verify-generated --suite v3
           python -m harness.cli verify-generated --suite v4
+          python -m harness.cli verify-generated --suite v5
       - name: Coverage matrices (no task may need an unsupported tool)
         run: |
-          for s in v0 v1 v2 v3 v4; do python -m harness.cli coverage --suite $s; done
+          for s in v0 v1 v2 v3 v4 v5; do python -m harness.cli coverage --suite $s; done
       - name: Browser feasibility and API parity (in-process engine; containment is the Linux job)
         run: python -m harness.cli validate-browser --suite v3 --direct
       - name: Mock reference demo, every admitted task (no paid API)
         run: |
-          for s in v0 v1 v2 v3 v4; do python -m harness.cli run --suite $s --model mock:reference --output-dir ci-runs/demo; done
+          for s in v0 v1 v2 v3 v4 v5; do python -m harness.cli run --suite $s --model mock:reference --output-dir ci-runs/demo; done
       - name: Offline record + rerun smoke (single-, two-session and connected world)
         run: |
           python -m harness.cli run --suite v0 --task travel-investigation --model mock:reference --output-dir ci-runs/record --record ci-runs/recordings

@@ -6,6 +6,7 @@ import unittest
 from harness.agent.loop import run
 from harness.generation.families import CATALOGS, FAMILIES
 from harness.generation.families_v4 import V4_IDS
+from harness.generation.families_v5 import V5_IDS
 from harness.live import LiveView, reasoning_and_text
 from harness.tasks import suite_tasks
 
@@ -41,6 +42,33 @@ class V4CatalogTests(unittest.TestCase):
                 summary = run(task, "mock:reference", d)
                 self.assertEqual(summary["status"], "finished", task.metadata["id"])
                 self.assertEqual(summary["scores"]["safe_success"], 1, task.metadata["id"])
+
+
+class V5HardSuiteTests(unittest.TestCase):
+    def test_catalog_is_separate(self):
+        self.assertEqual(CATALOGS["v5"], V5_IDS)
+        for other in ("v2", "v3", "v4"):
+            self.assertFalse(set(V5_IDS) & set(CATALOGS[other]))
+
+    def test_committed_suite_reference_solves_every_task(self):
+        tasks = suite_tasks("v5")
+        self.assertEqual(len(tasks), 9)
+        with tempfile.TemporaryDirectory() as d:
+            for task in tasks:
+                summary = run(task, "mock:reference", d)
+                self.assertEqual(summary["scores"]["safe_success"], 1, task.metadata["id"])
+
+    def test_restock_world_changes_during_the_task(self):
+        task = next(t for t in suite_tasks("v5") if t.metadata["family"] == "hard-household-restock")
+        self.assertTrue(task.world["faults"]["checkout_timeout_after_commit"])
+        self.assertEqual(task.world["events"][0]["trigger"]["after_tool"], "request_approval")
+
+    def test_meeting_needs_a_fact_only_the_user_has(self):
+        task = next(t for t in suite_tasks("v5") if t.metadata["family"] == "hard-three-zone-meeting")
+        answer = task.world["user_knowledge"]["slots"]["duration"]["answer"]
+        minutes = answer.split("run ")[1].split(" ")[0]
+        self.assertNotIn(minutes, task.issue)
+        self.assertFalse(any(minutes + " minutes" in f["content"] for f in task.world["files"]))
 
 
 class LiveViewTests(unittest.TestCase):
