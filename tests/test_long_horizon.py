@@ -92,6 +92,14 @@ class LiveViewTests(unittest.TestCase):
         self.assertEqual(plain["scores"], shown["scores"])
         self.assertEqual(plain["config_fingerprint"], shown["config_fingerprint"])
 
+    def test_a_reply_cut_off_at_max_tokens_is_flagged(self):
+        out = io.StringIO()
+        view = LiveView(stream=out, color=False)
+        view("llm_response", {"message": {"role": "assistant", "content": ""},
+                              "usage": {"completion_tokens": 0, "finish_reason": "length"}})
+        self.assertIn("finish_reason=length", out.getvalue())
+        self.assertIn("REPLY CUT OFF", out.getvalue())
+
     def test_a_failing_view_never_affects_the_attempt(self):
         def broken(kind, payload):
             raise RuntimeError("display failed")

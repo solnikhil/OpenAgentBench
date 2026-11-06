@@ -152,7 +152,11 @@ class LiveView:
             reasoning = (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
             if reasoning is not None:
                 parts.append(f"reasoning_tokens={reasoning}")
+            if isinstance(usage.get("finish_reason"), str):
+                parts.append(f"finish_reason={usage['finish_reason']}")
             self._out(self._paint("dim", "  tokens: " + " ".join(parts)))
+            if usage.get("finish_reason") == "length":
+                self._out(self._paint("bad", "  REPLY CUT OFF: the model hit the max_tokens output limit"))
 
     def _on_tool_call(self, p):
         call = p.get("tool_call") or {}
