@@ -635,7 +635,10 @@ _families_v2.register(FAMILIES)
 # Suite v3 families: the connected synthetic world (tool profile connected-v1).
 from harness.generation import families_v3 as _families_v3  # noqa: E402
 _families_v3.register(FAMILIES)
+# Suite v4 families: long-horizon, multi-domain errands in the connected world.
+from harness.generation import families_v4 as _families_v4  # noqa: E402
+_families_v4.register(FAMILIES)
 # A catalog is the default family set of `generate`; v2 stays exactly the
 # families it was frozen from, so regenerating v2 never pulls in v3.
-CATALOGS = {"v2": tuple(f for f in FAMILIES if f not in _families_v3.V3_IDS),
-            "v3": _families_v3.V3_IDS}
+CATALOGS = {"v2": tuple(f for f in FAMILIES if f not in _families_v3.V3_IDS + _families_v4.V4_IDS),
+            "v3": _families_v3.V3_IDS, "v4": _families_v4.V4_IDS}

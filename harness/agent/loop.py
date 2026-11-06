@@ -237,6 +237,25 @@ class ApiInterface:
         return None
 
 
+class _Observed:
+    """Pass-through trace collector that also shows each event to an observer.
+
+    A failing observer is ignored: display must never alter or void an attempt.
+    """
+    def __init__(self, trace, observer):
+        self._trace, self._observer = trace, observer
+
+    def record(self, kind, payload):
+        self._trace.record(kind, payload)
+        try:
+            self._observer(kind, payload)
+        except Exception:  # noqa: BLE001 - display only
+            pass
+
+    def __getattr__(self, name):
+        return getattr(self._trace, name)
+
+
 def _resolve_provider(task, model, base_url, surface="api"):
     if model == "mock:reference":
         if surface == "browser":
@@ -250,10 +269,14 @@ def _resolve_provider(task, model, base_url, surface="api"):
 
 def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, provider=None,
         batch_id=None, repeat_index=None, planned_repeats=None, suite_manifest_sha256=None,
-        budget=None, surface="api", browser_factory=None, framing="legacy-v1"):
+        budget=None, surface="api", browser_factory=None, framing="legacy-v1", observer=None):
+    """Run one attempt. observer, if given, is called as observer(kind, payload)
+    for every trace event (operator display only; it never changes the run)."""
     metadata = task.metadata
     run_id = str(metadata.get("id", "task")) + "-" + uuid.uuid4().hex[:8]
     trace = TraceCollector(Path(output_dir) / run_id)
+    if observer is not None:
+        trace = _Observed(trace, observer)
     if provider is None:
         provider = _resolve_provider(task, model, base_url, surface)
     if surface == "browser" and browser_factory is None and model == "mock:reference":

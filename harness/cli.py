@@ -128,6 +128,13 @@ def main(argv=None):
             p.add_argument("--surface", choices=["api", "browser"], default="api",
                            help="api: tool calls; browser: browser/1 websites in an isolated sandbox "
                                 "(connected-v1 suites only; refused when containment fails).")
+            p.add_argument("--show", action="store_true",
+                           help="Print the prompt, model reasoning and replies, tool calls, tool results "
+                                "and the grade live on stderr (display only; the run is unchanged).")
+            p.add_argument("--show-tools", action="store_true",
+                           help="With --show, print the full tool schemas sent to the model.")
+            p.add_argument("--show-max-chars", type=int, default=1500, metavar="N",
+                           help="With --show, truncate each reply or tool result to N characters (0: no limit).")
     p = commands.add_parser("rerun", help="Deterministically replay a recording.")
     p.add_argument("--recording", type=Path, required=True)
     p.add_argument("--suite")
@@ -401,7 +408,14 @@ def main(argv=None):
             return LocalProvider(args.model.removeprefix("local:"), args.base_url,
                                  max_tokens=ledger.max_output_tokens)
 
+        observer = None
+        if args.show:
+            from harness.live import LiveView
+            observer = LiveView(max_chars=args.show_max_chars, show_tools=args.show_tools)
+
         def attempt(task, model, output_dir, **batch_kwargs):
+            if observer is not None:
+                observer.sent = observer.step = 0
             if args.record is not None:
                 # repeat_index is 0-based everywhere: summary, batch.json and
                 # the recording file name <task_id>-r<repeat_index>.recording.json.
@@ -411,10 +425,11 @@ def main(argv=None):
                     batch_id=batch_kwargs.get("batch_id"),
                     planned_repeats=batch_kwargs.get("planned_repeats"),
                     suite_manifest_sha256=batch_kwargs.get("suite_manifest_sha256"),
-                    provider=provider_for(), budget=ledger, surface=args.surface, framing=args.framing)
+                    provider=provider_for(), budget=ledger, surface=args.surface, framing=args.framing,
+                    observer=observer)
             return run(task, model, output_dir, args.base_url, args.max_steps, args.timeout,
                        provider=provider_for(), budget=ledger, surface=args.surface, framing=args.framing,
-                       **batches.supported_kwargs(run, batch_kwargs))
+                       observer=observer, **batches.supported_kwargs(run, batch_kwargs))
 
         failed = []
 
