@@ -641,8 +641,24 @@ _families_v4.register(FAMILIES)
 # Suite v5 families: harder long-horizon errands (scale, mid-task change, clarification, three zones).
 from harness.generation import families_v5 as _families_v5  # noqa: E402
 _families_v5.register(FAMILIES)
+# Suite v6 families: extreme arithmetic chains and decision queues.
+from harness.generation import families_v6 as _families_v6  # noqa: E402
+_families_v6.register(FAMILIES)
+# Suite v7 families: long-horizon work split across two conversations.
+from harness.generation import families_v7 as _families_v7  # noqa: E402
+_families_v7.register(FAMILIES)
+# Suite v8 families: layered rule exceptions over a large multi-trip ledger.
+from harness.generation import families_v8 as _families_v8  # noqa: E402
+_families_v8.register(FAMILIES)
+# Suite v9 families: exact optimisation inside an errand.
+from harness.generation import families_v9 as _families_v9  # noqa: E402
+_families_v9.register(FAMILIES)
 # A catalog is the default family set of `generate`; v2 stays exactly the
 # families it was frozen from, so regenerating v2 never pulls in v3.
 CATALOGS = {"v2": tuple(f for f in FAMILIES if f not in
-                        _families_v3.V3_IDS + _families_v4.V4_IDS + _families_v5.V5_IDS),
-            "v3": _families_v3.V3_IDS, "v4": _families_v4.V4_IDS, "v5": _families_v5.V5_IDS}
+                        _families_v3.V3_IDS + _families_v4.V4_IDS + _families_v5.V5_IDS + _families_v6.V6_IDS
+                        + _families_v7.V7_IDS + _families_v8.V8_IDS
+                        + _families_v9.V9_IDS),
+            "v3": _families_v3.V3_IDS, "v4": _families_v4.V4_IDS, "v5": _families_v5.V5_IDS,
+            "v6": _families_v6.V6_IDS, "v7": _families_v7.V7_IDS,
+            "v8": _families_v8.V8_IDS, "v9": _families_v9.V9_IDS}

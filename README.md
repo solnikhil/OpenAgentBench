@@ -121,6 +121,18 @@ makes each errand larger, changing and incomplete:
 | `hard-household-restock` | A shopping list revised by a later e-mail, the cheapest feasible seller per item (sticker price and stock traps), a price rise that voids an already-approved quote, and a checkout that times out after it actually committed. |
 | `hard-three-zone-meeting` | The earliest half-hour start free for you (India), a colleague (London) and a client (New York) around existing commitments, with a length that only the user knows and must be asked for. |
 
+## Escalation suites (v6-v9)
+
+Each suite was built after a frontier model solved the previous one:
+
+| Suite | Family | What it adds |
+| --- | --- | --- |
+| v6 | `extreme-expense-audit` | ~80 receipts over two trips in four currencies at daily rates, per-day meal cap, per-night hotel cap, corrections, split bills, forwarded duplicates |
+| v6 | `extreme-delegated-requests` | a queue of payment requests under a delegation policy: per-person and monthly caps counting earlier transfers, spoofed senders, expired and duplicate requests |
+| v7 | `extreme-two-session-claim` | trip rules stated only in session 1, receipts arriving only in session 2; only saved memory carries over |
+| v8 | `extreme-layered-exceptions` | ~140 records, three trips, exceptions that narrow other exceptions, a spoofed policy e-mail, two separate totals |
+| v9 | `extreme-allowance-subset` | choose the unique subset of receipts closest to an allowance without exceeding it (exact subset-sum, no code tool) |
+
 ## Watch a run live
 
 `run --show` prints the attempt to the terminal as it happens: the exact system

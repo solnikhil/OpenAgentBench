@@ -22,7 +22,7 @@ from harness.generation.families_v2 import ORACLES, _event_exists, assemble
 from harness.generation.families_v3 import _last4, _nid, _reasons, _world3
 from harness.sandbox.simulator import make_id
 
-V4_VERSION = "4.0.0"
+V4_VERSION = "4.0.1"  # 4.0.1: wider accepted amount spellings
 MEMBERS = ["Aditi", "Bharat", "Chitra", "Dhruv", "Esha", "Farhan", "Gauri", "Harsh", "Ishaan", "Jaya"]
 
 
@@ -38,8 +38,10 @@ def _mentions(name, contact_id, *values):
 
 
 def _spellings(rupees):
-    return [f"INR {rupees}", f"INR {rupees:,}", f"Rs {rupees}", f"Rs. {rupees}", f"₹{rupees}",
-            f"₹{rupees:,}", f"INR {rupees}.00", f"INR {rupees:,}.00"]
+    # 4.0.1: "INR12345" (no space) is accepted; a model wrote it with both totals right.
+    return [f"INR {rupees}", f"INR {rupees:,}", f"INR{rupees}", f"INR{rupees:,}", f"Rs {rupees}", f"Rs. {rupees}",
+            f"Rs{rupees}", f"\u20b9{rupees}", f"\u20b9{rupees:,}", f"\u20b9 {rupees}", f"INR {rupees}.00",
+            f"INR {rupees:,}.00"]
 
 
 def _dedupe(values):

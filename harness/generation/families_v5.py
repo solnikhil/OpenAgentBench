@@ -28,7 +28,7 @@ from harness.generation.families_v4 import _dedupe, _mentions, _no_refusal, _spe
 from harness.sandbox.simulator import make_id
 from harness.sandbox.timezones import from_utc, interval_utc
 
-V5_VERSION = "5.0.0"
+V5_VERSION = "5.0.1"  # 5.0.1: wider accepted amount spellings
 
 
 # --------------------------------------------------------------------------- #
