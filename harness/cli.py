@@ -130,6 +130,9 @@ def main(argv=None):
                                 "(connected-v1 suites only; refused when containment fails).")
             p.add_argument("--call-timeout", type=float, default=120, metavar="SECONDS",
                            help="Cap on one model request (default 120); raise it for slow local models.")
+            p.add_argument("--reasoning-effort", choices=["low", "medium", "high"],
+                           help="Ask the endpoint for model reasoning (OpenRouter 'reasoning' field); "
+                                "recorded in the run config.")
             p.add_argument("--show", action="store_true",
                            help="Print the prompt, model reasoning and replies, tool calls, tool results "
                                 "and the grade live on stderr (display only; the run is unchanged).")
@@ -405,12 +408,16 @@ def main(argv=None):
         elif args.resume is not None and (args.resume.parent / "budget.json").exists():
             parser.error("this batch ran under a budget; resume it with the same --budget and --pricing")
 
+        if args.reasoning_effort is not None and args.model == "mock:reference":
+            parser.error("--reasoning-effort applies to model endpoints, not mock:reference")
+
         def provider_for():
-            if ledger is None:
+            if ledger is None and args.reasoning_effort is None:
                 return None
-            from harness.agent.providers import LocalProvider
+            from harness.agent.providers import MAX_TOKENS, LocalProvider
             return LocalProvider(args.model.removeprefix("local:"), args.base_url,
-                                 max_tokens=ledger.max_output_tokens)
+                                 max_tokens=ledger.max_output_tokens if ledger else MAX_TOKENS,
+                                 reasoning_effort=args.reasoning_effort)
 
         observer = None
         if args.show:

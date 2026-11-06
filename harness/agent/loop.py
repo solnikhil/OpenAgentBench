@@ -292,6 +292,8 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
     profile = task_profile(task)
     prompt = system_prompt(framing)
     config = run_config(provider, model, steps, timeout, profile, surface, framing)
+    if getattr(provider, "reasoning_effort", None) is not None:
+        config["reasoning_effort"] = provider.reasoning_effort
     if call_timeout != 120:
         # Only a non-default cap enters the config, so existing cohorts keep their fingerprint.
         config["call_timeout_s"] = call_timeout

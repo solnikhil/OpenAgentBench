@@ -120,7 +120,9 @@ returns it (`reasoning_content`/`reasoning` fields, thinking blocks or
 check. It writes to stderr, so stdout stays JSON lines, and it does not change
 the run, its fingerprint or its artifacts. Each model request is capped at 120
 seconds; for a slow local model raise it with `--call-timeout SECONDS` (a
-non-default cap is recorded in the run config as `call_timeout_s`).
+non-default cap is recorded in the run config as `call_timeout_s`). Add
+`--reasoning-effort low|medium|high` to ask an OpenRouter-style endpoint to
+return the model's reasoning so `--show` can print it.
 
 ```bash
 python -m harness.cli run --suite v4 --task long-offsite-planning-s0 \

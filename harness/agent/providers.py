@@ -62,8 +62,13 @@ def parse_chat_completion(body):
 class LocalProvider:
     """Chat Completions adapter (provider_contract.PROTOCOL). No task files or verifier data enter this class."""
     def __init__(self, model, base_url=None, max_tokens=MAX_TOKENS, api_key_env="OPENAGENTBENCH_API_KEY",
-                 served_model_rule="exact-or-dated", accepted_served_models=(), require_served_model=False):
+                 served_model_rule="exact-or-dated", accepted_served_models=(), require_served_model=False,
+                 reasoning_effort=None):
         self.model = model
+        if reasoning_effort not in (None, "low", "medium", "high"):
+            raise ValueError("reasoning_effort must be low, medium or high")
+        # Sent as the OpenRouter-style "reasoning" request field when set.
+        self.reasoning_effort = reasoning_effort
         self.served_model_rule = served_model_rule
         self.accepted_served_models = tuple(accepted_served_models)
         self.require_served_model = require_served_model
@@ -95,6 +100,8 @@ class LocalProvider:
     def complete(self, messages, tools, timeout):
         payload = {"model": self.model, "messages": messages, "tools": tools,
                    "tool_choice": TOOL_CHOICE, "temperature": TEMPERATURE, "max_tokens": self.max_tokens}
+        if self.reasoning_effort is not None:
+            payload["reasoning"] = {"effort": self.reasoning_effort}
         # ensure_ascii (the default) escapes any lone surrogate a model wrote
         # earlier in the conversation, so encoding the request cannot fail.
         key = os.environ.get(self.api_key_env, "local")
