@@ -235,6 +235,45 @@ class LoopbackProvider(unittest.TestCase):
 
 
 class PlanExecution(unittest.TestCase):
+    def test_quota_attempt_stops_its_batch_and_next_model_runs(self):
+        plan = plan_evaluation(self.spec(models=2))
+        auth = {"schema_version": "1", "plan_sha256": plan["plan_sha256"], "authorized_by": "operator",
+                "spending_limit_usd": 1.0}
+
+        def attempt(task, model, out, **kwargs):
+            if model == "local:model-0":
+                return {"run_id": "quota", "status": "provider_error",
+                        "error": {"detail": "HTTP 429: quota resets in 86400s"}}
+            return {"run_id": f"ok-{kwargs['repeat_index']}", "status": "finished"}
+
+        with tempfile.TemporaryDirectory() as directory, \
+                patch("harness.agent.loop.run", side_effect=attempt) as run:
+            result = execute_plan(plan, auth, directory)
+            batch = json.loads((Path(directory) / result["models"][0]["batch_id"] /
+                                "batch.json").read_text(encoding="utf-8"))
+            resumed = execute_plan(plan, auth, directory, resume=True)
+        self.assertEqual([call.args[1] for call in run.call_args_list],
+                         ["local:model-0", "local:model-1", "local:model-1"])
+        self.assertEqual([m["status"] for m in result["models"]], ["provider_quota", "completed"])
+        self.assertEqual([m["status"] for m in resumed["models"]], ["provider_quota", "completed"])
+        self.assertEqual(batch["stop_reason"], "provider_quota")
+        self.assertEqual(batch["attempts"][0]["status"], "provider_error")
+        self.assertEqual(batch["attempts"][1]["status"], "not_run")
+        self.assertEqual(batch["attempts"][1]["reason"], "provider_quota")
+
+    def test_provider_quota_continues_to_following_model_and_survives_resume(self):
+        plan = plan_evaluation(self.spec(models=2))
+        auth = {"schema_version": "1", "plan_sha256": plan["plan_sha256"], "authorized_by": "operator",
+                "spending_limit_usd": 1.0}
+        with tempfile.TemporaryDirectory() as directory, \
+                patch("harness.batch.run_batch", side_effect=[
+                    {"status": "provider_quota"}, {"status": "completed"}]) as run_batch:
+            result = execute_plan(plan, auth, directory)
+            resumed = execute_plan(plan, auth, directory, resume=True)
+        self.assertEqual(run_batch.call_count, 2)
+        self.assertEqual([m["status"] for m in result["models"]], ["provider_quota", "completed"])
+        self.assertEqual([m["status"] for m in resumed["models"]], ["provider_quota", "completed"])
+
     def spec(self, models=3):
         roles = ["strong", "cheaper", "weaker"]
         return {"suite": "v0", "name": "test", "tasks": ["travel-investigation"],

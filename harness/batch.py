@@ -193,6 +193,9 @@ def _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), ru
             current = None
             if record["status"] in BATCH_STOP_STATUSES:
                 stopped = record["status"]
+            elif record["status"] == "provider_error" and "quota resets in" in (
+                    (result.get("error") or {}).get("detail") or ""):
+                stopped = "provider_quota"
             write_json_atomic(path, batch)
             if on_result is not None:
                 on_result(result, record)
@@ -208,7 +211,8 @@ def _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), ru
         write_json_atomic(path, batch)
         return batch
     if stopped is not None:
-        batch.update(status="budget_stopped", stop_reason=stopped, finished_at=_now())
+        batch.update(status="provider_quota" if stopped == "provider_quota" else "budget_stopped",
+                     stop_reason=stopped, finished_at=_now())
         write_json_atomic(path, batch)
         return batch
     complete = (len(batch["attempts"]) == len(planned)

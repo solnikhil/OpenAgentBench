@@ -81,6 +81,30 @@ class ArtifactTests(unittest.TestCase):
 
 
 class ReadinessTests(unittest.TestCase):
+    def test_default_readiness_discovers_only_manifest_directories(self):
+        from harness.readiness import run_readiness, _check
+        expected = [f"v{i}" for i in range(10)]
+        with tempfile.TemporaryDirectory() as root:
+            tasks_root = Path(root) / "tasks"
+            for suite in reversed(expected):
+                directory = tasks_root / suite
+                directory.mkdir(parents=True)
+                (directory / "MANIFEST.json").write_text(
+                    json.dumps({"frozen": True, "task_hashes": {}}), encoding="utf-8")
+            (tasks_root / "unfrozen").mkdir()
+            (tasks_root / "MANIFEST.json").write_text("{}", encoding="utf-8")
+
+            def manifests_only(results, cid, required, fn, offline=True):
+                if cid == "frozen_manifests":
+                    _check(results, cid, required, fn, offline)
+
+            with mock.patch("harness.tasks.ROOT", Path(root)), \
+                    mock.patch("harness.tasks.suite_tasks", return_value=[]) as load, \
+                    mock.patch("harness.readiness._check", side_effect=manifests_only):
+                report = run_readiness(deep=False)
+        self.assertEqual(list(report["checks"][0]["detail"]), expected)
+        self.assertEqual(load.call_args_list, [mock.call(s) for s in expected])
+
     def test_readiness_is_offline_and_machine_readable(self):
         from harness.readiness import run_readiness
         with tempfile.TemporaryDirectory() as root, \

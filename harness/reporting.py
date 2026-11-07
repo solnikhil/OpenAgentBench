@@ -169,7 +169,7 @@ def load_runs(runs_dir):
         if (not isinstance(data["batch_id"], str) or not isinstance(data["suite"], str)
                 or not isinstance(data["model"], str)
                 or data["status"] not in ("running", "completed", "incomplete", "interrupted",
-                                          "budget_stopped")
+                                          "budget_stopped", "provider_quota")
                 or any(any(p.get(k) is not None and not isinstance(p[k], str)
                            for k in ("task_id", "family", "variant", "lineage")) for p in planned)):
             issue(path, "invalid_field", "invalid batch identity, status or planned metadata")
@@ -410,6 +410,7 @@ def _cohort(key, attempts, batches, pricing, warnings):
         "provider_kind": "baseline" if model.startswith("baseline:") else "model",
         "attempts": {"planned": total_planned, "recorded": len(attempts),
                      "not_recorded": total_planned - len(attempts), "scored": total_scored,
+                     "final_cut_off": sum(a.get("final_cut_off") is True for a in scored_attempts),
                      "coverage": _round(total_scored / total_planned) if total_planned else None,
                      "not_run_or_interrupted": not_run,
                      "status_counts": statuses},
@@ -543,6 +544,7 @@ def render_text(report):
                    f"{att['scored']}, coverage {_fmt(att['coverage'])}; provider_error "
                    f"{sc['provider_error']}, harness_error {sc['harness_error']}, invalid_task "
                    f"{sc['invalid_task']} (excluded from success denominators)")
+        out.append(f"  final_cut_off {att['final_cut_off']}")
         out.append(f"  suite safe-success {_fmt(ss['value'])} 95% CI {ss['ci95'] or '-'} "
                    f"[{ss['ci_method']}; {ss['families_scored']} families]"
                    + (f" ({ss['ci_note']})" if ss["ci_note"] else ""))

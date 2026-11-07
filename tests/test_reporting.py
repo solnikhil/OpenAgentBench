@@ -12,7 +12,7 @@ from harness import batch as batches
 from harness.cli import main
 from harness.evaluator.stats import (pass_hat_k, pass_hat_k_detail, pass_hat_k_item,
                                      percentile_bootstrap_mean, wilson_interval)
-from harness.reporting import ATTEMPT_LEVEL_LABEL, NO_PRICING, build_report, load_runs
+from harness.reporting import ATTEMPT_LEVEL_LABEL, NO_PRICING, build_report, load_runs, render_text
 
 FP_A, FP_B = "a" * 64, "b" * 64
 MANIFEST = "m" * 64
@@ -113,6 +113,31 @@ class StatsTests(unittest.TestCase):
 
 
 class BatchTests(unittest.TestCase):
+    def test_quota_exhaustion_stops_only_matching_provider_errors(self):
+        for status, detail, stops in (
+                ("provider_error", "HTTP 429: quota resets in 86400s", True),
+                ("provider_error", "HTTP 429: retry later", False),
+                ("provider_error", None, False),
+                ("finished", "quota resets in 86400s", False)):
+            with self.subTest(status=status, detail=detail), tempfile.TemporaryDirectory() as directory:
+                calls = []
+
+                def attempt(task, model, out, **kwargs):
+                    calls.append(task.metadata["id"])
+                    return {"run_id": f"r{len(calls)}", "status": status,
+                            "error": {"detail": detail}}
+
+                batch = batches.run_batch(self.tasks(), "local:x", directory, "v1", 2, attempt)
+                persisted = json.loads((Path(directory) / batch["batch_id"] / "batch.json").read_text())
+            self.assertEqual(batch, persisted)
+            self.assertEqual(len(calls), 1 if stops else 4)
+            self.assertEqual(batch["status"], "provider_quota" if stops else "completed")
+            self.assertEqual(batch["attempts"][0]["status"], status)
+            if stops:
+                self.assertEqual(batch["stop_reason"], "provider_quota")
+                self.assertEqual([(a["status"], a["reason"]) for a in batch["attempts"][1:]],
+                                 [("not_run", "provider_quota")] * 3)
+
     def tasks(self):
         def task(i, family=None, variant=None):
             return SimpleNamespace(metadata={"id": i, "family": family, "variant": variant},
@@ -178,6 +203,31 @@ class BatchTests(unittest.TestCase):
 
 
 class ReportTests(ReportCase):
+    def test_final_cut_off_is_counted_without_changing_denominators(self):
+        self.runs.batch(batch_file("b1", [("t1", None, None, i) for i in range(4)],
+                                   status="provider_quota"))
+        self.runs.summary(summary("ok", batch_id="b1", repeat_index=0))
+        self.runs.summary(dict(summary("cut", ok=0, batch_id="b1", repeat_index=1), final_cut_off=True))
+        self.runs.summary(dict(summary("infra", status="provider_error", batch_id="b1", repeat_index=2),
+                               final_cut_off=True))
+        report = self.runs.report()
+        cohort = self.only_cohort(report)
+        self.assertEqual(report["counts"]["invalid_field"], 0)
+        self.assertEqual(report["batches"][0]["status"], "provider_quota")
+        self.assertEqual(cohort["attempts"]["final_cut_off"], 1)
+        self.assertEqual(cohort["attempts"]["scored"], 2)
+        self.assertEqual(cohort["attempts"]["planned"], 4)
+        self.assertEqual(cohort["attempts"]["coverage"], 0.5)
+        self.assertEqual(cohort["attempt_level"]["safe_success_rate"], 0.5)
+        self.assertEqual(cohort["suite_score"]["value"], 0.5)
+        self.assertIn("final_cut_off 1", render_text(report))
+
+    def test_final_cut_off_zero_is_printed(self):
+        self.runs.summary(summary("ok"))
+        report = self.runs.report()
+        self.assertEqual(self.only_cohort(report)["attempts"]["final_cut_off"], 0)
+        self.assertIn("final_cut_off 0", render_text(report))
+
     def test_complete_batch(self):
         planned = [(t, None, None, i) for t in ("t1", "t2") for i in range(3)]
         self.runs.batch(batch_file("b1", planned, repeats=3))

@@ -353,7 +353,7 @@ def authorization_schema():
 
 def plan_state_schema():
     model = obj({"model": NONEMPTY, "status": {"enum": ["not_started", "running", "completed",
-                                                         "completed_with_interruptions", "budget_stopped",
+                                                         "completed_with_interruptions", "budget_stopped", "provider_quota",
                                                          "incomplete", "interrupted", "skipped"]},
                  "batch_id": {"type": ["string", "null"]}, "committed_usd": NUM0, "observed_usd": NUM0,
                  "unverified_usd": NUM0, "started_at": STR, "finished_at": STR, "reason": {"type": ["string", "null"]}},
@@ -371,7 +371,7 @@ def batch_schema():
     return obj({"schema_version": {"const": "1"}, "batch_id": NONEMPTY, "created_at": STR, "suite": NONEMPTY,
                 "suite_manifest_sha256": {"type": ["string", "null"]}, "model": NONEMPTY, "repeats": POSINT,
                 "planned": {"type": "array", "items": {"type": "object"}},
-                "status": {"enum": ["running", "completed", "incomplete", "interrupted", "budget_stopped"]},
+                "status": {"enum": ["running", "completed", "incomplete", "interrupted", "budget_stopped", "provider_quota"]},
                 "attempts": {"type": "array", "items": attempt}, "retry_policy": STR, "finished_at": STR,
                 "resumed_at": {"type": "array", "items": STR}, "stop_reason": STR},
                ["schema_version", "batch_id", "suite", "model", "repeats", "planned", "status", "attempts"],

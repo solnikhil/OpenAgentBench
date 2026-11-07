@@ -33,10 +33,13 @@ def _check(results, cid, required, fn, offline=True):
 
 
 def run_readiness(surface="api", plan_path=None, artifact_root="runs", min_free_gb=DEFAULT_MIN_FREE_GB,
-                  suites=("v0", "v1", "v2", "v3"), deep=True):
+                  suites=None, deep=True):
     from harness import schema
     from harness.paths import data_root
     from harness.tasks import ROOT, suite_tasks
+    if suites is None:
+        suites = tuple(p.name for p in sorted((ROOT / "tasks").iterdir(), key=lambda p: p.name)
+                       if p.is_dir() and (p / "MANIFEST.json").is_file())
     results = []
     browser = surface == "browser"
 

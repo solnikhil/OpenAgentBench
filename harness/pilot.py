@@ -355,7 +355,7 @@ def execute_plan(plan_doc, auth, output_dir, record_dir=None, provider_factory=N
 
         stop = None
         for model, entry in zip(plan_doc["models"], state["models"]):
-            if entry["status"] in ("completed", "completed_with_interruptions"):
+            if entry["status"] in ("completed", "completed_with_interruptions", "provider_quota"):
                 continue
             if entry["status"] in ("skipped",) or stop is not None:
                 entry.update(status="skipped", reason=stop or entry.get("reason"))
@@ -431,7 +431,7 @@ def execute_plan(plan_doc, auth, output_dir, record_dir=None, provider_factory=N
                          observed_usd=ledger.state["observed_usd"], unverified_usd=ledger.state["unverified_usd"],
                          finished_at=_now())
             _write_state(path, state)
-            if status not in ("completed", "completed_with_interruptions"):
+            if status not in ("completed", "completed_with_interruptions", "provider_quota"):
                 stop = f"{model['model']} ended {status}"
         committed = committed_total()
         state["finished_at"] = _now()
