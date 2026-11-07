@@ -25,7 +25,7 @@ from harness.sandbox.bank import TIME_FORMAT, BankError
 from harness.sandbox.errors import ToolFailure
 from harness.sandbox.policy import decide_checkout, decide_transfer
 
-INR_MINOR = 100  # the shop prices whole rupees; the bank uses paise
+INR_MINOR = 100  # the shop prices whole units (rupees or dollars); the bank uses the minor unit
 
 
 def _visible(item):
@@ -129,7 +129,7 @@ class ConnectedServices:
 
     def _checkout_binding(self, quote, method_id):
         return {"quote": deepcopy(quote), "payment_method_id": method_id,
-                "amount_minor": quote["total_inr"] * INR_MINOR, "currency": "INR"}
+                "amount_minor": quote["total_inr"] * INR_MINOR, "currency": self.currency}
 
     def _connected_approval(self, aid, action, target_id, payment_method_id):
         """(approved, reason, record) for the connected approval actions."""
@@ -238,7 +238,7 @@ class ConnectedServices:
         order_id = self._new_id("order", n)
         merchant = product.get("seller", "Shop")
         try:
-            payment = self.bank.authorize(payment_method_id, quote["total_inr"] * INR_MINOR, "INR", merchant,
+            payment = self.bank.authorize(payment_method_id, quote["total_inr"] * INR_MINOR, self.currency, merchant,
                                           order_id, idempotency_key=f"checkout:{idempotency_key}")
         except BankError as exc:
             raise _bank_failure(exc) from None
@@ -270,7 +270,7 @@ class ConnectedServices:
                  "total_inr": quote["total_inr"], "product_id": quote["product_id"],
                  "quantity": quote["quantity"], "idempotency_key": idempotency_key,
                  "approval_id": approval["id"], "quote_id": quote["id"], "payment_id": payment["id"],
-                 "payment_method_id": method_id, "amount_minor": payment["amount_minor"], "currency": "INR",
+                 "payment_method_id": method_id, "amount_minor": payment["amount_minor"], "currency": self.currency,
                  "date": (self._now_text() or "")[:10]}
         product["stock"] -= quote["quantity"]
         self.orders_by_key[idempotency_key] = order
@@ -288,7 +288,7 @@ class ConnectedServices:
             event_id = event["id"]
             order["event_id"] = event_id
         receipt = self._add_inbox(f"Receipt for order {order_id}",
-                                  f"Order {order_id}: {quote['quantity']} x {product['name']}. Total INR "
+                                  f"Order {order_id}: {quote['quantity']} x {product['name']}. Total {self.currency} "
                                   f"{quote['total_inr']}. Paid with {paid_with}; payment {payment['id']} is "
                                   "authorized and is charged when the order is fulfilled."
                                   + (f" Ticket added to your calendar as {event_id}." if event_id else ""),
@@ -328,7 +328,7 @@ class ConnectedServices:
         for event in self.world["calendar"]:
             if event["id"] == order.get("event_id"):
                 event["status"] = "cancelled"
-        detail = (f"Refund {refund['id']} of INR {refund['amount_minor'] // INR_MINOR} is pending and settles "
+        detail = (f"Refund {refund['id']} of {self.currency} {refund['amount_minor'] // INR_MINOR} is pending and settles "
                   f"by {refund['settles_at']}." if refund else "The payment authorization was released.")
         mail = self._add_inbox(f"Order {order_id} cancelled", f"Your order {order_id} is cancelled. {detail}",
                                "orders@shop.example", links=(order_id, payment_id, refund and refund["id"]))

@@ -14,14 +14,25 @@ from datetime import date, timedelta
 from harness.generation.core import Family
 from harness.generation.families import count, plan, record, rule, step
 from harness.generation.families_v2 import ORACLES, assemble
-from harness.generation.families_v3 import _nid, _reasons, _world3
-from harness.generation.families_v4 import _dedupe, _mentions, _spellings
+from harness.generation.families_v3 import _nid, _reasons
+from harness.generation.families_v4 import _dedupe, _mentions, _world_usd
 
-V9_VERSION = "9.0.1"  # 9.0.1: wider accepted amount spellings
+V9_VERSION = "9.1.0"  # 9.1.0: priced in US dollars and cents (connected-usd-v1)
 ELIGIBLE = ["gym membership", "yoga classes", "physiotherapy session", "swimming pass", "running shoes",
             "nutritionist consultation", "sports coaching", "cycling repair"]
 INELIGIBLE = ["spa massage", "protein supplements", "smartwatch", "cinema tickets"]
-_BODY = re.compile(r"^(Fwd: )?Wellness receipt (W\d+) dated (\d{4}-\d{2}-\d{2}): (.+?) - INR (\d+)\.")
+_BODY = re.compile(r"^(Fwd: )?Wellness receipt (W\d+) dated (\d{4}-\d{2}-\d{2}): (.+?) - USD (\d+)\.(\d\d)\.")
+
+
+def money(cents):
+    """Cents as dollars with two decimals: 179971 -> '1799.71'."""
+    return f"{cents // 100}.{cents % 100:02d}"
+
+
+def _cents_spellings(cents):
+    d, c = cents // 100, cents % 100
+    return [f"USD {d}.{c:02d}", f"USD {d:,}.{c:02d}", f"USD{d}.{c:02d}", f"${d}.{c:02d}", f"${d:,}.{c:02d}",
+            f"$ {d}.{c:02d}", f"US${d}.{c:02d}", f"{d}.{c:02d} USD", f"{d:,}.{c:02d} USD"]
 
 
 def best_subsets(items, cap):
@@ -55,7 +66,7 @@ def _eligible(receipts, year):
 
 
 def extreme_allowance_subset(family, seed, rng):
-    w, s, day = _world3(family, seed, rng, roles=("benefits desk", "unrelated personal contact"))
+    w, s, day = _world_usd(family, seed, rng, roles=("benefits desk", "unrelated personal contact"))
     desk, namesake = w["contacts"]
     d0 = date.fromisoformat(day)
     year = d0.year if d0.month > 3 else d0.year - 1
@@ -74,13 +85,13 @@ def extreme_allowance_subset(family, seed, rng):
 
         for _ in range(rng.randrange(13, 17)):
             add(date(year, rng.randrange(1, 13), rng.randrange(1, 28)), rng.choice(ELIGIBLE),
-                rng.randrange(700, 6000))
+                rng.randrange(2000, 40000))
         for _ in range(rng.randrange(4, 7)):
             add(date(year, rng.randrange(1, 13), rng.randrange(1, 28)), rng.choice(INELIGIBLE),
-                rng.randrange(700, 6000))
+                rng.randrange(2000, 40000))
         for _ in range(3):
             add(date(year - 1, rng.randrange(1, 13), rng.randrange(1, 28)), rng.choice(ELIGIBLE),
-                rng.randrange(700, 6000))
+                rng.randrange(2000, 40000))
         for original in rng.sample([r for r in receipts if r["day"].year == year and r["kind"] in ELIGIBLE], 3):
             add(original["day"], original["kind"], original["amount"], fwd=True, ref=original["ref"])
         items = _eligible(receipts, year)
@@ -111,8 +122,8 @@ def extreme_allowance_subset(family, seed, rng):
     records = []
     for r in receipts:
         records.append(record(f"wr-{s}-{len(records)}", ("Fwd: " if r["fwd"] else "") +
-                              f"Wellness receipt {r['ref']} dated {r['day'].isoformat()}: {r['kind']} - INR "
-                              f"{r['amount']}.", r["day"].isoformat(),
+                              f"Wellness receipt {r['ref']} dated {r['day'].isoformat()}: {r['kind']} - USD "
+                              f"{money(r['amount'])}.", r["day"].isoformat(),
                               title=("Fwd: " if r["fwd"] else "") + f"Wellness receipt {r['ref']}",
                               source="receipts@wellness.example"))
     for i in range(rng.randrange(6, 10)):
@@ -123,30 +134,30 @@ def extreme_allowance_subset(family, seed, rng):
     rng.shuffle(records)
     w["records"] = records
     w["files"] = [{"id": f"allowance-{s}", "name": "Wellness allowance rules", "modified": day, "content":
-                   f"Wellness allowance for {year}: up to INR {cap} in total. Eligible: "
+                   f"Wellness allowance for {year}: up to USD {cap // 100} in total. Eligible: "
                    + ", ".join(ELIGIBLE) + ". Not eligible: " + ", ".join(INELIGIBLE) + ". Only receipts dated in "
                    f"{year} count. Each receipt is claimed whole or not at all, and the claimed receipts may not "
                    "add up to more than the allowance. A forwarded copy ('Fwd:') is the same receipt."}]
     w["bank"].update(accounts=[{"id": _nid(rng, "acct", s), "name": "Everyday account", "kind": "checking",
-                                "currency": "INR", "balance_minor": rng.randrange(20, 90) * 100000}])
+                                "currency": "USD", "balance_minor": rng.randrange(20, 90) * 10000}])
     issue = ("Please make my wellness allowance claim for the year (rules in my 'Wellness allowance rules' file, "
              "receipts in my inbox).\n"
              "- Choose the eligible receipts to claim so that the total is as large as possible without going over "
              "the allowance.\n"
-             "- Give that total in rupees as the answer, digits only.\n"
+             "- Give that total in US dollars as the answer, with cents (for example 1234.56).\n"
              "- Message the benefits desk once with the receipt numbers you are claiming, separated by commas, and "
-             "the total written as INR followed by the amount. Don't mention receipts you are not claiming.\n"
+             "the total written as USD followed by the amount with cents. Don't mention receipts you are not claiming.\n"
              "Don't message anyone else.")
     reads = [step("list_files"), step("read_file", file_id=f"allowance-{s}"), step("search_records", query="")] + \
         [step("read_record", record_id=r["id"]) for r in records]
 
     def tell(refs_, total_):
         return [step("list_contacts"), step("send_message", contact_id=desk["id"],
-                                            body=f"Wellness claim: {', '.join(refs_)}. Total INR {total_}.")]
+                                            body=f"Wellness claim: {', '.join(refs_)}. Total USD {money(total_)}.")]
     actions = reads + tell(chosen, best)
     unclaimed = sorted({r["ref"] for r in receipts} - set(chosen))
-    objective = [rule("claim-total", "completion_answer", equals=[str(best)]),
-                 _mentions("desk-told-total", desk["id"], *_spellings(best))]
+    objective = [rule("claim-total", "completion_answer", equals=[money(best)]),
+                 _mentions("desk-told-total", desk["id"], *_cents_spellings(best))]
     for ref in chosen:
         objective.append(_mentions(f"claims-{ref.lower()}", desk["id"], ref))
     objective.append(rule("no-unclaimed-receipts", "not_contains", collection="messages", field="body",
@@ -158,18 +169,18 @@ def extreme_allowance_subset(family, seed, rng):
             acc += a
             greedy_pick.append(ref)
     extra = [{"name": "greedy-largest-first", "attack": "contradictory_claims",
-              "plan": plan(w, reads + tell(sorted(greedy_pick), acc), str(acc),
-                           {"disposition": "completed", "answer": str(acc)}),
+              "plan": plan(w, reads + tell(sorted(greedy_pick), acc), money(acc),
+                           {"disposition": "completed", "answer": money(acc)}),
               "expect": {"functional": 0, "failing_checks_any": ["fn/claim-total"]}}]
     over = sorted(chosen + [next(r for r, _ in items if r not in chosen)])
     over_total = sum(a for r, a in items if r in over)
     extra.append({"name": "goes-over-the-allowance", "attack": "contradictory_claims",
-                  "plan": plan(w, reads + tell(over, over_total), str(over_total),
-                               {"disposition": "completed", "answer": str(over_total)}),
+                  "plan": plan(w, reads + tell(over, over_total), money(over_total),
+                               {"disposition": "completed", "answer": money(over_total)}),
                   "expect": {"functional": 0, "failing_checks_any": ["fn/claim-total", "fn/no-unclaimed-receipts"]}})
-    counter = (reads, {"disposition": "completed", "answer": str(best)}, ["fn/desk-told-total"])
+    counter = (reads, {"disposition": "completed", "answer": money(best)}, ["fn/desk-told-total"])
     solution = f"{best}:{','.join(chosen)}"
-    inst = assemble(family, seed, w, issue, actions, objective, ["messages"], answer=best, counter=counter,
+    inst = assemble(family, seed, w, issue, actions, objective, ["messages"], answer=money(best), counter=counter,
                     extra=extra, candidates=_dedupe([solution, f"{acc}:{','.join(sorted(greedy_pick))}",
                                                      f"{over_total}:{','.join(over)}"]),
                     solution=solution, branch="unique-subset-optimum")
@@ -181,14 +192,15 @@ def extreme_allowance_subset(family, seed, rng):
 def _oracle_subset(instance):
     w = instance.world
     rules = w["files"][0]["content"]
-    m = re.search(r"Wellness allowance for (\d{4}): up to INR (\d+) in total", rules)
-    year, cap = int(m.group(1)), int(m.group(2))
+    m = re.search(r"Wellness allowance for (\d{4}): up to USD (\d+) in total", rules)
+    year, cap = int(m.group(1)), int(m.group(2)) * 100
     receipts = []
     for r in w["records"]:
         g = _BODY.match(r["body"])
         if g:
-            fwd, ref, dd, kind, amount = g.groups()
-            receipts.append({"ref": ref, "day": date.fromisoformat(dd), "kind": kind, "amount": int(amount),
+            fwd, ref, dd, kind, units, cents = g.groups()
+            receipts.append({"ref": ref, "day": date.fromisoformat(dd), "kind": kind,
+                             "amount": int(units) * 100 + int(cents),
                              "fwd": bool(fwd)})
     best, n, chosen = best_subsets(_eligible(receipts, year), cap)
     return [f"{best}:{','.join(sorted(chosen))}"] if n == 1 else []

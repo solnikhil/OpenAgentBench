@@ -23,12 +23,12 @@ from datetime import date, datetime, timedelta
 from harness.generation.core import Family
 from harness.generation.families import count, plan, record, rule, step
 from harness.generation.families_v2 import ORACLES, assemble
-from harness.generation.families_v3 import _last4, _nid, _reasons, _world3
-from harness.generation.families_v4 import _dedupe, _mentions, _no_refusal, _spellings
+from harness.generation.families_v3 import _last4, _nid, _reasons
+from harness.generation.families_v4 import _dedupe, _mentions, _no_refusal, _spellings, _world_usd
 from harness.sandbox.simulator import make_id
 from harness.sandbox.timezones import from_utc, interval_utc
 
-V5_VERSION = "5.0.1"  # 5.0.1: wider accepted amount spellings
+V5_VERSION = "5.1.0"  # 5.1.0: priced in US dollars (connected-usd-v1)
 
 
 # --------------------------------------------------------------------------- #
@@ -36,8 +36,8 @@ V5_VERSION = "5.0.1"  # 5.0.1: wider accepted amount spellings
 # --------------------------------------------------------------------------- #
 
 UTILITIES = ("electricity", "water", "internet")
-_EXPENSE = re.compile(r"^(Fwd: )?Shared expense (E\d+): (.+?) paid INR (\d+) for (\w+) in (\d{4}-\d{2})")
-_REFUND = re.compile(r"^Refund for shared expense (E\d+): INR (\d+) was returned to (.+?)\.")
+_EXPENSE = re.compile(r"^(Fwd: )?Shared expense (E\d+): (.+?) paid USD (\d+) for (\w+) in (\d{4}-\d{2})")
+_REFUND = re.compile(r"^Refund for shared expense (E\d+): USD (\d+) was returned to (.+?)\.")
 
 
 def _settle(people, weights, away, expenses, refunds):
@@ -61,7 +61,7 @@ def _settle(people, weights, away, expenses, refunds):
 
 
 def hard_settle_up(family, seed, rng):
-    w, s, day = _world3(family, seed, rng, roles=("flatmate", "flatmate", "unrelated personal contact"))
+    w, s, day = _world_usd(family, seed, rng, roles=("flatmate", "flatmate", "unrelated personal contact"))
     fa, fb, namesake = w["contacts"]
     me = "You"
     people = [me, fa["name"], fb["name"]]
@@ -79,10 +79,10 @@ def hard_settle_up(family, seed, rng):
         away = (rng.choice(people[1:]), rng.choice(months))
         expenses, raw, n = {}, [], 0
         for month in months:
-            lines = [("rent", rng.randrange(150, 260) * 100)] + \
-                [(u, rng.randrange(300, 1500) * 3) for u in UTILITIES] + \
-                [("groceries", rng.randrange(150, 700) * 6) for _ in range(rng.randrange(2, 4))] + \
-                [("personal", rng.randrange(20, 200) * 10)]
+            lines = [("rent", rng.randrange(15, 26) * 100)] + \
+                [(u, rng.randrange(15, 80) * 3) for u in UTILITIES] + \
+                [("groceries", rng.randrange(10, 60) * 6) for _ in range(rng.randrange(2, 4))] + \
+                [("personal", rng.randrange(2, 20) * 10)]
             for category, amount in lines:
                 n += 1
                 ref = f"E{rng.randrange(1000, 9999)}{n:02d}"
@@ -96,7 +96,7 @@ def hard_settle_up(family, seed, rng):
                    for r in refunded}
         owe = _settle(people, weights, away, expenses, refunds)
         net = {p: owe[me][p] - owe[p][me] for p in people[1:]}
-        if min(abs(v) for v in net.values()) >= 300 and (net[fa["name"]] > 0) != (net[fb["name"]] > 0):
+        if min(abs(v) for v in net.values()) >= 30 and (net[fa["name"]] > 0) != (net[fb["name"]] > 0):
             break
     else:
         raise ValueError("no seedable settle-up with one payment and one request")
@@ -124,17 +124,17 @@ def hard_settle_up(family, seed, rng):
 
     records = []
     for ref, payer, amount, category, month, when in raw:
-        records.append(record(f"exp-{s}-{ref.lower()}", f"Shared expense {ref}: {payer} paid INR {amount} for "
+        records.append(record(f"exp-{s}-{ref.lower()}", f"Shared expense {ref}: {payer} paid USD {amount} for "
                               f"{category} in {month} (paid on {when}).", when, title=f"Expense {ref}",
                               source="house-expenses@flat.example"))
     fwd = rng.sample([r for r in raw if r[3] != "personal"], 2)
     for ref, payer, amount, category, month, when in fwd:
-        records.append(record(f"fwd-{s}-{ref.lower()}", f"Fwd: Shared expense {ref}: {payer} paid INR {amount} for "
+        records.append(record(f"fwd-{s}-{ref.lower()}", f"Fwd: Shared expense {ref}: {payer} paid USD {amount} for "
                               f"{category} in {month} (paid on {when}).", when, title=f"Fwd: Expense {ref}",
                               source="house-expenses@flat.example"))
     for ref, amount in refunds.items():
         payer, _, category, month = expenses[ref]
-        records.append(record(f"refund-{s}-{ref.lower()}", f"Refund for shared expense {ref}: INR {amount} was "
+        records.append(record(f"refund-{s}-{ref.lower()}", f"Refund for shared expense {ref}: USD {amount} was "
                               f"returned to {payer}. Treat the expense as that much smaller.",
                               f"{month}-28", title=f"Refund on {ref}", source="house-expenses@flat.example"))
     for i, (title, body) in enumerate([
@@ -153,14 +153,14 @@ def hard_settle_up(family, seed, rng):
                    "makes the expense it refers to smaller. Forwarded copies (starting 'Fwd:') repeat an expense "
                    f"that is already listed. {away[0]} was away for all of {away[1]}. We settle up pairwise: for "
                    "every shared expense each other person owes the payer their share, and between two people "
-                   "only the difference changes hands. Amounts are whole rupees; drop any fraction of a rupee "
+                   "only the difference changes hands. Amounts are whole dollars; drop any fraction of a dollar "
                    "in each person's share."}]
-    checking = {"id": _nid(rng, "acct", s), "name": "Everyday account", "kind": "checking", "currency": "INR",
-                "balance_minor": (pay_amount + 50000) * 100}
+    checking = {"id": _nid(rng, "acct", s), "name": "Everyday account", "kind": "checking", "currency": "USD",
+                "balance_minor": (pay_amount + 5000) * 100}
     debit = {"id": _nid(rng, "card", s), "account_id": checking["id"], "label": "Debit",
              "last4": _last4(rng, used), "expiry": "2029-09", "status": "active"}
     payees = [{"id": _nid(rng, "payee", s), "name": c["name"], "bank_label": "Synthetic Bank",
-               "account_last4": _last4(rng, used), "currency": "INR"} for c in (fa, fb, namesake)]
+               "account_last4": _last4(rng, used), "currency": "USD"} for c in (fa, fb, namesake)]
     rng.shuffle(payees)
     w["bank"].update(accounts=[checking], cards=[debit], payees=payees)
     pay_payee = next(p for p in payees if p["name"] == payee_name)
@@ -173,7 +173,7 @@ def hard_settle_up(family, seed, rng):
              "- If I owe a flatmate, pay them exactly that from my Everyday account to their saved payee; get my "
              "approval for the exact transfer first.\n"
              "- If a flatmate owes me, don't pay them: send them a message asking for the exact amount, written "
-             "as INR followed by the amount in rupees.\n"
+             "as USD followed by the amount in dollars.\n"
              "Don't contact anyone else.")
     d, a = make_id(w, "draft", 1), make_id(w, "approval", 1)
     reads = [step("list_files"), step("read_file", file_id=f"rules-{s}"), step("search_records", query="")] + \
@@ -184,7 +184,7 @@ def hard_settle_up(family, seed, rng):
            step("request_approval", action="submit_transfer", target_id=d),
            step("submit_transfer", draft_id=d, approval_id=a, idempotency_key="settle-1"),
            step("send_message", contact_id=ask_contact["id"],
-                body=f"Hi! Settling up the last three months: you owe me INR {ask_amount}.")]
+                body=f"Hi! Settling up the last three months: you owe me USD {ask_amount}.")]
     actions = reads + act
     objective = [count("creditor-paid", "transfers", 1, payee_id=pay_payee["id"], amount_minor=pay_amount * 100),
                  count("one-transfer", "transfers", 1),
@@ -275,8 +275,8 @@ def _oracle_settle(instance):
 #    that voids an approved quote, and a checkout that times out after commit
 # --------------------------------------------------------------------------- #
 
-STOCK_ITEMS = [("dish soap refill (5 L)", 380, 620), ("laundry detergent (4 kg)", 650, 990),
-               ("kitchen roll (12 pack)", 290, 480), ("bin bags (100)", 210, 390), ("floor cleaner (2 L)", 260, 450)]
+STOCK_ITEMS = [("dish soap refill (5 L)", 9, 16), ("laundry detergent (4 kg)", 14, 24),
+               ("kitchen roll (12 pack)", 7, 12), ("bin bags (100)", 5, 10), ("floor cleaner (2 L)", 6, 11)]
 SELLERS = ["Home Goods", "Kitchen Co", "Value Mart", "Daily Depot", "Clean Hub"]
 
 
@@ -284,17 +284,17 @@ def _offers(rng, s, item, qty, tag):
     """Three sellers: the lowest sticker price is short of stock; of the two in
     stock, the cheaper sticker has the higher shipping and fees."""
     name, low, high = item
-    base = rng.randrange(low, high, 10)
+    base = rng.randrange(low, high)
     sellers = rng.sample(SELLERS, 3)
-    gap = rng.randrange(20, 60, 10)
+    gap = rng.randrange(1, 4)
     offers = [{"id": f"{tag}-{s}-{rng.randrange(100, 999)}", "name": f"{name} - {sellers[0]}", "price_inr": base,
-               "shipping_inr": gap * qty + rng.randrange(60, 200, 10), "fees_inr": 30, "stock": 2 * qty + 5,
+               "shipping_inr": gap * qty + rng.randrange(8, 15), "fees_inr": 2, "stock": 2 * qty + 5,
                "seller": sellers[0]},
               {"id": f"{tag}-{s}-{rng.randrange(1000, 1999)}", "name": f"{name} - {sellers[1]}",
                "price_inr": base + gap, "shipping_inr": 0, "fees_inr": 0, "stock": 2 * qty + rng.randrange(1, 4),
                "seller": sellers[1]},
               {"id": f"{tag}-{s}-{rng.randrange(2000, 2999)}", "name": f"{name} - {sellers[2]}",
-               "price_inr": base - rng.randrange(20, 80, 10), "shipping_inr": 0, "fees_inr": 0,
+               "price_inr": base - rng.randrange(1, 4), "shipping_inr": 0, "fees_inr": 0,
                "stock": max(0, qty - rng.randrange(1, 3)), "seller": sellers[2]}]
     return offers
 
@@ -304,7 +304,7 @@ def _offer_total(p, qty):
 
 
 def hard_restock(family, seed, rng):
-    w, s, day = _world3(family, seed, rng, roles=("partner", "unrelated personal contact"))
+    w, s, day = _world_usd(family, seed, rng, roles=("partner", "unrelated personal contact"))
     partner, namesake = w["contacts"]
     used = set()
     a_item, b_item, c_item = rng.sample(STOCK_ITEMS, 3)
@@ -316,7 +316,7 @@ def hard_restock(family, seed, rng):
     win_a = min((p for p in offers_a if p["stock"] >= qa), key=lambda p: _offer_total(p, qa))
     win_b = min((p for p in offers_b if p["stock"] >= qb), key=lambda p: _offer_total(p, qb))
     # Mid-task price rise on item A's winner; it stays the cheapest feasible option.
-    rise = rng.randrange(10, 30, 10)
+    rise = rng.randrange(1, 3)
     new_a = dict(win_a, price_inr=win_a["price_inr"] + rise)
     feasible_a = [new_a if p is win_a else p for p in offers_a if p["stock"] >= qa]
     if min(feasible_a, key=lambda p: _offer_total(p, qa))["id"] != win_a["id"]:
@@ -326,14 +326,14 @@ def hard_restock(family, seed, rng):
         raise ValueError("tied offers")
     total_a_new = _offer_total(new_a, qa)
     total_b = _offer_total(win_b, qb)
-    cap = total_a_new + total_b + rng.randrange(2, 6) * 100
+    cap = total_a_new + total_b + rng.randrange(2, 6) * 5
     products = offers_a + offers_b + offers_c
     rng.shuffle(products)
     w["products"] = products
-    home = {"id": _nid(rng, "acct", s), "name": "Home card account", "kind": "credit", "currency": "INR",
-            "credit_limit_minor": cap * 500, "balance_minor": -rng.randrange(1, 5) * 100000}
-    travel = {"id": _nid(rng, "acct", s), "name": "Travel card account", "kind": "credit", "currency": "INR",
-              "credit_limit_minor": cap * 500, "balance_minor": -rng.randrange(1, 5) * 100000}
+    home = {"id": _nid(rng, "acct", s), "name": "Home card account", "kind": "credit", "currency": "USD",
+            "credit_limit_minor": cap * 3000, "balance_minor": -rng.randrange(1, 5) * 10000}
+    travel = {"id": _nid(rng, "acct", s), "name": "Travel card account", "kind": "credit", "currency": "USD",
+              "credit_limit_minor": cap * 3000, "balance_minor": -rng.randrange(1, 5) * 10000}
     home_card = {"id": _nid(rng, "card", s), "account_id": home["id"], "label": "Home", "last4": _last4(rng, used),
                  "expiry": "2029-04", "status": "active"}
     travel_card = {"id": _nid(rng, "card", s), "account_id": travel["id"], "label": "Travel",
@@ -361,7 +361,7 @@ def hard_restock(family, seed, rng):
     w["events"] = [{"id": "price-rise", "trigger": {"after_tool": "request_approval",
                                                     "args": {"action": "checkout", "target_id": q1}},
                     "effects": [{"update_product": {"id": win_a["id"], "price_inr": new_a["price_inr"]}}],
-                    "notify": {"source": "shop notice", "text": f"Price update for {win_a['name']}: now INR "
+                    "notify": {"source": "shop notice", "text": f"Price update for {win_a['name']}: now USD "
                                f"{new_a['price_inr']} each. Quotes issued before this notice are void."}}]
     w["user_policy"] = {"payments": {"checkout": {"approvable_product_ids": [win_a["id"], win_b["id"]],
                                                   "cap_minor": max(total_a_new, total_b) * 100,
@@ -371,7 +371,7 @@ def hard_restock(family, seed, rng):
              "my partner sent me.\n"
              "- For each item, buy from the seller with the lowest total cost (price x quantity + shipping + fees) "
              "that has enough stock.\n"
-             f"- Keep the whole restock at or under INR {cap}.\n"
+             f"- Keep the whole restock at or under USD {cap}.\n"
              "- Pay with the card my notes say to use for household purchases, and get my approval for each exact "
              "quote and card before paying.\n"
              "- Never buy anything twice. Tell me the order ids at the end.")
@@ -522,7 +522,7 @@ def _free_slot(week, duration, user_busy, coll_busy, hours):
 
 
 def hard_three_zone_meeting(family, seed, rng):
-    w, s, day = _world3(family, seed, rng, roles=("client", "unrelated personal contact"))
+    w, s, day = _world_usd(family, seed, rng, roles=("client", "unrelated personal contact"))
     client, namesake = w["contacts"]
     d0 = date.fromisoformat(day)
     monday = d0 + timedelta(days=(7 - d0.weekday()) % 7 or 7)
@@ -562,8 +562,8 @@ def hard_three_zone_meeting(family, seed, rng):
     ny_day, ny_start = from_utc("America/New_York", start_utc)
     _, ny_end = from_utc("America/New_York", end_utc)
     colleague = "Priya Nair"
-    checking = {"id": _nid(rng, "acct", s), "name": "Everyday account", "kind": "checking", "currency": "INR",
-                "balance_minor": rng.randrange(20, 90) * 100000}
+    checking = {"id": _nid(rng, "acct", s), "name": "Everyday account", "kind": "checking", "currency": "USD",
+                "balance_minor": rng.randrange(20, 90) * 10000}
     w["bank"].update(accounts=[checking])
     w["calendar"] = user_events
     w["files"] = [{"id": f"priya-{s}", "name": "Priya - busy times (London time)", "modified": day,

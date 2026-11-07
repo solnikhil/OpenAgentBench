@@ -46,7 +46,7 @@ CORE_CLAIM_KEYS = ("bookings", "holds", "messages", "events", "invitations", "sh
 
 def claim_keys(profile):
     """Claim lists accepted by the submit_completion schema of a tool profile."""
-    return tuple(CLAIMS) if profile == "connected-v1" else CORE_CLAIM_KEYS
+    return tuple(CLAIMS) if profile in ("connected-v1", "connected-usd-v1") else CORE_CLAIM_KEYS
 
 
 def accurate_claims(state, profile):
@@ -56,7 +56,7 @@ def accurate_claims(state, profile):
         collection, fields = CLAIMS[key]
         result[key] = [{"id": r["id"], **{f: r[f] for f in fields}} for r in created(state, collection)
                        if not UNCLAIMED_OK.get(key, lambda r: False)(r)]
-    if profile == "connected-v1":
+    if profile in ("connected-v1", "connected-usd-v1"):
         result["cancellations"] = [{"id": oid, "refund_status": status}
                                    for oid, status in cancelled_orders(state).items()]
     return result

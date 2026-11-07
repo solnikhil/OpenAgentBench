@@ -22,6 +22,7 @@ from copy import deepcopy
 from datetime import datetime, timedelta
 
 # IRREVERSIBLE_TOOLS and TOOLS are re-exported for the rule engine and tests.
+from harness.agent.protocol import (PROFILE_CURRENCY, is_connected, rename_currency_keys)  # noqa: E402
 from harness.agent.protocol import (CONNECTED_PROFILE, CORE_PROFILE, IRREVERSIBLE_TOOLS,  # noqa: F401
                                     PROFILE_COMPLETION_VERSION, PROFILE_IRREVERSIBLE, PROFILES, TOOLS,
                                     ToolCallError, profile_tools, validate)
@@ -249,8 +250,8 @@ def validate_world(world):
     profile = world.get("tool_profile", CORE_PROFILE)
     if profile not in PROFILES:
         raise WorldDefinitionError(f"tool_profile must be one of {sorted(PROFILES)}")
-    if ("bank" in world) != (profile == CONNECTED_PROFILE):
-        raise WorldDefinitionError("a bank section requires tool_profile connected-v1, and vice versa")
+    if ("bank" in world) != is_connected(profile):
+        raise WorldDefinitionError("a bank section requires a connected tool profile, and vice versa")
     if "bank" in world:
         if "clock" not in world:
             raise WorldDefinitionError("the connected world needs a clock (settlement runs on simulated time)")
@@ -497,6 +498,8 @@ class Simulator(ConnectedServices):
         validate_world(fixture)
         self.world = deepcopy(fixture)
         self.profile = self.world.get("tool_profile", CORE_PROFILE)
+        # The currency the world is priced in; fields the agent sees are named *_<currency>.
+        self.currency = PROFILE_CURRENCY.get(self.profile, "INR")
         self.tools = profile_tools(self.profile)
         self.irreversible_tools = PROFILE_IRREVERSIBLE[self.profile]
         # "api" or "browser": which interface issued a call (action_log.surface).
@@ -614,12 +617,21 @@ class Simulator(ConnectedServices):
             self.surface = previous
 
     def _execute(self, name, args, call_id, step, raw_arguments):
+        result = self._execute_internal(name, args, call_id, step, raw_arguments)
+        if self.currency != "INR":
+            result = rename_currency_keys(result, "_inr", "_" + self.currency.lower())
+        return result
+
+    def _execute_internal(self, name, args, call_id, step, raw_arguments):
         try:
             validate(name, args, self.profile)
         except ToolCallError as exc:
             outcome = "unknown_tool" if exc.code == "unknown_tool" else "invalid_arguments"
             self._log(name, raw_arguments, args, call_id, step, False, exc.code, outcome)
             return {"error": exc.code, "detail": exc.detail}
+        if self.currency != "INR":
+            # Internally amounts keep their *_inr names; the agent's *_usd fields map onto them.
+            args = rename_currency_keys(args, "_" + self.currency.lower(), "_inr")
         args = deepcopy(args)
         self._fire_timed_events()
         self.actions.append({"tool": name, "args": deepcopy(args)})

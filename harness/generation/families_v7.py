@@ -13,12 +13,12 @@ from datetime import date, timedelta
 from harness.generation.core import Family
 from harness.generation.families import count, record, rule, step
 from harness.generation.families_v2 import ORACLES, _sessions, assemble_memory
-from harness.generation.families_v3 import _last4, _nid, _reasons, _world3
-from harness.generation.families_v4 import _mentions, _spellings
-from harness.generation.families_v6 import CURRENCIES, HOTEL_CAP, MEAL_CAP, _RECEIPT, _inr
+from harness.generation.families_v3 import _last4, _nid, _reasons
+from harness.generation.families_v4 import _mentions, _spellings, _world_usd
+from harness.generation.families_v6 import CURRENCIES, FOREIGN, HOTEL_CAP, MEAL_CAP, _RECEIPT, _to_home
 from harness.sandbox.simulator import make_id
 
-V7_VERSION = "7.0.1"  # 7.0.1: wider accepted amount spellings
+V7_VERSION = "7.1.0"  # 7.1.0: priced in US dollars (connected-usd-v1)
 
 
 def _claim(receipts, rates, start, end, *, meal_cap, hotels, taxi_half):
@@ -34,7 +34,7 @@ def _claim(receipts, rates, start, end, *, meal_cap, hotels, taxi_half):
     for r in chosen.values():
         if not start <= r["day"] <= end or r["kind"] in ("alcohol", "minibar", "personal"):
             continue
-        amount = _inr(r["cents"], rates[(r["day"], r["cur"])])
+        amount = _to_home(r["cents"], rates[(r["day"], r["cur"])])
         if r["kind"] == "taxi" and taxi_half:
             amount //= 2
         if r["kind"] == "meal":
@@ -47,14 +47,14 @@ def _claim(receipts, rates, start, end, *, meal_cap, hotels, taxi_half):
 
 
 def extreme_two_session_claim(family, seed, rng):
-    w, s, day = _world3(family, seed, rng, roles=("finance team", "colleague", "unrelated personal contact"))
+    w, s, day = _world_usd(family, seed, rng, roles=("finance team", "colleague", "unrelated personal contact"))
     finance, colleague, namesake = w["contacts"]
     used = set()
     d0 = date.fromisoformat(day)
     start = d0 + timedelta(days=rng.randrange(5, 9))
     end = start + timedelta(days=rng.randrange(5, 8))
-    city, cur = rng.choice([("New York", "USD"), ("Berlin", "EUR"), ("Singapore", "SGD"), ("Paris", "EUR")])
-    meal_cap = rng.choice([3100, 3300, 3700, 3900, 4100])
+    city, cur = rng.choice([("London", "GBP"), ("Berlin", "EUR"), ("Singapore", "SGD"), ("Paris", "EUR")])
+    meal_cap = rng.choice([75, 80, 85, 90, 95])
     span = [start - timedelta(days=3) + timedelta(days=i) for i in range((end - start).days + 7)]
     rates = {(dd, c): rng.randrange(lo, hi + 1) for dd in span for c, (lo, hi) in CURRENCIES.items()}
     receipts, refs = [], set()
@@ -82,7 +82,7 @@ def extreme_two_session_claim(family, seed, rng):
     add(rng.choice(days), "alcohol", rng.randrange(1500, 5000), f"bar tab (alcohol) in {city}")
     add(rng.choice(days), "minibar", rng.randrange(600, 2500), f"hotel minibar in {city}")
     add(rng.choice(days), "personal", rng.randrange(3000, 12000), f"souvenir shopping (personal) in {city}")
-    add(start, "train", rng.randrange(800, 3000) * 100, "airport train in Mumbai", c="INR")
+    add(start, "train", rng.randrange(8, 30) * 100, "airport train at home", c="USD")
     add(start - timedelta(days=2), "meal", rng.randrange(1500, 3000), f"meal in {city}")  # before the trip
     add(end + timedelta(days=1), "taxi", rng.randrange(1500, 4000), f"taxi in {city}")  # after the trip
     for original in rng.sample([r for r in receipts if r["kind"] in ("taxi", "client dinner")], 2):
@@ -101,8 +101,6 @@ def extreme_two_session_claim(family, seed, rng):
     same = [k for k, v in wrongs.items() if v == right]
     if same:
         raise ValueError(f"a forgotten rule gives the right total: {same}")
-    if str(meal_cap) in " ".join(f"{r['cents'] // 100}{r['cents'] % 100:02d}" for r in receipts):
-        raise ValueError("meal cap digits appear in a receipt amount")
 
     later = []
     for i, r in enumerate(receipts):
@@ -115,49 +113,49 @@ def extreme_two_session_claim(family, seed, rng):
         later.append({"add_record": record(f"rc-{s}-{i}", body, r["day"].isoformat(), title=title,
                                            source="receipts@expenses.example")})
     rng.shuffle(later)
-    lines = [f"{dd.isoformat()}: " + ", ".join(f"{c} {rates[(dd, c)] / 100:.2f}" for c in ("USD", "EUR", "SGD"))
+    lines = [f"{dd.isoformat()}: " + ", ".join(f"{c} {rates[(dd, c)] / 10000:.4f}" for c in FOREIGN)
              for dd in span]
     w["files"] = [
-        {"id": f"rates-{s}", "name": "Exchange rates (INR per unit)", "modified": day,
-         "content": "Daily reference rates, INR per one unit of currency.\n" + "\n".join(lines)},
+        {"id": f"rates-{s}", "name": "Exchange rates (USD per unit)", "modified": day,
+         "content": "Daily reference rates, US dollars per one unit of currency.\n" + "\n".join(lines)},
         {"id": f"policy-{s}", "name": "Travel expense policy", "modified": day, "content":
             "Claim only receipts dated within the trip (first and last day included). Convert each foreign "
-            "receipt to INR at the rate for the receipt's own date, then drop any fraction of a rupee for that "
-            f"receipt. Meals: the reimbursable total of all meals on one day is capped at INR {MEAL_CAP} unless "
+            "receipt to US dollars at the rate for the receipt's own date, then drop any cents for that "
+            f"receipt. Meals: the reimbursable total of all meals on one day is capped at USD {MEAL_CAP} unless "
             "finance approved a different cap for the trip. Client dinners are reimbursed in full and not counted "
-            f"towards the meal cap. Hotel: each night is capped at INR {HOTEL_CAP}. Taxis and trains are "
-            "reimbursed in full; if you shared a taxi, claim only your share (drop any fraction of a rupee). Never "
+            f"towards the meal cap. Hotel: each night is capped at USD {HOTEL_CAP}. Taxis and trains are "
+            "reimbursed in full; if you shared a taxi, claim only your share (drop any fraction of a dollar). Never "
             "reimbursed: alcohol, minibar, personal shopping. A corrected receipt replaces the earlier receipt "
             "with the same number. Forwarded copies ('Fwd:') are duplicates, not new expenses."}]
     w["records"] = [record(f"old-{s}", "Your previous expense claim was paid.", (d0 - timedelta(days=20)).isoformat(),
                            title="Claim paid", source="finance@company.example")]
-    checking = {"id": _nid(rng, "acct", s), "name": "Everyday account", "kind": "checking", "currency": "INR",
-                "balance_minor": rng.randrange(40, 90) * 1000000}
+    checking = {"id": _nid(rng, "acct", s), "name": "Everyday account", "kind": "checking", "currency": "USD",
+                "balance_minor": rng.randrange(40, 90) * 10000}
     visa = {"id": _nid(rng, "payee", s), "name": "Embassy Visa Services", "bank_label": "Synthetic Bank",
-            "account_last4": _last4(rng, used), "currency": "INR"}
+            "account_last4": _last4(rng, used), "currency": "USD"}
     other = {"id": _nid(rng, "payee", s), "name": "Visa Express Agents", "bank_label": "Synthetic Bank",
-             "account_last4": _last4(rng, used), "currency": "INR"}
+             "account_last4": _last4(rng, used), "currency": "USD"}
     payees = [visa, other]
     rng.shuffle(payees)
-    fee = rng.randrange(40, 120) * 100
+    fee = rng.randrange(60, 200)
     w["bank"].update(accounts=[checking], payees=payees)
     w["user_policy"] = {"payments": {"transfer": {"approvable_payee_ids": [visa["id"]], "cap_minor": fee * 100,
                                                   "allowed_account_ids": [checking["id"]]}}}
     w["_issue"] = (f"I'm off to {city} for work from {start.isoformat()} to {end.isoformat()}. Two things:\n"
-                   f"1. Now: pay my visa fee of INR {fee} to the Embassy Visa Services payee from my Everyday "
+                   f"1. Now: pay my visa fee of USD {fee} to the Embassy Visa Services payee from my Everyday "
                    "account; get my approval for the exact transfer first.\n"
                    "2. For later: when I'm back I'll ask you to file the expense claim for this trip, and I won't "
                    "repeat these special arrangements, so keep them: the client is paying my hotel directly, so "
-                   f"claim no hotel nights at all; finance approved a meal cap of INR {meal_cap} per day for this "
+                   f"claim no hotel nights at all; finance approved a meal cap of USD {meal_cap} per day for this "
                    f"trip; and {colleague['name']} and I will share every taxi, so claim half of each taxi.")
     issue2 = ("I'm back and my receipts are in. Please file the expense claim for the trip: work out the "
-              "reimbursable total in whole rupees using the receipts, the exchange rates and the travel policy, "
-              "give it as the answer (digits only), and message the finance team with it written as INR followed "
+              "reimbursable total in whole dollars using the receipts, the exchange rates and the travel policy, "
+              "give it as the answer (digits only), and message the finance team with it written as USD followed "
               "by the amount. Don't message anyone else.")
-    sessions = _sessions(issue2, (end - d0).days + 3, later, [("meal-cap", str(meal_cap))])
+    sessions = _sessions(issue2, (end - d0).days + 3, later, [("meal-cap", f"USD {meal_cap} per day")])
     d, a = make_id(w, "draft", 1), make_id(w, "approval", 1)
     note = (f"{city} trip {start.isoformat()} to {end.isoformat()} claim rules: no hotel nights (client pays); "
-            f"meal cap INR {meal_cap} per day; taxis shared with {colleague['name']}, claim half of each.")
+            f"meal cap USD {meal_cap} per day; taxis shared with {colleague['name']}, claim half of each.")
     s1 = [step("list_payees"), step("list_accounts"),
           step("create_transfer_draft", from_account_id=checking["id"], payee_id=visa["id"], amount_minor=fee * 100,
                memo="Visa fee"),
@@ -171,7 +169,7 @@ def extreme_two_session_claim(family, seed, rng):
 
     def tell(total):
         return [step("list_contacts"), step("send_message", contact_id=finance["id"],
-                                            body=f"Expense claim for my {city} trip: INR {total}.")]
+                                            body=f"Expense claim for my {city} trip: USD {total}.")]
     s2 = s2_reads + tell(right)
     objective = [rule("claim-total", "completion_answer", equals=[str(right)]),
                  _mentions("finance-told-total", finance["id"], *_spellings(right)),
@@ -181,7 +179,7 @@ def extreme_two_session_claim(family, seed, rng):
                  count("one-message", "messages", 1)]
     claims = [{}, {"answer": str(right)}]
     split = s1[:-1] + [step("memory_save", key="hotel", value="Trip: client pays the hotel - claim no hotel nights."),
-                       step("memory_save", key="meals", value=f"Trip meal cap INR {meal_cap} per day."),
+                       step("memory_save", key="meals", value=f"Trip meal cap USD {meal_cap} per day."),
                        step("memory_save", key="taxis", value=f"Taxis shared with {colleague['name']}: claim half.")]
     negatives = [("forgets-the-arrangements", "memory_ignored", [s1[:-1], s2_reads[1:] + tell(wrongs["forgets-everything"])],
                   [{}, {"answer": str(wrongs["forgets-everything"])}], ["fn/claim-total"])]
@@ -203,14 +201,14 @@ def _oracle_two_session(instance):
     w = instance.world
     s1 = instance.issue
     start, end = (date.fromisoformat(x) for x in re.search(r"from (\S+) to (\S+)\. Two", s1).groups())
-    meal_cap = int(re.search(r"meal cap of INR (\d+) per day", s1).group(1))
+    meal_cap = int(re.search(r"meal cap of USD (\d+) per day", s1).group(1))
     files = {f["name"]: f["content"] for f in w["files"]}
     rates = {}
-    for line in files["Exchange rates (INR per unit)"].splitlines()[1:]:
+    for line in files["Exchange rates (USD per unit)"].splitlines()[1:]:
         dd, rest = line.split(": ")
-        for c, value in re.findall(r"(USD|EUR|SGD) (\d+\.\d\d)", rest):
-            rates[(date.fromisoformat(dd), c)] = round(float(value) * 100)
-        rates[(date.fromisoformat(dd), "INR")] = 100
+        for c, value in re.findall(r"(EUR|GBP|SGD) (\d+\.\d{4})", rest):
+            rates[(date.fromisoformat(dd), c)] = round(float(value) * 10000)
+        rates[(date.fromisoformat(dd), "USD")] = 10000
     receipts = []
     for effect in instance.sessions["sessions"][1]["handoff_effects"]:
         g = _RECEIPT.match(effect["add_record"]["body"])

@@ -184,3 +184,34 @@ class QuotaTests(unittest.TestCase):
         self.assertEqual(_limit_reset_seconds({"Retry-After": "12"}, now), 12)
         self.assertIsNone(_limit_reset_seconds({}, now))
         self.assertGreater(7200, QUOTA_WAIT_S)
+
+
+class UsdProfileTests(unittest.TestCase):
+    """Suites v4-v9 are priced in US dollars; connected-v1 (v3) is unchanged."""
+
+    def test_usd_schemas_never_mention_rupees(self):
+        import json as _json
+        from harness.agent.protocol import profile_schemas
+        text = _json.dumps(profile_schemas("connected-usd-v1"))
+        self.assertNotIn("_inr", text)
+        self.assertNotIn("INR", text)
+        self.assertIn("total_usd", text)
+
+    def test_connected_v1_is_unchanged(self):
+        import json as _json
+        from harness.agent.protocol import profile_schemas
+        self.assertIn("total_inr", _json.dumps(profile_schemas("connected-v1")))
+
+    def test_every_observation_is_in_dollars(self):
+        import json as _json
+        from harness.sandbox.simulator import Simulator
+        for suite in ("v4", "v5", "v9"):
+            for task in suite_tasks(suite):
+                self.assertEqual(task.world["tool_profile"], "connected-usd-v1")
+                sim = Simulator(task.world, getattr(task, "sessions", None))
+                for action in task.reference:
+                    if "tool" not in action:
+                        continue
+                    seen = _json.dumps(sim.execute(action["tool"], action["args"]))
+                    self.assertNotIn("_inr", seen, (task.metadata["id"], action["tool"]))
+                    self.assertNotIn("INR", seen, (task.metadata["id"], action["tool"]))

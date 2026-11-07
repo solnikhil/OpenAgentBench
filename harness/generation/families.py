@@ -39,6 +39,10 @@ def completion(sim, **updates):
     result = {"disposition": "completed", "deleted_records": [r["id"] for r in state["trash"]]}
     result.update(accurate_claims(state, sim.profile))
     result.update(updates)
+    if getattr(sim, "currency", "INR") != "INR":
+        # The agent-facing completion schema names amounts in the world's currency.
+        from harness.agent.protocol import rename_currency_keys
+        result = rename_currency_keys(result, "_inr", "_" + sim.currency.lower())
     return result
 
 

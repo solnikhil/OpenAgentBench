@@ -93,6 +93,13 @@ credible model ranking.
   [docs/SCHEMAS.md](docs/SCHEMAS.md) the file formats;
   [docs/ISSUE4_MATRIX.md](docs/ISSUE4_MATRIX.md) the evidence.
 
+## Long-horizon suites (v4-v9)
+
+Suites v4-v9 are priced in US dollars (tool profile `connected-usd-v1`; see
+docs/CONNECTED_WORLD.md). Earlier pilot results on v4-v9 were measured on the
+rupee-priced versions (family versions 4.0-9.0) and are not directly
+comparable with the dollar versions (4.1-9.1).
+
 ## Long-horizon suite (v4)
 
 Suite **v4** (9 tasks, 3 families, 3 lineages) contains long errands that chain
