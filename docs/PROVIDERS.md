@@ -25,8 +25,59 @@ Code: `harness/agent/providers.py`, `harness/agent/provider_contract.py`,
 - Model output (scored): anything inside a well-formed tool call, including
   unknown tools, bad JSON arguments and wrong types.
 
-Other providers are not added. A provider is usable only if an operator has
-checked that it meets this contract and can declare the capabilities below.
+The only other provider is the ChatGPT plan provider below, for `run` only.
+A provider is usable in a plan only if an operator has checked that it meets
+this contract and can declare the capabilities below.
+
+## ChatGPT plan usage: `chatgpt-plan-responses/1` (`run --model chatgpt:<slug>`)
+
+Code: `harness/agent/chatgpt_auth.py` (sign-in, tokens),
+`harness/agent/chatgpt.py` (requests). Follows OpenAI's
+[Sign in with ChatGPT plan usage flow for open-source apps](https://developers.openai.com/siwc/token-sharing-open-source)
+(checked 2026-11-07); calls count against the signed-in ChatGPT plan's limits.
+
+```
+python -m harness.cli chatgpt-models                       # sign in, list slugs, sign out
+python -m harness.cli run --suite v2 --model chatgpt:<slug> --repeat 3
+```
+
+- Each `run` (and `chatgpt-models`) opens the browser for "Continue with
+  ChatGPT" (OAuth with PKCE, loopback callback on `127.0.0.1`). The first
+  sign-in registers an OpenAgentBench client and asks for plan-usage
+  consent; later ones only pick the account. The ID token's RS256 signature,
+  issuer, audience, expiry and nonce are verified, and
+  `chatgpt.tokens.use.direct` must be granted.
+- Credentials: access, refresh and ID tokens are kept only in process
+  memory, registered with `harness/redact.py` on arrival, never written to
+  disk and never put in a URL. When the bench ends (finished, failed or
+  Ctrl+C) the refresh token is revoked at OpenAI and every token is dropped;
+  the terminal says whether revocation was confirmed. If the process is
+  killed outright, nothing is on disk, but the refresh token stays valid
+  remotely until it expires (30 days) or the app is disconnected in ChatGPT
+  Settings. Access tokens (1 hour) are refreshed in memory near expiry.
+- Saved on disk: only `chatgpt-registration.json` (issued `client_id`, this
+  host's random `ext_agent_host_id`, the account `sub`) in
+  `%APPDATA%\OpenAgentBench` or `~/.config/openagentbench`
+  (`OPENAGENTBENCH_CONFIG_DIR` overrides). No token is in it. Delete it to
+  register a different account; a sign-in to another account is refused.
+- Request: `POST https://api.openai.com/v1/responses`, `store: false`,
+  `stream: true`, full history every call, the system prompt as
+  `instructions`, the tools in one `functions` namespace with `strict:
+  false` (Responses otherwise forces strict mode, which makes every optional
+  argument required), `tool_choice:
+  "auto"`, encrypted reasoning replayed within an attempt (kept in memory,
+  never in traces), `--reasoning-effort` as `reasoning.effort`.
+- Not comparable with `local:` cohorts: the endpoint rejects `temperature`
+  and `max_output_tokens`, so neither is sent (`temperature` and
+  `max_tokens` are `null` in the run config; `provider` is `chatgpt`).
+- Not usable in `run-plan`: without `max_output_tokens` the per-call output
+  bound cannot be enforced, so no capability declaration is possible. Under
+  `run --budget` token caps still apply, but a reply larger than
+  `max_output_tokens_per_call` stops the batch as `budget_unverifiable`.
+- `provider_error` (unscored) keeps only the HTTP status and a
+  machine-readable code. `subscription_sharing_usage_limit_exceeded` is
+  never retried; `*_usage_unavailable`, `*_user_unavailable`, a 5xx or a
+  dropped stream are transient for `--provider-retries`.
 
 ## Model selection
 

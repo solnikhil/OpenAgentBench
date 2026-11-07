@@ -354,7 +354,7 @@ def ledger_for(budget_path, pricing_path, model, ledger_path, resume=False):
     price, version = None, None
     if pricing_path is not None:
         pricing = load_pricing_file(pricing_path)
-        name = model.removeprefix("local:")
+        name = model.split(":", 1)[1] if model.startswith(("local:", "chatgpt:")) else model
         if name not in pricing["models"]:
             raise BudgetDefinitionError(f"pricing file lists no price for {name!r}")
         price, version = pricing["models"][name], pricing["pricing_version"]

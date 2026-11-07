@@ -153,8 +153,8 @@ def run_config(provider, model=None, max_steps=None, timeout=None, profile=CORE_
     describe = getattr(provider, "describe", None)
     if callable(describe):
         described = describe()
-    if isinstance(model, str) and model.startswith("local:"):
-        model = model.removeprefix("local:")
+    if isinstance(model, str) and model.startswith(("local:", "chatgpt:")):
+        model = model.split(":", 1)[1]
     config = {key: None for key in CONFIG_KEYS}
     config.update({k: v for k, v in described.items() if k in CONFIG_KEYS})
     config.update({
@@ -274,6 +274,8 @@ def _resolve_provider(task, model, base_url, surface="api"):
         return ReferenceProvider(task.reference)
     if model.startswith("local:"):
         return LocalProvider(model.removeprefix("local:"), base_url)
+    if model.startswith("chatgpt:"):
+        raise ValueError("chatgpt:<model> needs a signed-in ChatGPTSession provider (run it through the CLI)")
     raise ValueError("Use mock:reference or local:<model-name>")
 
 

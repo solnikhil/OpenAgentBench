@@ -134,8 +134,8 @@ def main(argv=None):
                            help="Re-send a request that failed transiently (HTTP 429/5xx, dropped connection) "
                                 "up to N times with backoff; each failure is charged to the budget.")
             p.add_argument("--reasoning-effort", choices=["low", "medium", "high"],
-                           help="Ask the endpoint for model reasoning (OpenRouter 'reasoning' field); "
-                                "recorded in the run config.")
+                           help="Ask the endpoint for model reasoning (OpenRouter 'reasoning' field; "
+                                "Responses reasoning.effort for chatgpt: models); recorded in the run config.")
             p.add_argument("--show", action="store_true",
                            help="Print the prompt, model reasoning and replies, tool calls, tool results "
                                 "and the grade live on stderr (display only; the run is unchanged).")
@@ -195,6 +195,8 @@ def main(argv=None):
     p.add_argument("--min-free-gb", type=float, default=2)
     p.add_argument("--quick", action="store_true", help="Skip the reference replay leakage audit.")
     p.add_argument("--out", type=Path)
+    commands.add_parser("chatgpt-models", help="Sign in with ChatGPT, list the plan's model slugs for "
+                                               "run --model chatgpt:<slug>, then revoke the session.")
     p = commands.add_parser("artifacts", help="List, prune, export, delete, back up or restore run artifacts.")
     p.add_argument("action", choices=["list", "prune", "delete", "backup", "restore"])
     p.add_argument("--root", type=Path, default=Path("runs"))
@@ -244,6 +246,17 @@ def main(argv=None):
             batches.write_json_atomic(args.out, result)
         print(json.dumps(result))
         return 0 if result["ok"] else 1
+    if args.command == "chatgpt-models":
+        from harness.agent.chatgpt_auth import AuthError, ChatGPTSession
+        try:
+            with ChatGPTSession() as session:
+                models = session.models()
+        except AuthError as exc:
+            parser.error(f"ChatGPT: {exc}")
+        except KeyboardInterrupt:
+            return 130
+        print(json.dumps({"models": models}))
+        return 0
     if args.command == "artifacts":
         from harness import artifacts
         try:
@@ -378,8 +391,13 @@ def main(argv=None):
             parser.error("provider-retries must be between 0 and 10")
         if args.repeat < 1 or args.timeout <= 0 or (args.max_steps is not None and args.max_steps < 1):
             parser.error("repeat, timeout and max-steps must be positive")
-        if not (args.model == "mock:reference" or args.model.startswith("local:")):
-            parser.error("model must be mock:reference or local:<model-name>")
+        chatgpt = args.model.startswith("chatgpt:")
+        if not (args.model == "mock:reference" or args.model.startswith("local:") or chatgpt):
+            parser.error("model must be mock:reference, local:<model-name> or chatgpt:<model-slug>")
+        if chatgpt and not args.model.removeprefix("chatgpt:").strip():
+            parser.error("chatgpt:<model-slug> needs a model slug (list them with chatgpt-models)")
+        if chatgpt and args.base_url is not None:
+            parser.error("--base-url does not apply to chatgpt: models (they use the ChatGPT plan endpoint)")
         if args.task:
             tasks = [t for t in tasks if t.metadata["id"] == args.task]
         if not tasks:
@@ -416,7 +434,13 @@ def main(argv=None):
         if args.reasoning_effort is not None and args.model == "mock:reference":
             parser.error("--reasoning-effort applies to model endpoints, not mock:reference")
 
+        chatgpt_session = None
+
         def provider_for():
+            if chatgpt:
+                from harness.agent.chatgpt import ChatGPTProvider
+                return ChatGPTProvider(args.model.removeprefix("chatgpt:"), chatgpt_session,
+                                       reasoning_effort=args.reasoning_effort)
             if ledger is None and args.reasoning_effort is None:
                 return None
             from harness.agent.providers import MAX_TOKENS, LocalProvider
@@ -456,6 +480,14 @@ def main(argv=None):
             failed.append(record["status"] in {"harness_error", "provider_error", "crashed",
                                                "budget_stopped", "budget_unverifiable"})
 
+        if chatgpt:
+            from harness.agent.chatgpt_auth import AuthError, ChatGPTSession
+            try:
+                chatgpt_session = ChatGPTSession().sign_in()
+            except AuthError as exc:
+                parser.error(f"ChatGPT sign-in failed: {exc}")
+            except KeyboardInterrupt:
+                return 130
         try:
             batch = batches.run_batch(tasks, args.model, args.output_dir, args.suite, args.repeat,
                                       attempt, on_result=on_result, batch_id=batch_id,
@@ -467,6 +499,10 @@ def main(argv=None):
         except KeyboardInterrupt:
             print(json.dumps({"batch": "interrupted"}), flush=True)
             return 130
+        finally:
+            # The bench is over (finished, failed or interrupted): revoke and forget the tokens.
+            if chatgpt_session is not None:
+                chatgpt_session.close()
         batch_file = args.resume or args.output_dir / batch["batch_id"] / "batch.json"
         print(json.dumps({"batch_id": batch["batch_id"], "status": batch["status"],
                           "batch_file": str(batch_file),
