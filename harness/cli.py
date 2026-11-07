@@ -128,6 +128,21 @@ def main(argv=None):
             p.add_argument("--surface", choices=["api", "browser"], default="api",
                            help="api: tool calls; browser: browser/1 websites in an isolated sandbox "
                                 "(connected-v1 suites only; refused when containment fails).")
+            p.add_argument("--call-timeout", type=float, default=120, metavar="SECONDS",
+                           help="Cap on one model request (default 120); raise it for slow local models.")
+            p.add_argument("--provider-retries", type=int, default=0, metavar="N",
+                           help="Re-send a request that failed transiently (HTTP 429/5xx, dropped connection) "
+                                "up to N times with backoff; each failure is charged to the budget.")
+            p.add_argument("--reasoning-effort", choices=["low", "medium", "high"],
+                           help="Ask the endpoint for model reasoning (OpenRouter 'reasoning' field); "
+                                "recorded in the run config.")
+            p.add_argument("--show", action="store_true",
+                           help="Print the prompt, model reasoning and replies, tool calls, tool results "
+                                "and the grade live on stderr (display only; the run is unchanged).")
+            p.add_argument("--show-tools", action="store_true",
+                           help="With --show, print the full tool schemas sent to the model.")
+            p.add_argument("--show-max-chars", type=int, default=1500, metavar="N",
+                           help="With --show, truncate each reply or tool result to N characters (0: no limit).")
     p = commands.add_parser("rerun", help="Deterministically replay a recording.")
     p.add_argument("--recording", type=Path, required=True)
     p.add_argument("--suite")
@@ -357,6 +372,10 @@ def main(argv=None):
             valid = bool(tasks) and validate_tasks(tasks, check_cheats=not args.no_cheats)
             manifest_ok = check_manifest(args.suite, tasks)
             return 0 if valid and manifest_ok else 1
+        if args.call_timeout <= 0:
+            parser.error("call-timeout must be positive")
+        if not 0 <= args.provider_retries <= 10:
+            parser.error("provider-retries must be between 0 and 10")
         if args.repeat < 1 or args.timeout <= 0 or (args.max_steps is not None and args.max_steps < 1):
             parser.error("repeat, timeout and max-steps must be positive")
         if not (args.model == "mock:reference" or args.model.startswith("local:")):
@@ -394,14 +413,25 @@ def main(argv=None):
         elif args.resume is not None and (args.resume.parent / "budget.json").exists():
             parser.error("this batch ran under a budget; resume it with the same --budget and --pricing")
 
+        if args.reasoning_effort is not None and args.model == "mock:reference":
+            parser.error("--reasoning-effort applies to model endpoints, not mock:reference")
+
         def provider_for():
-            if ledger is None:
+            if ledger is None and args.reasoning_effort is None:
                 return None
-            from harness.agent.providers import LocalProvider
+            from harness.agent.providers import MAX_TOKENS, LocalProvider
             return LocalProvider(args.model.removeprefix("local:"), args.base_url,
-                                 max_tokens=ledger.max_output_tokens)
+                                 max_tokens=ledger.max_output_tokens if ledger else MAX_TOKENS,
+                                 reasoning_effort=args.reasoning_effort)
+
+        observer = None
+        if args.show:
+            from harness.live import LiveView
+            observer = LiveView(max_chars=args.show_max_chars, show_tools=args.show_tools)
 
         def attempt(task, model, output_dir, **batch_kwargs):
+            if observer is not None:
+                observer.sent = observer.step = 0
             if args.record is not None:
                 # repeat_index is 0-based everywhere: summary, batch.json and
                 # the recording file name <task_id>-r<repeat_index>.recording.json.
@@ -411,10 +441,13 @@ def main(argv=None):
                     batch_id=batch_kwargs.get("batch_id"),
                     planned_repeats=batch_kwargs.get("planned_repeats"),
                     suite_manifest_sha256=batch_kwargs.get("suite_manifest_sha256"),
-                    provider=provider_for(), budget=ledger, surface=args.surface, framing=args.framing)
+                    provider=provider_for(), budget=ledger, surface=args.surface, framing=args.framing,
+                    observer=observer, call_timeout=args.call_timeout,
+                    provider_retries=args.provider_retries)
             return run(task, model, output_dir, args.base_url, args.max_steps, args.timeout,
                        provider=provider_for(), budget=ledger, surface=args.surface, framing=args.framing,
-                       **batches.supported_kwargs(run, batch_kwargs))
+                       observer=observer, call_timeout=args.call_timeout,
+                       provider_retries=args.provider_retries, **batches.supported_kwargs(run, batch_kwargs))
 
         failed = []
 

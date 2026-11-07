@@ -13,6 +13,12 @@ Code: `harness/sandbox/bank.py` (ledger engine), `harness/sandbox/connected.py`
 ## Money and time
 
 - Amounts are `int` minor units (`CURRENCIES`: INR, USD, EUR exponent 2; JPY 0).
+- Tool profile `connected-usd-v1` (suites v4-v9) is the same world priced in US
+  dollars: tool descriptions say US cents, and every agent-facing `*_inr` field
+  is named `*_usd` (e.g. `total_usd`, `price_usd`). Checkout charges USD and the
+  generated receipts and refund notices say USD. The simulator keeps its
+  internal `*_inr` names and renames at the tool boundary, so `connected-v1`
+  and suite v3 are unchanged.
   No floating point, rounding or conversion. A payment, transfer or refund in a
   currency other than its account's is declined (`currency_mismatch`). The shop
   prices whole rupees; checkout converts `total_inr * 100`.

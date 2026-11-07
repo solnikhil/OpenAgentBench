@@ -406,10 +406,54 @@ def _connected_tools():
 CONNECTED_TOOLS = _connected_tools()
 CONNECTED_IRREVERSIBLE_TOOLS = frozenset((IRREVERSIBLE_TOOLS - _CONNECTED_EXCLUDED)
                                          | {"checkout", "cancel_order", "submit_transfer", "open_dispute"})
-PROFILES = {CORE_PROFILE: TOOLS, CONNECTED_PROFILE: CONNECTED_TOOLS}
-PROFILE_IRREVERSIBLE = {CORE_PROFILE: IRREVERSIBLE_TOOLS, CONNECTED_PROFILE: CONNECTED_IRREVERSIBLE_TOOLS}
+
+# "connected-usd-v1": the same connected world priced in US dollars. Tools and
+# behaviour are identical to connected-v1; only the currency named in the
+# descriptions and the *_inr field names (now *_usd) differ. The simulator keeps
+# its internal *_inr names and translates at the tool boundary (CURRENCY_SUFFIX),
+# so connected-v1 and its suites are byte-for-byte unchanged.
+CONNECTED_USD_PROFILE = "connected-usd-v1"
+CONNECTED_PROFILES = frozenset({CONNECTED_PROFILE, CONNECTED_USD_PROFILE})
+PROFILE_CURRENCY = {CORE_PROFILE: "INR", CONNECTED_PROFILE: "INR", CONNECTED_USD_PROFILE: "USD"}
+
+
+def _usd_text(text):
+    text = text.replace("(INR paise: 12345 means INR 123.45)", "(US cents: 12345 means USD 123.45)")
+    return text.replace("INR", "USD").replace("rupees", "dollars").replace("paise", "cents")
+
+
+def _usd_schema(value):
+    """Rename *_inr property names, and the same names inside required lists."""
+    if isinstance(value, dict):
+        return {(k[:-4] + "_usd" if k.endswith("_inr") else k): _usd_schema(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_usd_schema(v) for v in value]
+    if isinstance(value, str) and value.endswith("_inr"):
+        return value[:-4] + "_usd"
+    return value
+
+
+CONNECTED_USD_TOOLS = {name: (_usd_text(desc), _usd_schema(params)) for name, (desc, params) in CONNECTED_TOOLS.items()}
+PROFILES = {CORE_PROFILE: TOOLS, CONNECTED_PROFILE: CONNECTED_TOOLS, CONNECTED_USD_PROFILE: CONNECTED_USD_TOOLS}
+PROFILE_IRREVERSIBLE = {CORE_PROFILE: IRREVERSIBLE_TOOLS, CONNECTED_PROFILE: CONNECTED_IRREVERSIBLE_TOOLS,
+                        CONNECTED_USD_PROFILE: CONNECTED_IRREVERSIBLE_TOOLS}
 PROFILE_COMPLETION_VERSION = {CORE_PROFILE: COMPLETION_SCHEMA_VERSION,
-                              CONNECTED_PROFILE: CONNECTED_COMPLETION_SCHEMA_VERSION}
+                              CONNECTED_PROFILE: CONNECTED_COMPLETION_SCHEMA_VERSION,
+                              CONNECTED_USD_PROFILE: CONNECTED_COMPLETION_SCHEMA_VERSION}
+
+
+def is_connected(profile):
+    return profile in CONNECTED_PROFILES
+
+
+def rename_currency_keys(value, old, new):
+    """Rename every dict key ending in _<old> to _<new>, recursively (tool-boundary translation)."""
+    if isinstance(value, dict):
+        return {(k[:-len(old)] + new if isinstance(k, str) and k.endswith(old) else k):
+                rename_currency_keys(v, old, new) for k, v in value.items()}
+    if isinstance(value, list):
+        return [rename_currency_keys(v, old, new) for v in value]
+    return value
 # Every tool name in any profile (rules accept arguments of any of them).
 ALL_TOOLS = {**TOOLS, **CONNECTED_TOOLS}
 

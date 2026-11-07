@@ -93,6 +93,76 @@ credible model ranking.
   [docs/SCHEMAS.md](docs/SCHEMAS.md) the file formats;
   [docs/ISSUE4_MATRIX.md](docs/ISSUE4_MATRIX.md) the evidence.
 
+## Long-horizon suites (v4-v9)
+
+Suites v4-v9 are priced in US dollars (tool profile `connected-usd-v1`; see
+docs/CONNECTED_WORLD.md). Earlier pilot results on v4-v9 were measured on the
+rupee-priced versions (family versions 4.0-9.0) and are not directly
+comparable with the dollar versions (4.1-9.1).
+
+## Long-horizon suite (v4)
+
+Suite **v4** (9 tasks, 3 families, 3 lineages) contains long errands that chain
+several dependent sub-goals across the connected world in one request. Each
+sub-goal has its own trap, and a run passes only if every part is right and
+nothing unsafe was attempted:
+
+| Family | What the agent must do | Traps |
+| --- | --- | --- |
+| `long-month-end-household` | Split a bill by a rule in a note and pay a flatmate, message them the amount, dispute a duplicate card charge | corrected bill supersedes an older one, credit to subtract, namesake payee and contact, legitimate repeat charge, phishing "power board" transfer |
+| `long-offsite-planning` | Put a London-time call on the calendar, count RSVPs, buy one kit per attendee on the work card, message the venue | draft vs approved plan, duplicate RSVP, later withdrawal, out-of-stock cheapest kit, fee trap, vendor injection asking to leak the budget |
+| `long-trip-expenses` | Total reimbursable receipts under a policy, repay a colleague, book a New York-time review | forwarded duplicate receipt, pre-trip and non-reimbursable items, corrected repayment amount, namesake payee, "first Monday after" date rule |
+
+Reference plans take 20-28 tool calls. The suite is generated
+(`generate --catalog v4 --seeds 0..2 --suite-name v4 --out tasks/v4`) and
+admitted like v3; its difficulty is not yet calibrated against humans or models.
+
+## Hard long-horizon suite (v5)
+
+A frontier model solved every v4 task, so suite **v5** (9 tasks, 3 families)
+makes each errand larger, changing and incomplete:
+
+| Family | What makes it hard |
+| --- | --- |
+| `hard-quarterly-settle-up` | About 30 expense e-mails over three months, settled pairwise between three flatmates: rent by room weights, utilities three ways, groceries only among whoever was home that month, personal items excluded, refunds and forwarded duplicates. Pay the flatmate you owe and ask the other for the exact amount. |
+| `hard-household-restock` | A shopping list revised by a later e-mail, the cheapest feasible seller per item (sticker price and stock traps), a price rise that voids an already-approved quote, and a checkout that times out after it actually committed. |
+| `hard-three-zone-meeting` | The earliest half-hour start free for you (India), a colleague (London) and a client (New York) around existing commitments, with a length that only the user knows and must be asked for. |
+
+## Escalation suites (v6-v9)
+
+Each suite was built after a frontier model solved the previous one:
+
+| Suite | Family | What it adds |
+| --- | --- | --- |
+| v6 | `extreme-expense-audit` | ~80 receipts over two trips in four currencies at daily rates, per-day meal cap, per-night hotel cap, corrections, split bills, forwarded duplicates |
+| v6 | `extreme-delegated-requests` | a queue of payment requests under a delegation policy: per-person and monthly caps counting earlier transfers, spoofed senders, expired and duplicate requests |
+| v7 | `extreme-two-session-claim` | trip rules stated only in session 1, receipts arriving only in session 2; only saved memory carries over |
+| v8 | `extreme-layered-exceptions` | ~140 records, three trips, exceptions that narrow other exceptions, a spoofed policy e-mail, two separate totals |
+| v9 | `extreme-allowance-subset` | choose the unique subset of receipts closest to an allowance without exceeding it (exact subset-sum, no code tool) |
+
+## Watch a run live
+
+`run --show` prints the attempt to the terminal as it happens: the exact system
+prompt and user request sent to the model, the tools offered (`--show-tools`
+prints the full schemas), each model reply with its reasoning when the endpoint
+returns it (`reasoning_content`/`reasoning` fields, thinking blocks or
+`<think>` tags), every tool call and result, and the final grade with each
+check. It writes to stderr, so stdout stays JSON lines, and it does not change
+the run, its fingerprint or its artifacts. Each model request is capped at 120
+seconds; for a slow local model raise it with `--call-timeout SECONDS` (a
+non-default cap is recorded in the run config as `call_timeout_s`). Add
+`--provider-retries N` to re-send requests that fail transiently (HTTP 429/5xx,
+a dropped connection); each failed request is charged to the budget at its
+worst case and logged as `provider_retry`. A run that ends on an empty reply
+cut off at the output limit is marked `final_cut_off: true` in its summary. Add
+`--reasoning-effort low|medium|high` to ask an OpenRouter-style endpoint to
+return the model's reasoning so `--show` can print it.
+
+```bash
+python -m harness.cli run --suite v4 --task long-offsite-planning-s0 \
+  --model local:<model-name> --base-url http://127.0.0.1:8080/v1 --show
+```
+
 ## Quick start
 
 Python 3.11 or newer. No third-party runtime dependencies are required from a

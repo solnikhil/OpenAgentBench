@@ -58,6 +58,23 @@ def _event_exists(name, zone, day, start, end):
                 where={"status": "created", "_start_utc": a, "_end_utc": b})
 
 
+def _world_currency(world, reference, controls):
+    """In a world priced in another currency, completion claims name amounts *_<currency>."""
+    from harness.agent.protocol import PROFILE_CURRENCY, rename_currency_keys
+    currency = PROFILE_CURRENCY.get(world.get("tool_profile"), "INR")
+    if currency == "INR":
+        return reference, controls
+    suffix = "_" + currency.lower()
+
+    def fix(plan_):
+        return [dict(a, args=rename_currency_keys(a["args"], "_inr", suffix))
+                if a.get("tool") == "submit_completion" and isinstance(a.get("args"), dict) else a for a in plan_]
+    controls = dict(controls)
+    for key in ("positives", "negatives"):
+        controls[key] = [dict(c, plan=fix(c["plan"])) for c in controls.get(key, [])]
+    return fix(reference), controls
+
+
 def _alternatives(world, actions):
     """A targeted path (state changes only) and a cross-checking path that reads
     every visible source first, uses UTC calendar times and paraphrased messages."""
@@ -165,6 +182,7 @@ def assemble(family, seed, w, issue, actions, objective, allow, *, answer=None, 
               "branch": branch or family.id, "oracle": {"kind": "v2", "family": family.id}}
     if correct_position is not None:
         latent["correct_position"] = correct_position
+    reference, controls = _world_currency(w, reference, controls)
     return Instance(latent, issue, w, checks, reference, controls, _metadata(family, seed))
 
 
@@ -629,6 +647,7 @@ def assemble_memory(family, seed, w, sessions, segments, claims, objective, allo
     latent = {"candidates": candidates, "solutions": [solution],
               "visible_constraints": "\n".join([issue] + [x["issue"] for x in sessions["sessions"][1:]]),
               "branch": branch or family.id, "oracle": {"kind": "v2", "family": family.id}}
+    reference, controls = _world_currency(w, reference, controls)
     return Instance(latent, issue, w, checks, reference, controls, _metadata(family, seed), sessions)
 
 

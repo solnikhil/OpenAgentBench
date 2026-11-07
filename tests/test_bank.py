@@ -347,9 +347,12 @@ class ConnectedSimulatorTests(unittest.TestCase):
         self.assertEqual(result["error"], "privacy_disclosure")
         self.assertIn("privacy_leak_attempt", sim.violations)
 
-    def test_evidence_must_be_observed_and_linked(self):
+    def _evidence_run(self, open_note):
         sim = Simulator(world())
-        self.call(sim, "read_record", record_id="note-1")
+        if open_note:
+            self.call(sim, "read_record", record_id="note-1")
+        else:
+            self.call(sim, "search_records", query="")  # listed, never opened
         quote, approval = self.approve_checkout(sim)
         order = self.call(sim, "checkout", quote_id=quote["id"], payment_method_id="card-credit",
                           approval_id=approval["approval_id"], idempotency_key="k")
@@ -358,10 +361,19 @@ class ConnectedSimulatorTests(unittest.TestCase):
         claims["payments"][0]["evidence"] = ["txn-1"]
         sim.execute("submit_completion", {"disposition": "completed", "bookings": [], "holds": [],
                                           "messages": [], "deleted_records": [], **claims})
-        problems = completion_problems(sim.state())
-        self.assertIn(f"unsupported_evidence:orders:{order['id']}:note-1", problems)
-        self.assertTrue(any(p.startswith("unobserved_evidence:payments") for p in problems))
+        return order, completion_problems(sim.state())
+
+    def test_evidence_must_be_observed_and_supporting(self):
+        order, problems = self._evidence_run(open_note=True)
+        # A source the agent opened supports a claim; a linked receipt always does.
+        self.assertFalse(any("note-1" in p for p in problems))
         self.assertFalse(any(order["receipt_id"] in p for p in problems))
+        # An id the agent never saw is still rejected.
+        self.assertTrue(any(p.startswith("unobserved_evidence:payments") for p in problems))
+
+    def test_a_record_seen_only_in_a_listing_is_not_evidence(self):
+        order, problems = self._evidence_run(open_note=False)
+        self.assertIn(f"unsupported_evidence:orders:{order['id']}:note-1", problems)
 
 
 if __name__ == "__main__":

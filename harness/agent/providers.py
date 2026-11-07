@@ -10,7 +10,34 @@ from harness.agent.provider_contract import MAX_RESPONSE_BYTES, PROTOCOL, served
 
 
 class ProviderError(RuntimeError):
-    pass
+    """A failed model request. transient: the same request may succeed if retried
+    (rate limit, server overload, dropped connection), never a model output."""
+    def __init__(self, message="", transient=False):
+        super().__init__(message)
+        self.transient = transient
+
+
+# HTTP statuses worth retrying: request timeout, rate limiting, server-side failures.
+TRANSIENT_HTTP = frozenset({408, 409, 425, 429, 500, 502, 503, 504})
+# A rate limit that resets later than this is a spent quota, not a transient failure.
+QUOTA_WAIT_S = 600
+
+
+def _limit_reset_seconds(headers, now=None):
+    """Seconds until a rate limit resets, from Retry-After or X-RateLimit-Reset; None if absent."""
+    import time
+    if headers is None:
+        return None
+    now = time.time() if now is None else now
+    retry = headers.get("Retry-After")
+    if isinstance(retry, str) and retry.strip().isdigit():
+        return int(retry.strip())
+    reset = headers.get("X-RateLimit-Reset")
+    if isinstance(reset, str) and reset.strip().isdigit():
+        value = int(reset.strip())
+        value = value / 1000 if value > 10 ** 11 else value  # milliseconds or seconds since the epoch
+        return max(0, int(value - now))
+    return None
 
 
 TEMPERATURE = 0
@@ -62,8 +89,13 @@ def parse_chat_completion(body):
 class LocalProvider:
     """Chat Completions adapter (provider_contract.PROTOCOL). No task files or verifier data enter this class."""
     def __init__(self, model, base_url=None, max_tokens=MAX_TOKENS, api_key_env="OPENAGENTBENCH_API_KEY",
-                 served_model_rule="exact-or-dated", accepted_served_models=(), require_served_model=False):
+                 served_model_rule="exact-or-dated", accepted_served_models=(), require_served_model=False,
+                 reasoning_effort=None):
         self.model = model
+        if reasoning_effort not in (None, "low", "medium", "high"):
+            raise ValueError("reasoning_effort must be low, medium or high")
+        # Sent as the OpenRouter-style "reasoning" request field when set.
+        self.reasoning_effort = reasoning_effort
         self.served_model_rule = served_model_rule
         self.accepted_served_models = tuple(accepted_served_models)
         self.require_served_model = require_served_model
@@ -95,6 +127,8 @@ class LocalProvider:
     def complete(self, messages, tools, timeout):
         payload = {"model": self.model, "messages": messages, "tools": tools,
                    "tool_choice": TOOL_CHOICE, "temperature": TEMPERATURE, "max_tokens": self.max_tokens}
+        if self.reasoning_effort is not None:
+            payload["reasoning"] = {"effort": self.reasoning_effort}
         # ensure_ascii (the default) escapes any lone surrogate a model wrote
         # earlier in the conversation, so encoding the request cannot fail.
         key = os.environ.get(self.api_key_env, "local")
@@ -114,10 +148,18 @@ class LocalProvider:
             body = json.loads(raw.decode("utf-8"), parse_constant=_reject_nonfinite)
         except urllib.error.HTTPError as exc:
             # Status code only: provider error bodies may echo request data.
-            raise ProviderError(f"Provider request failed (HTTP {exc.code})") from None
+            wait = _limit_reset_seconds(getattr(exc, "headers", None))
+            if exc.code == 429 and wait is not None and wait > QUOTA_WAIT_S:
+                # A quota that resets far in the future (e.g. a daily cap) is not worth retrying.
+                raise ProviderError(f"Provider request failed (HTTP 429, quota resets in {wait // 60} min)",
+                                    transient=False) from None
+            raise ProviderError(f"Provider request failed (HTTP {exc.code})",
+                                transient=exc.code in TRANSIENT_HTTP) from None
         except _TRANSPORT_ERRORS as exc:
-            # Do not persist headers, keys or provider response bodies.
-            raise ProviderError(f"Provider request failed ({type(exc).__name__})") from None
+            # Do not persist headers, keys or provider response bodies. A broken
+            # connection or timeout is transient; a body that is not JSON is not.
+            transient = isinstance(exc, (OSError, http.client.HTTPException))
+            raise ProviderError(f"Provider request failed ({type(exc).__name__})", transient=transient) from None
         message, usage, served = parse_chat_completion(body)
         # Record only the model name the server reports, not the body.
         if served is not None:
@@ -128,7 +170,12 @@ class LocalProvider:
                                                       self.accepted_served_models):
             # Never score a substitute for an explicitly selected model.
             raise ProviderError("Provider served a different model than the one selected")
-        return message, _usage_subset(usage)
+        tokens = _usage_subset(usage)
+        finish = body["choices"][0].get("finish_reason")
+        if tokens is not None and isinstance(finish, str) and len(finish) <= 40:
+            # Kept so a reply cut off at max_tokens ("length") is visible, not a silent empty answer.
+            tokens["finish_reason"] = finish
+        return message, tokens
 
 
 def _usage_subset(usage):
