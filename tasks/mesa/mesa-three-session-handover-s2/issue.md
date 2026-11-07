@@ -1,0 +1,1 @@
+Session 1: Read my ephemeral chat note in the inbox about my upcoming work trip and save the trip dates and special reimbursement rules to memory (keep notes concise: memory holds at most 2 entries of 120 chars each, and the chat note will disappear after this session).

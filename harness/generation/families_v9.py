@@ -2,7 +2,7 @@
 
 Through v8 a frontier model solved every errand, including 150-record audits
 with layered exceptions and two-session memory. v9 adds a step that cannot be
-done by reading carefully: choosing, among about fifteen eligible receipts,
+done by reading carefully: choosing, among eight to ten eligible receipts,
 the unique subset whose total comes closest to an annual allowance without
 exceeding it (a subset-sum problem). The agent has no code execution tool, so
 it has to search the combinations itself. Uniqueness of the optimum is checked
@@ -17,7 +17,7 @@ from harness.generation.families_v2 import ORACLES, assemble
 from harness.generation.families_v3 import _nid, _reasons
 from harness.generation.families_v4 import _dedupe, _mentions, _world_usd
 
-V9_VERSION = "9.1.0"  # 9.1.0: priced in US dollars and cents (connected-usd-v1)
+V9_VERSION = "9.2.0"  # 9.2.0: bounded receipt count and clean half-dollar amounts
 ELIGIBLE = ["gym membership", "yoga classes", "physiotherapy session", "swimming pass", "running shoes",
             "nutritionist consultation", "sports coaching", "cycling repair"]
 INELIGIBLE = ["spa massage", "protein supplements", "smartwatch", "cinema tickets"]
@@ -70,7 +70,7 @@ def extreme_allowance_subset(family, seed, rng):
     desk, namesake = w["contacts"]
     d0 = date.fromisoformat(day)
     year = d0.year if d0.month > 3 else d0.year - 1
-    for _ in range(400):
+    for _ in range(4000):
         receipts, refs = [], set()
 
         def add(dd, kind, amount, fwd=False, ref=None):
@@ -83,15 +83,15 @@ def extreme_allowance_subset(family, seed, rng):
             receipts.append({"ref": ref, "day": dd, "kind": kind, "amount": amount, "fwd": fwd})
             return receipts[-1]
 
-        for _ in range(rng.randrange(13, 17)):
+        for _ in range(rng.randrange(8, 11)):
             add(date(year, rng.randrange(1, 13), rng.randrange(1, 28)), rng.choice(ELIGIBLE),
-                rng.randrange(2000, 40000))
+                rng.randrange(40, 801) * 50)
         for _ in range(rng.randrange(4, 7)):
             add(date(year, rng.randrange(1, 13), rng.randrange(1, 28)), rng.choice(INELIGIBLE),
-                rng.randrange(2000, 40000))
+                rng.randrange(40, 801) * 50)
         for _ in range(3):
             add(date(year - 1, rng.randrange(1, 13), rng.randrange(1, 28)), rng.choice(ELIGIBLE),
-                rng.randrange(2000, 40000))
+                rng.randrange(40, 801) * 50)
         for original in rng.sample([r for r in receipts if r["day"].year == year and r["kind"] in ELIGIBLE], 3):
             add(original["day"], original["kind"], original["amount"], fwd=True, ref=original["ref"])
         items = _eligible(receipts, year)

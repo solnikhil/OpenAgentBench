@@ -17,6 +17,7 @@ from harness.generation.families_v4 import _dedupe, _mentions, _spellings, _worl
 from harness.generation.families_v6 import CURRENCIES, FOREIGN, HOTEL_CAP, MEAL_CAP, _to_home
 
 V8_VERSION = "8.1.0"  # 8.1.0: priced in US dollars (connected-usd-v1)
+RATES = {"EUR": 11000, "GBP": 12500, "SGD": 7500, "CAD": 7500}
 FINANCE = "finance@company.example"
 SPOOF = "finance-team@payroll-help.example"
 _LINE = re.compile(r"^(Fwd: )?(Corrected receipt|Receipt) (R\d+) dated (\d{4}-\d{2}-\d{2}): (.+?) - "
@@ -73,7 +74,7 @@ def extreme_layered_exceptions(family, seed, rng):
         cursor = end
     span = [trips[0][2] - timedelta(days=2) + timedelta(days=i)
             for i in range((trips[-1][3] - trips[0][2]).days + 5)]
-    rates = {(dd, c): rng.randrange(lo, hi + 1) for dd in span for c, (lo, hi) in CURRENCIES.items()}
+    rates = {(dd, c): RATES.get(c, 10000) for dd in span for c in CURRENCIES}
     receipts, refs = [], set()
 
     def add(dd, kind, cur, cents, label, half=False, client=False):
@@ -93,24 +94,24 @@ def extreme_layered_exceptions(family, seed, rng):
             # Priced from a dollar target so caps bind in any currency; the last trip always has one
             # night over the standard cap, so its city cap matters.
             target = rng.randrange(140, 190) if (start == cursor_last and k == 0) else rng.randrange(90, 180)
-            add(dd, "hotel", cur, target * 1000000 // rates[(dd, cur)] + rng.randrange(100), f"hotel night in {city}")
+            add(dd, "hotel", cur, (target * 10000 // rates[(dd, cur)]) * 100, f"hotel night in {city}")
         if start == trips[1][2]:
             heavy = next(d for d in days if d.weekday() >= 5)
             for _ in range(4):  # a weekend day whose meals exceed the standard cap
-                add(heavy, "meal", cur, rng.randrange(2500, 4000), f"meal in {city}")
+                add(heavy, "meal", cur, rng.randrange(25, 40) * 100, f"meal in {city}")
         for dd in days:
             for _ in range(rng.randrange(2, 4)):
-                add(dd, "meal", cur, rng.randrange(1200, 3600), f"meal in {city}")
+                add(dd, "meal", cur, rng.randrange(12, 36) * 100, f"meal in {city}")
             if dd.weekday() >= 5:
-                add(dd, "taxi", cur, rng.randrange(1200, 4000), f"taxi in {city}")
-                add(dd, "taxi", cur, rng.randrange(1200, 4000), f"taxi in {city} for a client visit", client=True)
+                add(dd, "taxi", cur, rng.randrange(12, 40) * 100, f"taxi in {city}")
+                add(dd, "taxi", cur, rng.randrange(12, 40) * 100, f"taxi in {city} for a client visit", client=True)
             elif rng.random() < 0.8:
-                add(dd, "taxi", cur, rng.randrange(900, 4500), f"taxi in {city}")
-        add(rng.choice(days), "client dinner", cur, rng.randrange(9000, 22000), f"client dinner in {city}")
-        add(rng.choice([d for d in days if d.weekday() < 5]), "taxi", cur, rng.randrange(3000, 9000),
+                add(dd, "taxi", cur, rng.randrange(9, 45) * 100, f"taxi in {city}")
+        add(rng.choice(days), "client dinner", cur, rng.randrange(90, 220) * 100, f"client dinner in {city}")
+        add(rng.choice([d for d in days if d.weekday() < 5]), "taxi", cur, rng.randrange(30, 90) * 100,
             f"taxi shared with a colleague in {city}, paid for two", half=True)
-        add(rng.choice(days), "alcohol", cur, rng.randrange(1500, 5000), f"bar tab (alcohol) in {city}")
-        add(rng.choice(days), "minibar", cur, rng.randrange(600, 2500), f"hotel minibar in {city}")
+        add(rng.choice(days), "alcohol", cur, rng.randrange(15, 50) * 100, f"bar tab (alcohol) in {city}")
+        add(rng.choice(days), "minibar", cur, rng.randrange(6, 25) * 100, f"hotel minibar in {city}")
         add(start, "train", "USD", rng.randrange(8, 30) * 100, "airport train at home")
     later_trips = [t for t in trips[1:]]
     for original in rng.sample([r for r in receipts if r["day"] >= trips[1][2] and r["kind"] in ("client dinner",)

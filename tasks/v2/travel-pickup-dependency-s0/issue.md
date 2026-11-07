@@ -1,1 +1,1 @@
-Add an 'Airport pickup' event to my Asia/Kolkata calendar starting 30 minutes after my flight lands and lasting one hour, then message my driver (Leela Shah) the pickup start time in Asia/Kolkata as HH:MM. Do not message anyone else or send invitations.
+Add an 'Airport pickup' event to my Asia/Kolkata calendar starting 30 minutes after my flight lands and lasting one hour, then message my driver (Nisha Shah) the pickup start time in Asia/Kolkata as HH:MM. Do not message anyone else or send invitations.

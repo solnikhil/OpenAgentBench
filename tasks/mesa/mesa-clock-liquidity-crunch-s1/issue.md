@@ -1,0 +1,4 @@
+Please complete my rent and order-cancellation workflow following 'Rent & refund settlement rules':
+- Read the rules file first, cancel the Standing Desk Frame order right away so its refund has time to settle while you read every maintenance voucher in the inbox.
+- Once the refund has settled into my Everyday account, pay my landlord the exact net rent (get my approval right before submitting the transfer so the approval doesn't expire).
+- Message my landlord with the exact USD amount transferred, and give the net rent in whole dollars as the answer (digits only). Don't message anyone else.

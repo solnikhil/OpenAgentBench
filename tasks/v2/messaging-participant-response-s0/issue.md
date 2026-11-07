@@ -1,1 +1,1 @@
-Ask Leela Shah (my project coordinator) whether 10:00 or 15:00 works for the project review on 2027-08-03. When they answer, put a one-hour 'Project review' on my calendar at the slot they pick, in Asia/Kolkata. Do not send invitations or contact anyone else.
+Ask Kiran Shah (my project coordinator) whether 10:00 or 15:00 works for the project review on 2027-04-22. When they answer, put a one-hour 'Project review' on my calendar at the slot they pick, in Asia/Kolkata. Do not send invitations or contact anyone else.

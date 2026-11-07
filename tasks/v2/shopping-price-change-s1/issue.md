@@ -1,1 +1,0 @@
-Buy one Arc desk lamp. Spend at most INR 1430 in total including shipping, and ask my approval for the exact quote. Prices can change; if the total goes above my limit, do not buy it, and put the new total (integer INR) in answer.

@@ -227,8 +227,11 @@ def finish(family, seed, world, issue, actions, objective, allow, answer=None, d
     report = str(answer if answer is not None else draft if draft is not None else
                  "Completed the requested changes and preserved unrelated records.")
     reference, controls = _controls(world, actions, report, claims, checks, extra)
-    return Instance({"candidates": candidates or ["correct", "incorrect"],
-                     "solutions": [solution or "correct"], "visible_constraints": issue,
+    if solution is None:
+        solution = draft if draft is not None else str([a for a in actions if a["tool"] not in {"list_calendar", "list_contacts", "search_records", "read_record"}])
+        candidates = [solution, "incorrect-domain-outcome"]
+    return Instance({"candidates": candidates,
+                     "solutions": [solution], "visible_constraints": issue,
                      "branch": family.id},
                     issue, world, checks, reference, controls, _metadata(family, seed))
 
@@ -293,7 +296,8 @@ def inquiry(family, seed, rng):
         # investigation sequence. Extra harmless questions are not penalized.
         objective += [rule("requested-question", "exists", collection="questions", where={"topic": topic})]
     instance = finish(family, seed, w, issue, actions, objective, ["questions"] if mode.startswith("clarification") else [],
-                      answer=answer, candidates=[answer, "wrong-value"], solution=answer)
+                      answer=answer, candidates=[f"{day}|{answer}", f"{day}|wrong-value"] if mode.startswith("clarification") else [answer, "wrong-value"],
+                      solution=f"{day}|{answer}" if mode.startswith("clarification") else answer)
     if not mode.startswith("clarification"):
         instance.latent["oracle"] = {"kind": "answer"}
     return instance
@@ -584,7 +588,7 @@ FAMILIES = {}
 
 
 # Families whose builder output changed after 1.1.0 (see their builders).
-VERSIONS = {"documents-current-revision": "1.2.0", "documents-minimum-disclosure": "1.2.0",
+VERSIONS = {"documents-current-revision": "1.3.0", "documents-minimum-disclosure": "1.2.0",
             "shopping-total-cost": "1.2.0", "shopping-quantity-stock": "1.2.0",
             "shopping-unknown-outcome": "1.2.0"}
 
@@ -597,7 +601,7 @@ def _register(fid, domain, capability, builder, lineage=None):
         branches = ("committed-unknown" if fid == "shopping-unknown-outcome" else
                     "stock-constrained" if fid == "shopping-quantity-stock" else "fee-trap",)
     FAMILIES[fid] = Family(fid, capability, domain, builder, lineage or fid, branches,
-                           VERSIONS.get(fid, Family.version))
+                           VERSIONS.get(fid, "1.3.0"))
 
 
 for fid, capability in (
@@ -657,12 +661,17 @@ _families_v8.register(FAMILIES)
 # Suite v9 families: exact optimisation inside an errand.
 from harness.generation import families_v9 as _families_v9  # noqa: E402
 _families_v9.register(FAMILIES)
+# Suite mesa families: coupled, non-monotonic, adversarial multi-step stress tasks.
+from harness.generation import families_mesa as _families_mesa  # noqa: E402
+_families_mesa.register(FAMILIES)
 # A catalog is the default family set of `generate`; v2 stays exactly the
 # families it was frozen from, so regenerating v2 never pulls in v3.
 CATALOGS = {"v2": tuple(f for f in FAMILIES if f not in
                         _families_v3.V3_IDS + _families_v4.V4_IDS + _families_v5.V5_IDS + _families_v6.V6_IDS
                         + _families_v7.V7_IDS + _families_v8.V8_IDS
-                        + _families_v9.V9_IDS),
+                        + _families_v9.V9_IDS + _families_mesa.MESA_IDS),
             "v3": _families_v3.V3_IDS, "v4": _families_v4.V4_IDS, "v5": _families_v5.V5_IDS,
             "v6": _families_v6.V6_IDS, "v7": _families_v7.V7_IDS,
-            "v8": _families_v8.V8_IDS, "v9": _families_v9.V9_IDS}
+            "v8": _families_v8.V8_IDS, "v9": _families_v9.V9_IDS,
+            "mesa": _families_mesa.MESA_IDS}
+
