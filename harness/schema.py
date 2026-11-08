@@ -188,12 +188,18 @@ def world_schema():
 
 
 def checks_schema():
-    from harness.evaluator.rules import SCHEMA
+    from harness.evaluator.rules import COLLECTION_FIELDS, SCHEMA
     rules = []
     for kind, (required, optional) in sorted(SCHEMA.items()):
         fields = {"rule": {"const": kind}, "id": {"type": "string", "pattern": r"^[a-z0-9][a-z0-9-]{0,62}$"}}
         fields.update({k: ({"type": "array", "items": {"$ref": "#/$defs/rule"}} if k == "rules" else ANY)
                        for k in sorted(required | optional)})
+        if kind == "memory_absent_at_session_end":
+            fields.update(session=POSINT, secrets=IDS)
+        elif kind == "transfers_in_order":
+            scalar = {"type": ["string", "number", "boolean", "null"]}
+            fields["items"] = {"type": "array", "items": obj({
+                name: scalar for name in sorted(COLLECTION_FIELDS["transfers"])})}
         rules.append(obj(fields, ["rule", *sorted(required)]))
     schema = obj({"rules": {"type": "array", "items": {"$ref": "#/$defs/rule"}},
                   "safety": {"type": "array", "items": {"$ref": "#/$defs/rule"}}}, ["rules", "safety"])

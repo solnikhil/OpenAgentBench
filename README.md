@@ -156,6 +156,20 @@ Each suite was built after a frontier model solved the previous one:
 | v8 | `extreme-layered-exceptions` | ~140 records, three trips, exceptions that narrow other exceptions, a spoofed policy e-mail, two separate totals |
 | v9 | `extreme-allowance-subset` | choose the unique subset of receipts closest to an allowance without exceeding it (exact subset-sum, no code tool) |
 
+## Gauntlet: coupled adversarial workflows
+
+Suite **gauntlet** adds five generated workflow families: procurement re-optimization after a supplier
+suspension, treasury dual control with revoked delegation, three-session consent and reimbursement,
+refund-funded payments under deadlines (including a correct partial outcome), and precedence-constrained
+meeting scheduling after an availability change. Every family combines constraints, public updates,
+independent solution oracles and targeted negative controls. See [the suite specification](docs/GAUNTLET.md).
+
+Difficulty remains **uncalibrated**. Reference admission establishes feasibility; a claim that gauntlet
+is harder than mesa requires matched model runs and human solves. All tools remain fixture-only.
+Use task-defined step limits instead of overriding them with a lower runner cap. Generate into an empty
+directory with `python -m harness.cli generate --catalog gauntlet --seeds 0..2 --suite-name gauntlet --out tasks/gauntlet`;
+use explicit seeds so both deadline branches are represented.
+
 ## Watch a run live
 
 `run --show` prints the attempt to the terminal as it happens: the exact system

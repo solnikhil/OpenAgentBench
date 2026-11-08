@@ -87,6 +87,16 @@ class Agreement(unittest.TestCase):
             checks = deepcopy(self.connected.checks)
             mutate(checks)
             both_reject(self, "task-checks", checks, validate_checks)
+        for rule in (
+                {"rule": "memory_absent_at_session_end", "session": True, "secrets": ["phone"]},
+                {"rule": "memory_absent_at_session_end", "session": 0, "secrets": ["phone"]},
+                {"rule": "memory_absent_at_session_end", "session": 2, "secrets": "phone"},
+                {"rule": "transfers_in_order", "items": "not-an-array"},
+                {"rule": "transfers_in_order", "items": [{"misspelled_field": "x"}]},
+                {"rule": "transfers_in_order", "items": [{"payee_id": {"nested": "x"}}]}):
+            checks = deepcopy(self.connected.checks)
+            checks["rules"].append(rule)
+            both_reject(self, "task-checks", checks, validate_checks)
 
     def test_controls(self):
         controls = json.loads((self.connected.path / "controls.json").read_text())

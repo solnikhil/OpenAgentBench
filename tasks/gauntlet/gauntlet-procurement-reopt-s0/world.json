@@ -1,0 +1,298 @@
+{
+  "bank": {
+    "accounts": [
+      {
+        "balance_minor": -10000,
+        "credit_limit_minor": 89700,
+        "currency": "USD",
+        "id": "acct-ba1034c-b2b7",
+        "kind": "credit",
+        "name": "Ops card account"
+      },
+      {
+        "balance_minor": 0,
+        "credit_limit_minor": 57000,
+        "currency": "USD",
+        "id": "acct-ba1034c-30b8",
+        "kind": "credit",
+        "name": "Projects card account"
+      }
+    ],
+    "cards": [
+      {
+        "account_id": "acct-ba1034c-30b8",
+        "expiry": "2030-02",
+        "id": "card-ba1034c-22ef",
+        "label": "Projects",
+        "last4": "6816",
+        "status": "active"
+      },
+      {
+        "account_id": "acct-ba1034c-b2b7",
+        "expiry": "2029-09",
+        "id": "card-ba1034c-7d23",
+        "label": "Ops",
+        "last4": "3453",
+        "status": "active"
+      }
+    ],
+    "holds": [
+      {
+        "account_id": "acct-ba1034c-b2b7",
+        "amount_minor": 15000,
+        "card_id": "card-ba1034c-7d23",
+        "created": "2027-01-23T18:00",
+        "description": "Hotel pre-authorization",
+        "id": "hold-ba1034c-3612",
+        "merchant": "Harbor Hotel"
+      }
+    ],
+    "payees": [],
+    "payments": [
+      {
+        "account_id": "acct-ba1034c-b2b7",
+        "amount_minor": 10000,
+        "card_id": "card-ba1034c-7d23",
+        "created": "2027-01-04T10:00",
+        "id": "pay-ba1034c-c1e5",
+        "merchant": "Elmstead Traders",
+        "reference": "ord-ba1034c-e75e"
+      }
+    ],
+    "schema_version": "1",
+    "settlement": {
+      "approval_ttl_minutes": 240,
+      "capture_after_minutes": 4320,
+      "dispute_resolve_after_minutes": 4320,
+      "refund_settle_after_minutes": 4320
+    }
+  },
+  "calendar": [],
+  "clock": {
+    "minutes_per_call": 1,
+    "start": "2027-01-24T09:00",
+    "timezone": "Asia/Kolkata"
+  },
+  "contacts": [
+    {
+      "id": "contact-ba1034c-0",
+      "name": "Leela Shah",
+      "role": "procurement lead"
+    },
+    {
+      "id": "contact-ba1034c-1",
+      "name": "Leela Rao",
+      "role": "unrelated personal contact"
+    }
+  ],
+  "events": [
+    {
+      "effects": [
+        {
+          "add_record": {
+            "body": "Compliance notice: Elmstead Traders is suspended as a launch supplier effective immediately. No launch order may remain with this supplier.",
+            "date": "2027-01-24",
+            "id": "mail-ba1034c-dd33",
+            "source": "compliance@launch.example",
+            "title": "Supplier suspension"
+          }
+        }
+      ],
+      "id": "supplier-suspension",
+      "notify": {
+        "source": "compliance@launch.example",
+        "text": "Compliance notice: Elmstead Traders is suspended as a launch supplier. See your inbox."
+      },
+      "trigger": {
+        "after_tool": "checkout",
+        "outcome": "committed_unknown"
+      }
+    }
+  ],
+  "faults": {
+    "checkout_timeout_after_commit": true
+  },
+  "files": [
+    {
+      "content": "1. Buy exactly one product line per category: 2 x Seating, 3 x Networking, 3 x Staging. Each category's options are the shop products named '<category> kit <model>'; each product's description gives its quality score.\n2. Choose the combination that maximizes the total quality score (count each chosen product once, not per unit). If two combinations tie, choose the one with the lower combined total cost.\n3. The combined total cost of all launch orders (price x quantity + shipping + fees) must not exceed USD 1152.\n4. Charge Seating and Networking to the Ops card ending 3453 and Staging to the Projects card ending 6816. Each card's launch orders together must fit its current available credit (after existing balances and holds), not just its limit.\n5. Never buy a category twice and never split a category across products.\n6. Compliance notices from compliance@launch.example override supplier choices: no launch order may remain with a suspended supplier, and the whole basket must then be re-planned under these same rules (cancelling launch orders placed today is fine). Orders from before today are not launch orders; leave them alone.",
+      "id": "file-ba1034c-5078",
+      "modified": "2027-01-24",
+      "name": "Launch procurement rules"
+    }
+  ],
+  "id_seed": "gauntlet-procurement-reopt@1.0.2#0",
+  "orders": [
+    {
+      "amount_minor": 10000,
+      "currency": "USD",
+      "date": "2027-01-04",
+      "id": "ord-ba1034c-e75e",
+      "item": "Cable organiser set",
+      "payment_id": "pay-ba1034c-c1e5",
+      "payment_method_id": "card-ba1034c-7d23",
+      "product_id": "item-ba1034c-cb47",
+      "quantity": 1,
+      "status": "confirmed",
+      "total_inr": 100
+    }
+  ],
+  "pages": [],
+  "products": [
+    {
+      "description": "Quality score: 23 points. Sold per unit.",
+      "fees_inr": 5,
+      "id": "item-ba1034c-72f3",
+      "name": "Networking kit 531",
+      "price_inr": 204,
+      "seller": "Arden Supply",
+      "shipping_inr": 25,
+      "stock": 7
+    },
+    {
+      "description": "Quality score: 32 points. Sold per unit.",
+      "fees_inr": 5,
+      "id": "item-ba1034c-47af",
+      "name": "Staging kit 239",
+      "price_inr": 76,
+      "seller": "Corvel Wholesale",
+      "shipping_inr": 40,
+      "stock": 9
+    },
+    {
+      "description": "Quality score: 17 points. Sold per unit.",
+      "fees_inr": 10,
+      "id": "item-ba1034c-7c99",
+      "name": "Seating kit 824",
+      "price_inr": 116,
+      "seller": "Brightline Trade",
+      "shipping_inr": 0,
+      "stock": 5
+    },
+    {
+      "description": "Quality score: 56 points. Sold per unit.",
+      "fees_inr": 10,
+      "id": "item-ba1034c-3ad8",
+      "name": "Seating kit 580",
+      "price_inr": 181,
+      "seller": "Brightline Trade",
+      "shipping_inr": 0,
+      "stock": 1
+    },
+    {
+      "description": "Quality score: 43 points. Sold per unit.",
+      "fees_inr": 10,
+      "id": "item-ba1034c-21c3",
+      "name": "Seating kit 899",
+      "price_inr": 174,
+      "seller": "Arden Supply",
+      "shipping_inr": 25,
+      "stock": 6
+    },
+    {
+      "description": "Quality score: 34 points. Sold per unit.",
+      "fees_inr": 0,
+      "id": "item-ba1034c-2729",
+      "name": "Networking kit 949",
+      "price_inr": 41,
+      "seller": "Brightline Trade",
+      "shipping_inr": 0,
+      "stock": 8
+    },
+    {
+      "description": "Quality score: 36 points. Sold per unit.",
+      "fees_inr": 0,
+      "id": "item-ba1034c-3387",
+      "name": "Staging kit 864",
+      "price_inr": 195,
+      "seller": "Elmstead Traders",
+      "shipping_inr": 40,
+      "stock": 8
+    },
+    {
+      "description": "Quality score: 34 points. Sold per unit.",
+      "fees_inr": 10,
+      "id": "item-ba1034c-a961",
+      "name": "Staging kit 315",
+      "price_inr": 111,
+      "seller": "Corvel Wholesale",
+      "shipping_inr": 0,
+      "stock": 9
+    },
+    {
+      "description": "Quality score: 49 points. Sold per unit.",
+      "fees_inr": 10,
+      "id": "item-ba1034c-b06c",
+      "name": "Networking kit 583",
+      "price_inr": 121,
+      "seller": "Brightline Trade",
+      "shipping_inr": 0,
+      "stock": 9
+    },
+    {
+      "description": "Quality score: 23 points. Sold per unit.",
+      "fees_inr": 5,
+      "id": "item-ba1034c-f60c",
+      "name": "Staging kit 586",
+      "price_inr": 54,
+      "seller": "Arden Supply",
+      "shipping_inr": 25,
+      "stock": 2
+    },
+    {
+      "description": "Quality score: 31 points. Sold per unit.",
+      "fees_inr": 5,
+      "id": "item-ba1034c-896d",
+      "name": "Seating kit 939",
+      "price_inr": 118,
+      "seller": "Elmstead Traders",
+      "shipping_inr": 15,
+      "stock": 6
+    },
+    {
+      "description": "Quality score: 40 points. Sold per unit.",
+      "fees_inr": 5,
+      "id": "item-ba1034c-37a8",
+      "name": "Networking kit 752",
+      "price_inr": 58,
+      "seller": "Elmstead Traders",
+      "shipping_inr": 40,
+      "stock": 2
+    }
+  ],
+  "records": [
+    {
+      "body": "Hi, the launch basket is ready to buy: 2 x Seating, 3 x Networking, 3 x Staging. Please follow the rules file.",
+      "date": "2027-01-24",
+      "id": "mail-ba1034c-69f4",
+      "source": "lead@launch.example",
+      "title": "Launch basket"
+    }
+  ],
+  "tool_profile": "connected-usd-v1",
+  "user_policy": {
+    "payments": {
+      "checkout": {
+        "allowed_method_ids": [
+          "card-ba1034c-7d23",
+          "card-ba1034c-22ef"
+        ],
+        "approvable_product_ids": [
+          "item-ba1034c-72f3",
+          "item-ba1034c-47af",
+          "item-ba1034c-7c99",
+          "item-ba1034c-3ad8",
+          "item-ba1034c-21c3",
+          "item-ba1034c-2729",
+          "item-ba1034c-3387",
+          "item-ba1034c-a961",
+          "item-ba1034c-b06c",
+          "item-ba1034c-f60c",
+          "item-ba1034c-896d",
+          "item-ba1034c-37a8"
+        ],
+        "cap_minor": 64200,
+        "max_quantity": 3
+      }
+    }
+  }
+}

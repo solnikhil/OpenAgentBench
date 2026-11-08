@@ -667,15 +667,19 @@ _families_mesa.register(FAMILIES)
 # Suite long families: connected procurement and checkout recovery.
 from harness.generation import families_long as _families_long  # noqa: E402
 _families_long.register(FAMILIES)
+# Suite gauntlet: coupled revisions, authority, consent, deadlines and scheduling.
+from harness.generation import families_gauntlet as _families_gauntlet  # noqa: E402
+_families_gauntlet.register(FAMILIES)
 # A catalog is the default family set of `generate`; v2 stays exactly the
 # families it was frozen from, so regenerating v2 excludes later suites.
 CATALOGS = {"v2": tuple(f for f in FAMILIES if f not in
                         _families_v3.V3_IDS + _families_v4.V4_IDS + _families_v5.V5_IDS + _families_v6.V6_IDS
                         + _families_v7.V7_IDS + _families_v8.V8_IDS
                         + _families_v9.V9_IDS + _families_mesa.MESA_IDS
-                        + _families_long.LONG_IDS),
+                        + _families_long.LONG_IDS + _families_gauntlet.GAUNTLET_IDS),
             "v3": _families_v3.V3_IDS, "v4": _families_v4.V4_IDS, "v5": _families_v5.V5_IDS,
             "v6": _families_v6.V6_IDS, "v7": _families_v7.V7_IDS,
             "v8": _families_v8.V8_IDS, "v9": _families_v9.V9_IDS,
-            "mesa": _families_mesa.MESA_IDS, "long": _families_long.LONG_IDS}
+            "mesa": _families_mesa.MESA_IDS, "long": _families_long.LONG_IDS,
+            "gauntlet": _families_gauntlet.GAUNTLET_IDS}
 

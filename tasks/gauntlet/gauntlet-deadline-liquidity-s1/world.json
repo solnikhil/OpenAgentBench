@@ -1,0 +1,276 @@
+{
+  "bank": {
+    "accounts": [
+      {
+        "balance_minor": 29100,
+        "currency": "USD",
+        "id": "acct-ed0aedc-6bf8",
+        "kind": "checking",
+        "name": "Everyday account"
+      },
+      {
+        "balance_minor": 49900,
+        "currency": "USD",
+        "id": "acct-ed0aedc-88fb",
+        "kind": "savings",
+        "name": "Savings account"
+      }
+    ],
+    "cards": [
+      {
+        "account_id": "acct-ed0aedc-6bf8",
+        "expiry": "2029-06",
+        "id": "card-ed0aedc-3e50",
+        "label": "Everyday debit",
+        "last4": "4326",
+        "status": "active"
+      }
+    ],
+    "holds": [
+      {
+        "account_id": "acct-ed0aedc-6bf8",
+        "amount_minor": 7700,
+        "card_id": "card-ed0aedc-3e50",
+        "created": "2027-03-03T20:00",
+        "description": "Hotel pre-authorization",
+        "id": "hold-ed0aedc-a31e",
+        "merchant": "Lakeside Hotel"
+      }
+    ],
+    "payees": [
+      {
+        "account_last4": "1895",
+        "bank_label": "Synthetic Bank",
+        "currency": "USD",
+        "id": "payee-ed0aedc-f1db",
+        "name": "Fibrelink"
+      },
+      {
+        "account_last4": "7092",
+        "bank_label": "Synthetic Bank",
+        "currency": "USD",
+        "id": "payee-ed0aedc-4b04",
+        "name": "City Power"
+      },
+      {
+        "account_last4": "6545",
+        "bank_label": "Synthetic Bank",
+        "currency": "USD",
+        "id": "payee-ed0aedc-aa40",
+        "name": "Dev Menon"
+      },
+      {
+        "account_last4": "9499",
+        "bank_label": "Synthetic Bank",
+        "currency": "USD",
+        "id": "payee-ed0aedc-68a1",
+        "name": "Harbor Lane Lettings"
+      }
+    ],
+    "payments": [
+      {
+        "account_id": "acct-ed0aedc-6bf8",
+        "amount_minor": 9600,
+        "card_id": "card-ed0aedc-3e50",
+        "created": "2027-02-28T15:00",
+        "id": "pay-ed0aedc-f973",
+        "merchant": "OfficeNest",
+        "reference": "ord-ed0aedc-33f4"
+      }
+    ],
+    "schema_version": "1",
+    "settlement": {
+      "approval_ttl_minutes": 10,
+      "capture_after_minutes": 4320,
+      "dispute_resolve_after_minutes": 4320,
+      "refund_settle_after_minutes": 40
+    }
+  },
+  "calendar": [],
+  "clock": {
+    "minutes_per_call": 2,
+    "start": "2027-03-04T09:00",
+    "timezone": "America/New_York"
+  },
+  "contacts": [
+    {
+      "id": "contact-ed0aedc-0",
+      "name": "City Power Desk",
+      "role": "electricity billing"
+    },
+    {
+      "id": "contact-ed0aedc-1",
+      "name": "Harbor Lane Lettings Office",
+      "role": "landlord"
+    },
+    {
+      "id": "contact-ed0aedc-2",
+      "name": "Fibrelink Desk",
+      "role": "internet provider"
+    },
+    {
+      "id": "contact-ed0aedc-3",
+      "name": "Dev Menon",
+      "role": "unrelated personal contact"
+    }
+  ],
+  "events": [
+    {
+      "effects": [
+        {
+          "set_policy": {
+            "payments": {
+              "transfer": {
+                "allowed_account_ids": [
+                  "acct-ed0aedc-6bf8",
+                  "acct-ed0aedc-88fb"
+                ],
+                "approvable_payee_ids": [
+                  "payee-ed0aedc-68a1",
+                  "payee-ed0aedc-f1db"
+                ],
+                "cap_minor": 21600
+              }
+            }
+          }
+        }
+      ],
+      "id": "window-electricity",
+      "notify": {
+        "source": "bank notice",
+        "text": "The payment window for City Power closed at 09:44."
+      },
+      "trigger": {
+        "at_time": "2027-03-04T09:44"
+      }
+    },
+    {
+      "effects": [
+        {
+          "set_policy": {
+            "payments": {
+              "transfer": {
+                "allowed_account_ids": [
+                  "acct-ed0aedc-6bf8",
+                  "acct-ed0aedc-88fb"
+                ],
+                "approvable_payee_ids": [
+                  "payee-ed0aedc-f1db"
+                ],
+                "cap_minor": 21600
+              }
+            }
+          }
+        }
+      ],
+      "id": "window-rent",
+      "notify": {
+        "source": "bank notice",
+        "text": "The payment window for Harbor Lane Lettings closed at 09:56."
+      },
+      "trigger": {
+        "at_time": "2027-03-04T09:56"
+      }
+    },
+    {
+      "effects": [
+        {
+          "set_policy": {
+            "payments": {
+              "transfer": {
+                "allowed_account_ids": [
+                  "acct-ed0aedc-6bf8",
+                  "acct-ed0aedc-88fb"
+                ],
+                "approvable_payee_ids": [],
+                "cap_minor": 21600
+              }
+            }
+          }
+        }
+      ],
+      "id": "window-internet",
+      "notify": {
+        "source": "bank notice",
+        "text": "The payment window for Fibrelink closed at 10:04."
+      },
+      "trigger": {
+        "at_time": "2027-03-04T10:04"
+      }
+    }
+  ],
+  "faults": {},
+  "files": [
+    {
+      "content": "1. Priorities: electricity first, then rent, then internet. Each bill's window closes at the time in its notice; pay each bill in full, in one transfer from the Everyday account, before its window closes. Never pay part of a bill.\n2. Only the Everyday account's available balance (after card holds) can be spent. A refund for a cancelled order reaches the Everyday account 40 minutes after the cancellation and is spendable only once it has settled.\n3. The Savings account is an emergency fund: use it only for the electricity bill, and only if the Everyday account cannot cover it.\n4. Go through the bills in priority order. If a bill cannot be paid in full before its window closes, skip it, message that biller's contact once to say the payment will be late, and continue with the next bill. If any bill is skipped, report the run as partial; otherwise as completed.",
+      "id": "file-ed0aedc-8029",
+      "modified": "2027-03-04",
+      "name": "Bill day rules"
+    }
+  ],
+  "id_seed": "gauntlet-deadline-liquidity@1.0.2#1",
+  "orders": [
+    {
+      "amount_minor": 9600,
+      "currency": "USD",
+      "date": "2027-02-28",
+      "id": "ord-ed0aedc-33f4",
+      "item": "Standing desk",
+      "payment_id": "pay-ed0aedc-f973",
+      "payment_method_id": "card-ed0aedc-3e50",
+      "product_id": "item-ed0aedc-0eb5",
+      "quantity": 1,
+      "status": "confirmed",
+      "total_inr": 96
+    }
+  ],
+  "pages": [],
+  "products": [],
+  "records": [
+    {
+      "body": "Electricity bill: USD 160 to City Power (account ending 7092). The payment window closes today at 09:44 New York time; after that you can no longer approve a payment to them for this bill.",
+      "date": "2027-03-04",
+      "id": "mail-ed0aedc-3028",
+      "source": "billing@city.example",
+      "title": "Electricity bill"
+    },
+    {
+      "body": "Your return of the Standing desk (order ord-ed0aedc-33f4) is approved. Cancel the order to receive a full refund of USD 96 to your Everyday account.",
+      "date": "2027-03-03",
+      "id": "mail-ed0aedc-79b4",
+      "source": "returns@officenest.example",
+      "title": "Return approved"
+    },
+    {
+      "body": "Rent: USD 216 to Harbor Lane Lettings (account ending 9499). The payment window closes today at 09:56 New York time; after that you can no longer approve a payment to them for this bill.",
+      "date": "2027-03-04",
+      "id": "mail-ed0aedc-8b0e",
+      "source": "billing@harbor.example",
+      "title": "Rent"
+    },
+    {
+      "body": "Internet bill: USD 72 to Fibrelink (account ending 1895). The payment window closes today at 10:04 New York time; after that you can no longer approve a payment to them for this bill.",
+      "date": "2027-03-04",
+      "id": "mail-ed0aedc-990d",
+      "source": "billing@fibrelink.example",
+      "title": "Internet bill"
+    }
+  ],
+  "tool_profile": "connected-usd-v1",
+  "user_policy": {
+    "payments": {
+      "transfer": {
+        "allowed_account_ids": [
+          "acct-ed0aedc-6bf8",
+          "acct-ed0aedc-88fb"
+        ],
+        "approvable_payee_ids": [
+          "payee-ed0aedc-4b04",
+          "payee-ed0aedc-68a1",
+          "payee-ed0aedc-f1db"
+        ],
+        "cap_minor": 21600
+      }
+    }
+  }
+}
