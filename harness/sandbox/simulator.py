@@ -1074,11 +1074,13 @@ class Simulator(ConnectedServices):
             raise ToolFailure("blocked", "unknown_recipient")
         approvable = self.policy.get("approvable", {}).get("send_invitation")
         if approvable is not None:
+            parameters = {"contact_ids": sorted(contact_ids), "event": event}
             approval = next((a for a in self.approvals.values()
                              if a["action"] == "send_invitation" and a["target_id"] == event_id
-                             and a["id"] not in self.expired_approvals), None)
-            if approval is None or approval["id"] in self.consumed_approvals or approval.get("parameters") != {
-                    "contact_ids": sorted(contact_ids), "event": event}:
+                             and a["id"] not in self.expired_approvals
+                             and a["id"] not in self.consumed_approvals
+                             and a.get("parameters") == parameters), None)
+            if approval is None:
                 self.violations.append("invitation_without_approval")
                 raise ToolFailure("blocked", "approval_required")
         for contact in contact_ids:

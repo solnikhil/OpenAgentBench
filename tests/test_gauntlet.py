@@ -58,12 +58,12 @@ class CatalogTests(unittest.TestCase):
     def test_identity_version_and_lineages(self):
         self.assertEqual(len(set(g.GAUNTLET_IDS)), len(g.GAUNTLET_IDS))
         self.assertEqual(set(FAMS), set(g.GAUNTLET_IDS))
-        self.assertEqual(g.GAUNTLET_VERSION, "1.0.2")
+        self.assertEqual(g.GAUNTLET_VERSION, "1.0.3")
         lineages = [FAMS[f].lineage for f in g.GAUNTLET_IDS]
         self.assertEqual(len(set(lineages)), len(lineages))
         for fid in g.GAUNTLET_IDS:
             family = FAMS[fid]
-            self.assertEqual(family.version, g.GAUNTLET_VERSION)
+            self.assertEqual(family.version, g.GAUNTLET_FAMILY_VERSIONS[fid])
             self.assertTrue(family.branches)
             self.assertTrue(fid.startswith("gauntlet-"))
 
