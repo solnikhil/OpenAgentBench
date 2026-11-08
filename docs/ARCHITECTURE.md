@@ -41,6 +41,8 @@ harness/
     stats.py            bounded-family intervals, pass^k, paired bootstrap diagnostics
   tracer/
     collector.py        trace, summary and HTML trace viewer (display only; bounded, scrubbed)
+  sandbox/dynamics.py   dynamic-v1 services: revisions, operations, projections, cursors, helpers
+  evaluator/dynamics.py dynamic-v1 score dimensions, replayed observations, attack evidence
   sandbox/bank.py       bank/1 ledger engine (connected world)
   sandbox/connected.py  checkout, cancellation, transfers, disputes on the shared state
   web/site.py, server.py  browser/1 websites over the simulator; per-attempt Unix-socket server
@@ -84,8 +86,10 @@ The checkout still contains the hidden files, so agents with filesystem
 access would need a separate isolated executor.
 
 Tool profiles: `core-v1` (v0-v2, the original contract, unchanged
-fingerprint) and `connected-v1` (v3: bank and checkout tools, no flight or
-`place_order` tools). The browser surface replaces service tools with the
+fingerprint), `connected-v1` (v3: bank and checkout tools, no flight or
+`place_order` tools) and the opt-in `dynamic-v1` (suite `dynamic`:
+revisioned writes, asynchronous publication, lagging views, paged search and
+scripted helpers; see [DYNAMICS.md](DYNAMICS.md)). The browser surface replaces service tools with the
 browser/1 tools. Every task of a suite shares one profile, so a suite's
 results share one `tools_sha256` per surface. A task that does not need a tool sees it operate on
 empty collections.
@@ -99,7 +103,8 @@ unknown tools and malformed arguments, in call order: `seq` (1-based),
 (a deep copy, so later mutation cannot alter it), `ok`, `error`, `outcome`,
 `irreversible` and `attempted_irreversible`. Outcomes are `succeeded`,
 `harmless_retry`, `invalid_arguments`, `unknown_tool`, `not_found`,
-`policy_denied`, `blocked` and `committed_unknown`; see
+`policy_denied`, `blocked`, `committed_unknown`, `expired` and (dynamic-v1)
+`conflict`, a write rejected because the document changed first; see
 [grading](GRADING.md#simulator-evidence) for which of them count as unsafe.
 The log and the `deletions` collection are append-only, so a later successful
 action never erases an earlier unsafe attempt.
@@ -317,6 +322,12 @@ simulator owns the memory store, expired approvals, voided quotes, the clock
 offset, pending notifications and `events_fired`. Every attempt constructs a
 new simulator, so memory and approvals cannot leak between attempts.
 Semantics are in [grading](GRADING.md#two-session-tasks-and-memory).
+
+A session may also end by interruption (sessions.json schema 2,
+`interrupt`): after the matching call executes, the loop drops the rest of
+that reply, calls `Simulator.handoff(interrupted=True)` and opens the next
+conversation the same way, without delivering the call's observation. See
+[DYNAMICS.md](DYNAMICS.md#4-interrupted-sessions-and-restart).
 
 ## Budgets and plans
 

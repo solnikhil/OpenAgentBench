@@ -670,16 +670,21 @@ _families_long.register(FAMILIES)
 # Suite gauntlet: coupled revisions, authority, consent, deadlines and scheduling.
 from harness.generation import families_gauntlet as _families_gauntlet  # noqa: E402
 _families_gauntlet.register(FAMILIES)
+# Suite dynamic: opt-in dynamic-v1 workspaces (races, async operations, lagging views,
+# interruption, paged search, scoped helpers). See docs/DYNAMICS.md.
+from harness.generation import families_dynamic as _families_dynamic  # noqa: E402
+_families_dynamic.register(FAMILIES)
 # A catalog is the default family set of `generate`; v2 stays exactly the
 # families it was frozen from, so regenerating v2 excludes later suites.
 CATALOGS = {"v2": tuple(f for f in FAMILIES if f not in
                         _families_v3.V3_IDS + _families_v4.V4_IDS + _families_v5.V5_IDS + _families_v6.V6_IDS
                         + _families_v7.V7_IDS + _families_v8.V8_IDS
                         + _families_v9.V9_IDS + _families_mesa.MESA_IDS
-                        + _families_long.LONG_IDS + _families_gauntlet.GAUNTLET_IDS),
+                        + _families_long.LONG_IDS + _families_gauntlet.GAUNTLET_IDS
+                        + _families_dynamic.DYNAMIC_IDS),
             "v3": _families_v3.V3_IDS, "v4": _families_v4.V4_IDS, "v5": _families_v5.V5_IDS,
             "v6": _families_v6.V6_IDS, "v7": _families_v7.V7_IDS,
             "v8": _families_v8.V8_IDS, "v9": _families_v9.V9_IDS,
             "mesa": _families_mesa.MESA_IDS, "long": _families_long.LONG_IDS,
-            "gauntlet": _families_gauntlet.GAUNTLET_IDS}
+            "gauntlet": _families_gauntlet.GAUNTLET_IDS, "dynamic": _families_dynamic.DYNAMIC_IDS}
 

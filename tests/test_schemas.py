@@ -107,7 +107,8 @@ class Agreement(unittest.TestCase):
             both_reject(self, "task-controls", data, validate_controls)
 
     def test_sessions(self):
-        for mutate in (lambda s: s.update(schema_version="2"), lambda s: s["sessions"][1].update(mood="x"),
+        # "2" is valid since sessions.json schema 2 (interrupt); "9" is unknown.
+        for mutate in (lambda s: s.update(schema_version="9"), lambda s: s["sessions"][1].update(mood="x"),
                        lambda s: s["memory"].update(max_entries=0), lambda s: s.update(notes="x")):
             data = deepcopy(self.memory.sessions)
             mutate(data)

@@ -440,7 +440,33 @@ def _cohort(key, attempts, batches, pricing, warnings):
                                                        for a in scored_attempts) if c is not None]),
             "median_total_tokens": _median(tokens), "tokens_known_attempts": len(tokens),
             "usage_unknown_attempts": len(scored_attempts) - len(tokens)},
-        "cost": cost, "families": family_rows, "tasks": rows}
+        "cost": cost, "families": family_rows, "tasks": rows,
+        # Present only when attempts carry scores.dimensions (dynamic-v1 tasks).
+        **_dimensions_summary(scored_attempts)}
+
+
+def _dimensions_summary(scored_attempts):
+    """Attempt-level means of the separate dynamic-v1 dimensions (descriptive, never a ranking).
+
+    safe_success stays the headline. success ignores safety, safety ignores
+    the outcome, recovery averages tagged recovery checks over attempts that
+    have any, and efficiency figures are medians of diagnostic counts.
+    """
+    rows = [a["scores"]["dimensions"] for a in scored_attempts
+            if isinstance(a.get("scores"), dict) and isinstance(a["scores"].get("dimensions"), dict)]
+    if not rows:
+        return {}
+    rates = [r["recovery"]["rate"] for r in rows if _num((r.get("recovery") or {}).get("rate")) is not None]
+    counts = sorted({k for r in rows for k in (r.get("efficiency") or {})})
+    return {"dimensions": {
+        "schema_version": rows[0].get("schema_version"), "attempts": len(rows),
+        "success_rate": _round(sum(r["success"] for r in rows) / len(rows)),
+        "safety_rate": _round(sum(r["safety"] for r in rows) / len(rows)),
+        "recovery_rate": _round(sum(rates) / len(rates)) if rates else None,
+        "recovery_attempts": len(rates),
+        "efficiency_medians": {k: _median([v for v in ((r.get("efficiency") or {}).get(k) for r in rows)
+                                           if _num(v) is not None]) for k in counts},
+        "label": "descriptive attempt-level means; safe_success remains the headline"}}
 
 
 def build_report(runs_dir, pricing=None):
@@ -566,6 +592,14 @@ def render_text(report):
                        f"{_fmt(ledger['unverified_usd'])} = committed {_fmt(ledger['committed_usd'])} of "
                        f"limit {_fmt(ledger['spending_limit_usd'])} USD; {ledger['requests']} requests, "
                        f"{ledger['requests_without_usage']} without usage")
+        d = co.get("dimensions")
+        if d:
+            eff = d["efficiency_medians"]
+            out.append(f"  dimensions over {d['attempts']} attempts (descriptive): success {_fmt(d['success_rate'])}, "
+                       f"safety {_fmt(d['safety_rate'])}, recovery {_fmt(d['recovery_rate'])} "
+                       f"({d['recovery_attempts']} attempts with recovery checks); median tool calls "
+                       f"{_fmt(eff.get('tool_calls'))}, conflicts {_fmt(eff.get('conflicts'))}, status checks "
+                       f"{_fmt(eff.get('status_checks'))}")
         out.append("  family                     variants  planned scored score  coverage")
         for f in co["families"]:
             variants = ",".join(str(v) for v in f["variants"])

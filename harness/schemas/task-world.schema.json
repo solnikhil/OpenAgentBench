@@ -6,10 +6,30 @@
         {
           "additionalProperties": false,
           "properties": {
+            "add_file": {}
+          },
+          "required": [
+            "add_file"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
             "add_record": {}
           },
           "required": [
             "add_record"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "edit_file": {}
+          },
+          "required": [
+            "edit_file"
           ],
           "type": "object"
         },
@@ -57,7 +77,7 @@
       "type": "object"
     }
   },
-  "$id": "https://openagentbench.example/schemas/task-world-v2.json",
+  "$id": "https://openagentbench.example/schemas/task-world-v3.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -444,6 +464,212 @@
       },
       "type": "array"
     },
+    "dynamics": {
+      "additionalProperties": false,
+      "properties": {
+        "feed_lag_minutes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "helpers": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "capabilities": {
+                "items": {
+                  "enum": [
+                    "read_files",
+                    "update_file",
+                    "publish_file",
+                    "send_message",
+                    "request_approval"
+                  ]
+                },
+                "type": "array"
+              },
+              "description": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "name": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "responses": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "requires_file_ids": {
+                      "items": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "result": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "answer": {
+                          "type": "string"
+                        },
+                        "approval_id": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "evidence": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "file_id": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "quote": {
+                                "type": "string"
+                              },
+                              "revision": {
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "file_id",
+                              "quote",
+                              "revision"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "note": {
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "answer"
+                      ],
+                      "type": "object"
+                    },
+                    "settle_minutes": {
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "result"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "capabilities",
+              "description",
+              "id",
+              "name",
+              "responses"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "index_lag_minutes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "index_seed": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "file_id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "modified": {
+                "type": "string"
+              },
+              "revision": {
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "file_id",
+              "revision",
+              "content"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "max_page_size": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page_size": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "publishing": {
+          "additionalProperties": false,
+          "properties": {
+            "notify_delay_minutes": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "outcomes": {
+              "additionalProperties": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "reason": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "succeeded",
+                        "failed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "type": "object"
+            },
+            "settle_minutes": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "schema_version": {
+          "const": "1"
+        }
+      },
+      "required": [
+        "schema_version"
+      ],
+      "type": "object"
+    },
     "events": {
       "items": {
         "additionalProperties": false,
@@ -553,6 +779,9 @@
             "type": "string"
           },
           "source": {
+            "type": "string"
+          },
+          "updated_by": {
             "type": "string"
           }
         },
@@ -903,7 +1132,8 @@
       "enum": [
         "connected-usd-v1",
         "connected-v1",
-        "core-v1"
+        "core-v1",
+        "dynamic-v1"
       ]
     },
     "user_knowledge": {
@@ -941,6 +1171,12 @@
         "approvable": {
           "additionalProperties": false,
           "properties": {
+            "publish_file": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
             "send_invitation": {
               "items": {
                 "type": "string"
@@ -1107,5 +1343,5 @@
   "required": [],
   "title": "OpenAgentBench task-world",
   "type": "object",
-  "x-version": "2"
+  "x-version": "3"
 }

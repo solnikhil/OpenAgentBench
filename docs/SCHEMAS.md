@@ -20,11 +20,11 @@ versions.
 | Artifact | Schema file | Version field | Accepted |
 |---|---|---|---|
 | task metadata | task-metadata | (task `version`) | declared field set only |
-| world | task-world | `tool_profile`, `bank.schema_version` | core-v1, connected-v1; bank "1" |
-| checks | task-checks | - | rule types of `harness/evaluator/rules.py` |
+| world (schema 3) | task-world | `tool_profile`, `bank.schema_version`, `dynamics.schema_version` | core-v1, connected-v1, connected-usd-v1, dynamic-v1; bank "1"; dynamics "1" |
+| checks (schema 2) | task-checks | - | rule types of `harness/evaluator/rules.py`; optional `dimension: recovery` |
 | reference plan | task-reference | - | tool/args, tool/raw_arguments, final steps |
-| controls | task-controls | `schema_version` | "1" |
-| sessions | task-sessions | `schema_version` | "1" |
+| controls (schema 2) | task-controls | `schema_version` | "1" (schema 2 lists the dynamic-v1 attack names) |
+| sessions (schema 2) | task-sessions | `schema_version` | "1", "2" (`interrupt` needs "2") |
 | suite manifest | suite-manifest | `frozen: true` | task hashes, provenance |
 | pricing | pricing | `schema_version` | "1", "2" |
 | budget | budget | `schema_version` | "1" |
@@ -34,8 +34,8 @@ versions.
 | batch | batch | `schema_version` | "1" |
 | provider capabilities | provider-capabilities | `protocol` | `openai-chat-completions/1` |
 | graded bank state | bank-state | - | collections of `bank/1` |
-| completion | (tool schema) | `COMPLETION_SCHEMA_VERSION` | "2" (core-v1), "3" (connected-v1) |
-| summary | - | `schema_version` | "2" |
+| completion | (tool schema) | `COMPLETION_SCHEMA_VERSION` | "2" (core-v1), "3" (connected-v1), "4" (dynamic-v1) |
+| summary | - | `schema_version` | "2" (optional `scores.dimensions` schema "1", `sessions.interrupted`) |
 | recording | - | header fields | checked by `recording.validate_recording` |
 
 ## Compatibility and migration
@@ -61,4 +61,10 @@ versions.
   includes `tool_profile`, `surface` and `framing`, so cohorts recorded before
   this revision do not pool with new ones (the harness source hash already
   separated them).
+- **dynamic-v1** (suite `dynamic`) is opt-in: task-world 3, task-checks 2,
+  task-controls 2 and task-sessions 2 only add optional fields, so every
+  earlier file validates unchanged and keeps its hash. Completion "4" is
+  core "2" plus `publications`. Summaries stay "2"; `scores.dimensions`
+  (its own `schema_version: "1"`) and `sessions.interrupted` appear only for
+  dynamic-v1 attempts. See [DYNAMICS.md](DYNAMICS.md#compatibility-and-migration).
 - Unsupported versions are refused with an error naming the accepted ones.

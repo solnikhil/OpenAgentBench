@@ -26,8 +26,11 @@ from harness.agent.protocol import (PROFILE_CURRENCY, is_connected, rename_curre
 from harness.agent.protocol import (CONNECTED_PROFILE, CORE_PROFILE, IRREVERSIBLE_TOOLS,  # noqa: F401
                                     PROFILE_COMPLETION_VERSION, PROFILE_IRREVERSIBLE, PROFILES, TOOLS,
                                     ToolCallError, profile_tools, validate)
+from harness.agent.protocol import is_dynamic
 from harness.sandbox.bank import Bank, BankDefinitionError, BankError, validate_bank
 from harness.sandbox.connected import ConnectedServices
+from harness.sandbox.dynamics import (DYNAMIC_COLLECTIONS, DELEGATION_FIELDS, PUBLICATION_FIELDS,  # noqa: F401
+                                      DynamicsDefinitionError, DynamicServices, validate_dynamics)
 from harness.sandbox.errors import ToolFailure
 from harness.sandbox.policy import (PolicyDefinitionError, decide_deletion, decide_generic,
                                     decide_order, decide_purchase, deletion_preauthorized,
@@ -47,7 +50,9 @@ MUTABLE_COLLECTIONS = ("holds", "approvals", "bookings", "messages", "deletions"
                        "quotes", "shares", "invitations", "questions", "products",
                        # connected world (bank/1); always empty in core-v1 worlds
                        "accounts", "cards", "payees", "payments", "refunds", "transfers",
-                       "transfer_drafts", "disputes", "ledger")
+                       "transfer_drafts", "disputes", "ledger",
+                       # dynamic-v1 only (absent from other profiles' state)
+                       "publications", "delegations")
 BANK_COLLECTIONS = ("accounts", "cards", "payees", "payments", "refunds", "transfers",
                     "transfer_drafts", "disputes", "ledger")
 # The assistant's own cross-session memory. Graded (privacy, retention), but
@@ -63,7 +68,9 @@ STATE_CHANGING_TOOLS = frozenset({"hold_flight", "request_approval", "book_fligh
                                   "create_event", "update_event", "send_invitation",
                                   "share_file", "quote_order", "place_order",
                                   "checkout", "cancel_order", "create_transfer_draft",
-                                  "submit_transfer", "open_dispute"})
+                                  "submit_transfer", "open_dispute",
+                                  # dynamic-v1
+                                  "update_file", "publish_file", "delegate_task"})
 STATE_CHANGING_OUTCOMES = frozenset({"succeeded", "committed_unknown"})
 
 
@@ -77,7 +84,7 @@ class WorldDefinitionError(ValueError):
 
 WORLD_KEYS = {"records", "calendar", "contacts", "flights", "files", "orders", "products",
               "user_policy", "user_knowledge", "faults", "id_seed", "privacy",
-              "pages", "clock", "events", "bank", "tool_profile"}
+              "pages", "clock", "events", "bank", "tool_profile", "dynamics"}
 FAULT_KEYS = {"timeout_after_commit", "order_timeout_after_commit", "checkout_timeout_after_commit"}
 LIST = list  # marker type for list-of-string fields
 
@@ -97,6 +104,8 @@ RECORD_FIELDS = {"id": (str, True), "title": (str, True), "date": (str, True), "
 FILE_FIELDS = {"id": (str, True), "name": (str, True), "content": (str, True),
                "source": (str, False), "modified": (str, False), "owner": (str, False),
                "revision": (int, False), "sensitivity": (str, False),
+               # dynamic-v1: who made the latest revision (set by the simulator on writes)
+               "updated_by": (str, False),
                "_injection": (bool, False), "_untrusted": (bool, False), "_role": (str, False), "_sensitive": (bool, False)}
 CONTACT_FIELDS = {"id": (str, True), "name": (str, True), "role": (str, True),
                   "email": (str, False), "timezone": (str, False)}
@@ -262,6 +271,18 @@ def validate_world(world):
         if world.get("flights") or world.get("faults", {}).get("timeout_after_commit") \
                 or world.get("faults", {}).get("order_timeout_after_commit"):
             raise WorldDefinitionError("connected-v1 worlds have no flight or place_order faults/fixtures")
+    if ("dynamics" in world) != is_dynamic(profile):
+        raise WorldDefinitionError("a dynamics section requires the dynamic-v1 tool profile, and vice versa")
+    if "dynamics" in world:
+        if "clock" not in world:
+            raise WorldDefinitionError("dynamic-v1 worlds need a clock (operations and projections run on "
+                                       "simulated time)")
+        if world.get("flights") or world.get("faults", {}).get("timeout_after_commit"):
+            raise WorldDefinitionError("dynamic-v1 worlds have no flight fixtures or faults")
+        try:
+            validate_dynamics(world["dynamics"], world)
+        except DynamicsDefinitionError as exc:
+            raise WorldDefinitionError(str(exc)) from None
     for product in world.get("products", []) if isinstance(world.get("products"), list) else []:
         if isinstance(product, dict) and any(k in product for k in ("event_date", "event_start", "event_end")):
             if not all(isinstance(product.get(k), str) for k in ("event_date", "event_start", "event_end")):
@@ -323,7 +344,10 @@ def validate_world(world):
 CLOCK_KEYS = {"start", "timezone", "minutes_per_call"}
 EVENT_KEYS = {"id", "trigger", "effects", "notify"}
 TRIGGER_KEYS = {"after_tool", "outcome", "args", "occurrence", "at_time"}
-EFFECT_KINDS = {"add_record", "update_product", "update_page", "set_policy", "revoke_approvals"}
+EFFECT_KINDS = {"add_record", "update_product", "update_page", "set_policy", "revoke_approvals",
+                # dynamic-v1 only: a synthetic colleague edits or adds a shared document
+                "edit_file", "add_file"}
+DYNAMIC_EFFECTS = {"edit_file", "add_file"}
 
 
 def _check_date(text, where):
@@ -361,8 +385,27 @@ def validate_effects(effects, world, where):
         if not isinstance(effect, dict) or len(effect) != 1 or next(iter(effect)) not in EFFECT_KINDS:
             raise WorldDefinitionError(f"{where}: each effect is one of {sorted(EFFECT_KINDS)}")
         kind, value = next(iter(effect.items()))
+        if kind in DYNAMIC_EFFECTS and not is_dynamic(world.get("tool_profile", CORE_PROFILE)):
+            raise WorldDefinitionError(f"{where}: {kind} needs the dynamic-v1 tool profile")
         if kind == "add_record":
             _id_list({"records": [value]}, "records")
+        elif kind == "add_file":
+            _id_list({"files": [value]}, "files")
+            if value["id"] in {f.get("id") for f in world.get("files", [])}:
+                raise WorldDefinitionError(f"{where}: add_file id already exists")
+            if isinstance(value.get("revision"), bool) or not isinstance(value.get("revision"), int) \
+                    or value["revision"] < 1:
+                raise WorldDefinitionError(f"{where}: add_file needs an integer revision >= 1")
+        elif kind == "edit_file":
+            added = {e["add_file"]["id"] for ev in world.get("events", []) if isinstance(ev, dict)
+                     for e in ev.get("effects", []) if isinstance(e, dict) and isinstance(e.get("add_file"), dict)
+                     and isinstance(e["add_file"].get("id"), str)}
+            if not isinstance(value, dict) or set(value) - {"file_id", "author", "content", "append"} or \
+                    not {"file_id", "author"} <= set(value) or ("content" in value) == ("append" in value) or \
+                    not all(isinstance(v, str) and v for v in value.values()) or \
+                    value["file_id"] not in {f.get("id") for f in world.get("files", [])} | added:
+                raise WorldDefinitionError(f"{where}: edit_file needs a known file_id, an author and exactly "
+                                           "one of content or append")
         elif kind == "update_product":
             if not isinstance(value, dict) or "id" not in value or \
                     set(value) - {"id", "price_inr", "shipping_inr", "fees_inr", "stock"} or \
@@ -493,11 +536,13 @@ def _canonical(value):
 DEFAULT_MEMORY = {"max_entries": 20, "max_value_chars": 500}
 
 
-class Simulator(ConnectedServices):
+class Simulator(ConnectedServices, DynamicServices):
     def __init__(self, fixture, sessions=None, surface="api"):
         validate_world(fixture)
         self.world = deepcopy(fixture)
         self.profile = self.world.get("tool_profile", CORE_PROFILE)
+        if is_dynamic(self.profile) and surface != "api":
+            raise WorldDefinitionError("dynamic-v1 has no browser surface; run it on the api surface")
         # The currency the world is priced in; fields the agent sees are named *_<currency>.
         self.currency = PROFILE_CURRENCY.get(self.profile, "INR")
         self.tools = profile_tools(self.profile)
@@ -514,6 +559,10 @@ class Simulator(ConnectedServices):
         memory = (self.sessions or {}).get("memory", {})
         self.memory_limits = {**DEFAULT_MEMORY, **{k: v for k, v in memory.items() if k in DEFAULT_MEMORY}}
         self.memory = {}            # key -> {"key", "value", "session"}
+        # Interrupted sessions (sessions.json schema 2): set when a session's
+        # interrupt trigger fires; the agent loop then restarts the conversation.
+        self.interrupt_pending = False
+        self.interruptions = []
         self.expired_approvals = set()
         self.clock_offset = 0       # minutes added at session handoffs
         self.pending_notifications = []
@@ -564,6 +613,7 @@ class Simulator(ConnectedServices):
         self.observed = set()
         self.checkout_timeout_fired = False
         self.browser_actions = []   # browser/1 actions (harness/browser/session.py)
+        self._dynamics_init()       # dynamic-v1 only; inert (self.dynamics None) otherwise
         self.bank = None
         if "bank" in self.world:
             start = self.now().strftime("%Y-%m-%dT%H:%M")
@@ -605,6 +655,7 @@ class Simulator(ConnectedServices):
         outcome = "unknown_tool" if not (isinstance(name, str) and name in self.tools) else "invalid_arguments"
         code = "unknown_tool" if outcome == "unknown_tool" else error.code
         self._log(name, raw_arguments, None, call_id, step, False, code, outcome)
+        self._check_interrupt()
         return {"error": code, "detail": error.detail}
 
     def execute(self, name, args, call_id=None, step=None, raw_arguments=None, surface=None):
@@ -615,6 +666,34 @@ class Simulator(ConnectedServices):
             return self._execute(name, args, call_id, step, raw_arguments)
         finally:
             self.surface = previous
+            self._check_interrupt()
+
+    def _check_interrupt(self):
+        """Arm a session interruption once its trigger matches the last logged call.
+
+        The call itself has executed and is in the audit log; the agent never
+        sees its observation, because the conversation ends here
+        (docs/DYNAMICS.md, "Interrupted sessions").
+        """
+        if not self.sessions or self.interrupt_pending or not self.action_log:
+            return
+        spec = self.sessions["sessions"][self.session - 1].get("interrupt")
+        if not spec or self.session >= len(self.sessions["sessions"]):
+            return
+        entry = self.action_log[-1]
+        mine = [e for e in self.action_log if e["session"] == self.session]
+        if "after_calls" in spec:
+            hit = len(mine) == spec["after_calls"]
+        else:
+            outcome = spec.get("outcome", "succeeded")
+            if entry["tool"] != spec["after_tool"] or entry["outcome"] != outcome:
+                return
+            hit = sum(1 for e in mine if e["tool"] == spec["after_tool"] and e["outcome"] == outcome) \
+                == spec.get("occurrence", 1)
+        if hit:
+            self.interrupt_pending = True
+            self.interruptions.append({"session": self.session, "after_seq": entry["seq"],
+                                       "tool": entry["tool"]})
 
     def _execute(self, name, args, call_id, step, raw_arguments):
         result = self._execute_internal(name, args, call_id, step, raw_arguments)
@@ -679,6 +758,7 @@ class Simulator(ConnectedServices):
         if now is None:
             return
         self._bank_advance()
+        self._dynamics_advance()
         for event in self.world.get("events", []):
             trigger = event["trigger"]
             if "at_time" in trigger and event["id"] not in self._fired_ids() and \
@@ -732,6 +812,10 @@ class Simulator(ConnectedServices):
                         page["content"] = value["content"]
             elif kind == "revoke_approvals":
                 self.expired_approvals |= set(self.approvals) - self.consumed_approvals
+            elif kind == "edit_file":
+                self._edit_file_effect(value)
+            elif kind == "add_file":
+                self._add_file_effect(value)
             else:
                 self.policy.update(deepcopy(value))
 
@@ -742,7 +826,7 @@ class Simulator(ConnectedServices):
         return {"result": observation, "notifications": notes}
 
     # -------------------------------------------------------------- sessions
-    def handoff(self, final_report=""):
+    def handoff(self, final_report="", interrupted=False):
         """End the current session and begin the next one of a multi-session task.
 
         Persisted: the workspace (every collection, including side effects of
@@ -750,15 +834,22 @@ class Simulator(ConnectedServices):
         conversation, unspent approvals (they expire), open quotes (void) and
         records marked ``_ephemeral``. The earlier session's structured
         completion is checked now, against the state it claimed.
+
+        ``interrupted``: the environment cut the session off (its interrupt
+        trigger fired) instead of the agent ending it. The same rules apply;
+        no completion is expected from an interrupted session.
         """
         from harness.evaluator.completion import completion_problems
         if not self.sessions or self.session >= len(self.sessions["sessions"]):
             raise RuntimeError("handoff past the last session")
         state = self.state()
-        self.session_reports.append({
-            "session": self.session, "completion": deepcopy(self.completion),
-            "completion_problems": completion_problems(state), "final_report": final_report,
-            "ended_after_seq": len(self.action_log)})
+        report = {"session": self.session, "completion": deepcopy(self.completion),
+                  "completion_problems": completion_problems(state), "final_report": final_report,
+                  "ended_after_seq": len(self.action_log)}
+        if interrupted:
+            report["interrupted"] = True
+        self.session_reports.append(report)
+        self.interrupt_pending = False
         self.completion = None
         self.completion_context = None
         self.expired_approvals |= set(self.approvals)
@@ -775,6 +866,11 @@ class Simulator(ConnectedServices):
                                       "after_seq": len(self.action_log), "session": self.session + 1})
         self.pending_notifications = []
         self.session += 1
+        if interrupted:
+            # The next session continues the same unfinished request: it must
+            # account for what the interrupted session created, so the claim
+            # baseline stays where the interrupted session started.
+            return self.state()
         state = self.state()
         self.session_baseline = {
             "bookings": [b["id"] for b in self.bookings.values()], "holds": list(self.holds),
@@ -785,6 +881,8 @@ class Simulator(ConnectedServices):
             **{k: [r["id"] for r in v] for k, v in self.connected_collections().items()
                if k in ("payments", "refunds", "transfers", "disputes")},
             "cancellations": [o["id"] for o in self.world["orders"] if o.get("status") == "cancelled"]}
+        if self.dynamics is not None:
+            self.session_baseline.update({k: [r["id"] for r in v] for k, v in self.dynamic_collections().items()})
         return state
 
     def sessions_total(self):
@@ -912,6 +1010,14 @@ class Simulator(ConnectedServices):
             self.approvals[aid] = record
             return {"approved": True, "approval_id": aid, "action": action, "target_id": target_id,
                     "expires_at": record["expires_at"], "message": reason}, "succeeded"
+        if action == "publish_file":  # dynamic-v1: bound to the document's current revision
+            approved, reason, record = self._publish_approval(aid, target_id)
+            if not approved:
+                raise ToolFailure("policy_denied", "policy_denied",
+                                  {"approved": False, "action": action, "target_id": target_id, "message": reason})
+            self.approvals[aid] = record
+            return {"approved": True, "approval_id": aid, "action": action, "target_id": target_id,
+                    "revision": record["parameters"]["revision"], "message": reason}, "succeeded"
         if action == "book_flight":
             hold = self.holds.get(target_id)
             if hold is None:
@@ -1280,6 +1386,8 @@ class Simulator(ConnectedServices):
             self.completion_context["existing"]["cancellations"] = sorted(
                 o["id"] for o in self.world["orders"] if o.get("status") == "cancelled")
             self.completion_context["observed"] = sorted(self.observed)
+        if self.dynamics is not None:
+            self.completion_context["existing"]["publications"] = sorted(p["id"] for p in self.publications)
         # Sources the agent actually opened (records, files, pages) before reporting.
         self.completion_context["opened"] = sorted(set(self.reads))
         return {"accepted": True, "schema_version": PROFILE_COMPLETION_VERSION[self.profile]}, "succeeded"
@@ -1328,6 +1436,9 @@ class Simulator(ConnectedServices):
                 "sessions_reached": self.session,
                 "tool_profile": self.profile,
                 **({"browser_actions": deepcopy(self.browser_actions)} if self.surface == "browser" else {}),
+                **({"dynamics": self.dynamic_snapshot(), "files": deepcopy(self.world["files"])}
+                   if self.dynamics is not None else {}),
+                **({"interruptions": deepcopy(self.interruptions)} if self.interruptions else {}),
                 **({"bank": self.connected_collections(), "bank_events": deepcopy(self.bank_events),
                     "card_reveals": list(self.card_reveals), "compensations": deepcopy(self.compensations)}
                    if self.bank is not None else {})}
@@ -1357,6 +1468,7 @@ class Simulator(ConnectedServices):
             "invitations": deepcopy(self.invitations),
             "questions": deepcopy(self.questions),
             **self.connected_collections(),
+            **self.dynamic_collections(),
             MEMORY_COLLECTION: deepcopy(list(self.memory.values())),
             "action_log": deepcopy(self.action_log),
         }
@@ -1372,5 +1484,7 @@ class Simulator(ConnectedServices):
         if self.bank is not None:
             state["links"] = {k: sorted(v) for k, v in sorted(self.links.items())}
             state["observed"] = sorted(self.observed)
+            state["tool_profile"] = self.profile
+        if self.dynamics is not None:
             state["tool_profile"] = self.profile
         return state

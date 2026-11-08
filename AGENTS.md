@@ -27,7 +27,11 @@ run `schemas --write` and commit the regenerated schemas. Regenerate a suite man
 Suites v2 and v3 are generated: change a generator (and bump its family
 version), then regenerate with `generate --balanced-seeds 8 --suite-name v2
 --out tasks/v2` (or `--catalog v3 ... --suite-name v3 --out tasks/v3`) into an
-empty directory; never hand-edit generated files.
+empty directory; never hand-edit generated files. The opt-in `dynamic` suite
+(tool profile `dynamic-v1`, docs/DYNAMICS.md) is generated the same way with
+`generate --catalog dynamic --seeds 0..2 --suite-name dynamic --out
+tasks/dynamic`; after changing dynamics, also run `validate-tasks --suite
+dynamic` and `verify-generated --suite dynamic`.
 
 The connected world (v3) and its websites are fixture-only. Browser runs need
 bubblewrap and an unprivileged runner account; never weaken the sandbox or

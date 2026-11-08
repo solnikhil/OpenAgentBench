@@ -55,6 +55,7 @@ jobs:
           python -m harness.cli validate-tasks --suite v4
           python -m harness.cli validate-tasks --suite v5
           for s in v6 v7 v8 v9; do python -m harness.cli validate-tasks --suite $s; done
+          python -m harness.cli validate-tasks --suite dynamic
       - name: Regenerate v2-v5 from source and compare bytes
         run: |
           python -m harness.cli verify-generated --suite v2
@@ -62,6 +63,7 @@ jobs:
           python -m harness.cli verify-generated --suite v4
           python -m harness.cli verify-generated --suite v5
           for s in v6 v7 v8 v9; do python -m harness.cli verify-generated --suite $s; done
+          python -m harness.cli verify-generated --suite dynamic
       - name: Coverage matrices (no task may need an unsupported tool)
         run: |
           for s in v0 v1 v2 v3 v4 v5 v6 v7 v8 v9; do python -m harness.cli coverage --suite $s; done
@@ -78,6 +80,8 @@ jobs:
           python -m harness.cli rerun --recording ci-runs/recordings/memory-learned-preference-s0-r0.recording.json
           python -m harness.cli run --suite v3 --task bank-revoked-consent-s0 --model mock:reference --output-dir ci-runs/record --record ci-runs/recordings
           python -m harness.cli rerun --recording ci-runs/recordings/bank-revoked-consent-s0-r0.recording.json
+          python -m harness.cli run --suite dynamic --task dynamic-restart-recovery-s1 --model mock:reference --output-dir ci-runs/record --record ci-runs/recordings
+          python -m harness.cli rerun --recording ci-runs/recordings/dynamic-restart-recovery-s1-r0.recording.json
       - name: Report over demo runs
         run: python -m harness.cli report --runs-dir ci-runs/demo
       - name: Readiness (offline, API surface)

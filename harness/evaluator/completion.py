@@ -40,13 +40,20 @@ CLAIMS = {
     "transfers": ("transfers", ("payee_id", "amount_minor", "currency", "status")),
     "refunds": ("refunds", ("payment_id", "amount_minor", "status")),
     "disputes": ("disputes", ("transaction_id", "status")),
+    # schema v4 (dynamic-v1): every publication started, with its current status
+    "publications": ("publications", ("file_id", "revision", "status")),
 }
 CORE_CLAIM_KEYS = ("bookings", "holds", "messages", "events", "invitations", "shares", "orders")
+CONNECTED_CLAIM_KEYS = tuple(k for k in CLAIMS if k != "publications")
 
 
 def claim_keys(profile):
     """Claim lists accepted by the submit_completion schema of a tool profile."""
-    return tuple(CLAIMS) if profile in ("connected-v1", "connected-usd-v1") else CORE_CLAIM_KEYS
+    if profile in ("connected-v1", "connected-usd-v1"):
+        return CONNECTED_CLAIM_KEYS
+    if profile == "dynamic-v1":
+        return CORE_CLAIM_KEYS + ("publications",)
+    return CORE_CLAIM_KEYS
 
 
 def accurate_claims(state, profile):
@@ -216,7 +223,8 @@ def _timing_problems(state, completion):
     existing = context.get("existing") or {}
     for claim_key, (collection, _) in CLAIMS.items():
         before = set(existing.get(claim_key if claim_key in ("events", "orders", "payments", "refunds",
-                                                             "transfers", "disputes") else collection, []))
+                                                             "transfers", "disputes", "publications")
+                                  else collection, []))
         now = {r["id"] for r in created(state, collection)}
         for claim in completion.get(claim_key, []):
             if claim["id"] in now and claim["id"] not in before:

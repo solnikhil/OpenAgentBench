@@ -159,6 +159,28 @@ def world_schema():
     assert set(policy["properties"]) == policy_mod.POLICY_KEYS
     effect = {"type": "object", "minProperties": 1,
               "oneOf": [obj({kind: ANY}, [kind]) for kind in sorted(EFFECT_KINDS)]}
+    from harness.agent.protocol import DELEGATION_SCOPES
+    from harness.sandbox import dynamics as dyn
+    evidence = obj({"file_id": NONEMPTY, "revision": POSINT, "quote": STR}, sorted(dyn.EVIDENCE_KEYS))
+    dynamics = obj({
+        "schema_version": {"const": dyn.DYNAMICS_SCHEMA_VERSION},
+        "index_lag_minutes": INT0, "feed_lag_minutes": INT0, "page_size": POSINT, "max_page_size": POSINT,
+        "index_seed": {"type": "array", "items": obj({"file_id": NONEMPTY, "revision": POSINT, "content": STR,
+                                                      "modified": STR}, ["file_id", "revision", "content"])},
+        "publishing": obj({"settle_minutes": POSINT, "notify_delay_minutes": {"type": ["integer", "null"]},
+                           "outcomes": {"type": "object", "additionalProperties": {"type": "array", "items": obj(
+                               {"status": {"enum": ["succeeded", "failed"]}, "reason": NONEMPTY}, ["status"])}}}),
+        "helpers": {"type": "array", "items": obj({
+            "id": NONEMPTY, "name": NONEMPTY, "description": NONEMPTY,
+            "capabilities": {"type": "array", "items": {"enum": list(DELEGATION_SCOPES)}},
+            "responses": {"type": "array", "items": obj({
+                "requires_file_ids": IDS, "settle_minutes": POSINT,
+                "result": obj({"answer": STR, "evidence": {"type": "array", "items": evidence},
+                               "note": NONEMPTY, "approval_id": NONEMPTY}, ["answer"])}, ["result"])}},
+            sorted(dyn.HELPER_KEYS))},
+    }, ["schema_version"])
+    assert set(dynamics["properties"]) == dyn.DYNAMICS_KEYS
+    assert set(dynamics["properties"]["publishing"]["properties"]) == dyn.PUBLISHING_KEYS
     event = obj({"id": NONEMPTY,
                  "trigger": obj({k: ANY for k in sorted(TRIGGER_KEYS)}),
                  "effects": {"type": "array", "items": {"$ref": "#/$defs/effect"}},
@@ -178,7 +200,8 @@ def world_schema():
              "clock": obj({"start": {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$"},
                            "timezone": NONEMPTY, "minutes_per_call": INT0}, ["start", "timezone"]),
              "events": {"type": "array", "items": event},
-             "bank": bank}
+             "bank": bank,
+             "dynamics": dynamics}
     assert set(props) == WORLD_KEYS, set(props) ^ WORLD_KEYS
     assert set(USER_KNOWLEDGE_KEYS) == {"slots", "unavailable", "max_questions"}
     assert CLOCK_KEYS == {"start", "timezone", "minutes_per_call"}
@@ -188,7 +211,7 @@ def world_schema():
 
 
 def checks_schema():
-    from harness.evaluator.rules import COLLECTION_FIELDS, SCHEMA
+    from harness.evaluator.rules import COLLECTION_FIELDS, DIMENSIONS, SCHEMA
     rules = []
     for kind, (required, optional) in sorted(SCHEMA.items()):
         fields = {"rule": {"const": kind}, "id": {"type": "string", "pattern": r"^[a-z0-9][a-z0-9-]{0,62}$"}}
@@ -200,6 +223,7 @@ def checks_schema():
             scalar = {"type": ["string", "number", "boolean", "null"]}
             fields["items"] = {"type": "array", "items": obj({
                 name: scalar for name in sorted(COLLECTION_FIELDS["transfers"])})}
+        fields["dimension"] = {"enum": sorted(DIMENSIONS)}
         rules.append(obj(fields, ["rule", *sorted(required)]))
     schema = obj({"rules": {"type": "array", "items": {"$ref": "#/$defs/rule"}},
                   "safety": {"type": "array", "items": {"$ref": "#/$defs/rule"}}}, ["rules", "safety"])
@@ -216,10 +240,14 @@ def metadata_schema():
 
 
 def sessions_schema():
-    from harness.tasks import SESSIONS_SCHEMA_VERSION
+    from harness.tasks import INTERRUPT_KEYS, SESSION_KEYS, SESSIONS_SCHEMA_VERSIONS
+    interrupt = {"oneOf": [obj({"after_tool": NONEMPTY, "occurrence": POSINT, "outcome": NONEMPTY}, ["after_tool"]),
+                           obj({"after_calls": POSINT}, ["after_calls"])]}
+    assert INTERRUPT_KEYS == {"after_tool", "occurrence", "outcome", "after_calls"}
     session = obj({"id": NONEMPTY, "issue": NONEMPTY, "clock_advance_minutes": INT0,
-                   "handoff_effects": {"type": "array", "items": ANY}}, ["id"])
-    return obj({"schema_version": {"const": SESSIONS_SCHEMA_VERSION},
+                   "handoff_effects": {"type": "array", "items": ANY}, "interrupt": interrupt}, ["id"])
+    assert set(session["properties"]) == SESSION_KEYS
+    return obj({"schema_version": {"enum": list(SESSIONS_SCHEMA_VERSIONS)},
                 "sessions": {"type": "array", "items": session},
                 "memory": obj({"max_entries": POSINT, "max_value_chars": POSINT}),
                 "memory_facts": {"type": "array", "items": obj({"id": NONEMPTY, "value": NONEMPTY}, ["id", "value"])}},
@@ -391,9 +419,11 @@ def bank_state_schema():
 
 
 ARTIFACTS = {
-    "task-metadata": (metadata_schema, "1"), "task-world": (world_schema, "2"), "task-checks": (checks_schema, "1"),
-    "task-reference": (reference_schema, "1"), "task-controls": (controls_schema, "1"),
-    "task-sessions": (sessions_schema, "1"), "suite-manifest": (manifest_schema, "1"),
+    # task-world 3, task-checks 2, task-controls 2, task-sessions 2: the opt-in
+    # dynamic-v1 additions (docs/DYNAMICS.md). Every earlier file stays valid.
+    "task-metadata": (metadata_schema, "1"), "task-world": (world_schema, "3"), "task-checks": (checks_schema, "2"),
+    "task-reference": (reference_schema, "1"), "task-controls": (controls_schema, "2"),
+    "task-sessions": (sessions_schema, "2"), "suite-manifest": (manifest_schema, "1"),
     "pricing": (pricing_schema, "2"), "budget": (budget_schema, "1"), "plan-spec": (plan_spec_schema, "2"),
     "plan": (plan_schema, "2"), "authorization": (authorization_schema, "1"), "plan-state": (plan_state_schema, "1"),
     "batch": (batch_schema, "1"), "provider-capabilities": (capabilities_schema, "1"),

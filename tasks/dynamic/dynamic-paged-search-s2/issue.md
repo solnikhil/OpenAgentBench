@@ -1,0 +1,1 @@
+Total the amounts of every invoice from Arcadia Print dated from 2027-02-18 to 2027-04-18 inclusive, using the shared documents. Search results are paged and come from an index that can lag behind the documents, so go through every page and confirm each amount in the invoice document itself. Return the total in rupees as a plain integer in answer. Do not change anything.

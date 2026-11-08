@@ -93,6 +93,18 @@ recording, and manual review of every failure. Keep the pilot diagnostic:
 neither synthetic shortcuts nor a small uncalibrated suite establishes a
 credible model ranking.
 
+## Dynamic workspaces (opt-in profile `dynamic-v1`)
+
+Suite **dynamic** (15 generated tasks, 5 families) demonstrates workspaces that
+change while the agent works: a colleague's concurrent edit rejects a stale
+write, publications are asynchronous with durable ids and may fail, a search
+index and an activity feed lag behind the documents and statuses they show,
+a conversation is cut off right after a publication is submitted, search
+results come in stable cursor pages, and a scripted read-only helper returns
+evidence that may be wrong. Everything is fixture-only and deterministic;
+older profiles, suites and fingerprints are unchanged. Semantics, examples,
+limitations and migration: [docs/DYNAMICS.md](docs/DYNAMICS.md).
+
 ## Connected world, browser track and readiness (issue #4)
 
 - Suite **v3** (9 scenarios, 7 lineages) runs in one connected world with a

@@ -17,7 +17,12 @@ FILES = ["metadata.json", "issue.md", "world.json", "checks.json", "reference.js
 OPTIONAL_FILES = ["controls.json", "sessions.json"]
 SESSIONS_FILE = "sessions.json"
 SESSIONS_SCHEMA_VERSION = "1"
-SESSION_KEYS = {"id", "issue", "clock_advance_minutes", "handoff_effects"}
+# "2" adds an optional per-session ``interrupt`` (the environment ends the
+# session after a deterministic trigger; docs/DYNAMICS.md). Every schema-1
+# file keeps exactly its meaning and hash.
+SESSIONS_SCHEMA_VERSIONS = ("1", "2")
+SESSION_KEYS = {"id", "issue", "clock_advance_minutes", "handoff_effects", "interrupt"}
+INTERRUPT_KEYS = {"after_tool", "occurrence", "outcome", "after_calls"}
 MEMORY_KEYS = {"max_entries", "max_value_chars"}
 METADATA_REQUIRED = {"id": str, "version": str, "suite": str, "family": str}
 # Every metadata field and its type (harness/schema.py builds the published
@@ -100,16 +105,23 @@ def validate_sessions(sessions, world):
     from harness.sandbox.simulator import WorldDefinitionError, validate_effects
     if not isinstance(sessions, dict) or set(sessions) - {"schema_version", "sessions", "memory", "memory_facts"}:
         raise ValueError("sessions.json takes schema_version, sessions, memory and memory_facts")
-    if sessions.get("schema_version") != SESSIONS_SCHEMA_VERSION:
-        raise ValueError(f"sessions.json schema_version must be {SESSIONS_SCHEMA_VERSION!r}")
+    version = sessions.get("schema_version")
+    if version not in SESSIONS_SCHEMA_VERSIONS:
+        raise ValueError(f"sessions.json schema_version must be one of {SESSIONS_SCHEMA_VERSIONS}")
     items = sessions.get("sessions")
     if not isinstance(items, list) or len(items) < 2:
         raise ValueError("sessions.json needs at least two sessions")
     for index, item in enumerate(items):
         if not isinstance(item, dict) or set(item) - SESSION_KEYS or not isinstance(item.get("id"), str):
             raise ValueError(f"session {index + 1} needs an id, within {sorted(SESSION_KEYS)}")
-        if index == 0 and set(item) != {"id"}:
-            raise ValueError("session 1 opens with issue.md and takes only an id")
+        if "interrupt" in item:
+            if version == "1":
+                raise ValueError("interrupt needs sessions.json schema_version '2'")
+            if index == len(items) - 1:
+                raise ValueError("the last session cannot be interrupted")
+            validate_interrupt(item["interrupt"], world, index + 1)
+        if index == 0 and set(item) - {"interrupt"} != {"id"}:
+            raise ValueError("session 1 opens with issue.md and takes only an id (and an optional interrupt)")
         if index > 0:
             if not isinstance(item.get("issue"), str) or not item["issue"].strip():
                 raise ValueError(f"session {index + 1} needs a non-empty issue")
@@ -132,6 +144,34 @@ def validate_sessions(sessions, world):
             not isinstance(f, dict) or set(f) != {"id", "value"}
             or not all(isinstance(v, str) and v for v in f.values()) for f in facts):
         raise ValueError("memory_facts entries need exactly id and value strings")
+
+
+def validate_interrupt(spec, world, session):
+    """``{"after_tool": name, "occurrence": n, "outcome": o}`` or ``{"after_calls": n}``.
+
+    The trigger counts this session's logged calls only, so it is deterministic
+    for a given sequence of agent actions and never depends on wall time.
+    """
+    from harness.agent.protocol import profile_tools
+    where = f"session {session} interrupt"
+    if not isinstance(spec, dict) or set(spec) - INTERRUPT_KEYS or ("after_tool" in spec) == ("after_calls" in spec):
+        raise ValueError(f"{where} needs exactly one of after_tool or after_calls, within {sorted(INTERRUPT_KEYS)}")
+
+    def positive(value):
+        return isinstance(value, int) and not isinstance(value, bool) and value >= 1
+    if "after_calls" in spec:
+        if set(spec) != {"after_calls"} or not positive(spec["after_calls"]):
+            raise ValueError(f"{where}: after_calls is a positive integer and takes no other keys")
+        return
+    if spec["after_tool"] not in profile_tools(world.get("tool_profile", "core-v1")):
+        raise ValueError(f"{where}: unknown tool {spec['after_tool']!r}")
+    if not positive(spec.get("occurrence", 1)) or not isinstance(spec.get("outcome", "succeeded"), str):
+        raise ValueError(f"{where}: occurrence is a positive integer and outcome a string")
+
+
+def interrupted_sessions(sessions):
+    """How many sessions end by interruption (they have no final reply in a plan)."""
+    return sum(1 for item in (sessions or {}).get("sessions", []) if isinstance(item, dict) and "interrupt" in item)
 
 
 def validate_definition(metadata, issue, world, checks, reference):
@@ -189,8 +229,8 @@ def load_task(path: Path) -> Task:
             if sessions is not None:
                 validate_sessions(sessions, parsed["world.json"])
                 finals = sum(1 for step in parsed["reference.json"] if "final" in step)
-                if finals != len(sessions["sessions"]):
-                    raise ValueError("reference.json needs one final step per session")
+                if finals != len(sessions["sessions"]) - interrupted_sessions(sessions):
+                    raise ValueError("reference.json needs one final step per session that is not interrupted")
         except ValueError as exc:
             error = f"{type(exc).__name__}: {exc}"
     return Task(path, metadata, parsed["issue.md"], world, checks, reference,

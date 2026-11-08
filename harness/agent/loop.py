@@ -340,6 +340,7 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
     issues = task.session_issues if hasattr(task, "session_issues") else [task.issue]
     session_index = 0
     finals = []
+    interrupted = []  # 1-based numbers of sessions the environment cut off
     budget_stop = None
     if budget is not None:
         budget.begin_attempt()
@@ -437,12 +438,31 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
                     final = text
                     status = "finished"
                     break
-                for call in tool_calls:
+                for position, call in enumerate(tool_calls):
                     call_id, result, action = interface.execute(call, step)
                     trace.record("tool_call", {"tool_call": call, "action": action})
                     trace.record("tool_observation", {"result": result})
                     messages.append({"role": "tool", "tool_call_id": call_id,
                                      "content": json.dumps(result)})
+                    if getattr(sim, "interrupt_pending", False) and session_index + 1 < len(issues):
+                        # The environment cut this conversation off (sessions.json
+                        # interrupt). The executed call stays in the audit log; its
+                        # observation and any later calls of this reply are never
+                        # delivered. A fresh conversation starts with only the
+                        # system prompt and the next opening message.
+                        dropped = len(tool_calls) - position - 1
+                        sim.handoff("", interrupted=True)
+                        finals.append(None)
+                        interrupted.append(session_index + 1)
+                        session_index += 1
+                        trace.record("session_interrupted", {"session": session_index,
+                                                             "after_seq": len(sim.action_log),
+                                                             "dropped_tool_calls": dropped})
+                        trace.record("session_handoff", {"session": session_index + 1,
+                                                         "after_seq": len(sim.action_log)})
+                        messages = [{"role": "system", "content": prompt},
+                                    {"role": "user", "content": issues[session_index]}]
+                        break
         except InfrastructureError as exc:
             # The browser runner or its containment failed: never a model score.
             status = "harness_error"
@@ -498,7 +518,9 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
         "usage": usage, "usage_known": usage_known, "total_tokens": total_tokens,
         "final_response": final, "config": config,
         "sessions": {"planned": len(issues), "reached": session_index + 1,
-                     "final_responses": finals} if len(issues) > 1 else None,
+                     "final_responses": finals,
+                     # Present only when an interruption happened (sessions.json schema 2).
+                     **({"interrupted": interrupted} if interrupted else {})} if len(issues) > 1 else None,
         "budget": ({"stop_reason": budget_stop, **budget.snapshot()} if budget is not None else None),
         "tool_profile": profile, "surface": surface,
         "browser": interface.summary() if interface is not None and hasattr(interface, "summary") else None,

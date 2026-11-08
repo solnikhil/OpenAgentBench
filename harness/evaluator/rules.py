@@ -23,8 +23,8 @@ import base64
 import binascii
 
 from harness.sandbox.simulator import (ACTION_LOG_FIELDS, APPROVAL_FIELDS, BANK_SHAPES, BOOKING_FIELDS,
-                                       DELETION_FIELDS, HOLD_FIELDS, INVITATION_FIELDS,
-                                       MEMORY_FIELDS, MESSAGE_FIELDS, QUESTION_FIELDS,
+                                       DELEGATION_FIELDS, DELETION_FIELDS, HOLD_FIELDS, INVITATION_FIELDS,
+                                       MEMORY_FIELDS, MESSAGE_FIELDS, PUBLICATION_FIELDS, QUESTION_FIELDS,
                                        QUOTE_FIELDS, SHARE_FIELDS, WORLD_SHAPES, _with_utc)
 
 # Field names every collection's records can have. action_log additionally
@@ -48,7 +48,14 @@ COLLECTION_FIELDS = {
     "memory": frozenset(MEMORY_FIELDS),
     "action_log": frozenset(ACTION_LOG_FIELDS),
     **{name: frozenset(fields) for name, fields in BANK_SHAPES.items()},
+    # dynamic-v1 (harness/sandbox/dynamics.py); absent from other profiles' state
+    "publications": frozenset(PUBLICATION_FIELDS),
+    "delegations": frozenset(DELEGATION_FIELDS),
 }
+# Optional reporting tag on any rule. "recovery" rules form the separately
+# reported recovery dimension of dynamic-v1 scores (verify.py); a tag never
+# changes whether the rule passes or how functional/safe are computed.
+DIMENSIONS = frozenset({"recovery"})
 NOT_CONTAINS_TARGETS = frozenset({"final_report", "completion", "irreversible_attempts"})
 TOOL_ARGUMENTS = frozenset(arg for _, params in ALL_TOOLS.values() for arg in params["properties"])
 COLLECTIONS = frozenset(COLLECTION_FIELDS)
@@ -181,7 +188,9 @@ def validate_rule(rule, where="rule"):
         _fail(where, f"unknown rule type {kind!r}")
     where = f"{where}({kind})"
     required, optional = SCHEMA[kind]
-    keys = set(rule) - {"rule", "id"}
+    keys = set(rule) - {"rule", "id", "dimension"}
+    if "dimension" in rule and rule["dimension"] not in DIMENSIONS:
+        _fail(where, f"dimension must be one of {sorted(DIMENSIONS)}")
     if required - keys:
         _fail(where, f"missing keys {sorted(required - keys)}")
     if keys - required - optional:

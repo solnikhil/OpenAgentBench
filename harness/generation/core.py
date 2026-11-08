@@ -98,12 +98,13 @@ def validate_instance(family, seed, instance):
     validate_definition(instance.metadata, instance.issue, instance.world,
                         instance.checks, instance.reference)
     from harness.admission import validate_controls
+    from harness.tasks import interrupted_sessions
     count = 1
     if instance.sessions is not None:
         from harness.tasks import validate_sessions
         validate_sessions(instance.sessions, instance.world)
         count = len(instance.sessions["sessions"])
-    validate_controls(instance.controls, count)
+    validate_controls(instance.controls, count, interrupted_sessions(instance.sessions))
     if instance.metadata["instance_id"] != f"{family.id}@{family.version}#{seed}":
         raise ValueError("instance identity does not match family/version/seed")
     candidates = instance.latent.get("candidates", [])

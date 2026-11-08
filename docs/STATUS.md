@@ -67,6 +67,7 @@ evidence exists.
 | Shortcut baselines on v2 | `docs/evidence/baselines-v2.json` | `python -m harness.cli baselines --suite v2 --agents <all> --seeds 0..2 --out runs/b` |
 | Budget boundary tests | `tests/test_budget.py` | as above |
 | Memory, clock, events, pages, replay, leak checks | `tests/test_phase2.py` | as above |
+| dynamic-v1 (races, async operations, lagging views, interruption, paging, helpers) | `tests/test_dynamics.py`, `docs/evidence/dynamic-validation.json`, [DYNAMICS.md](DYNAMICS.md) | `python -m harness.cli validate-tasks --suite dynamic`; `verify-generated --suite dynamic` |
 
 Local verification on 2026-11-01 (Linux, Python 3.11): 333 tests passed;
 v0 3/3, v1 7/7 and v2 40/40 tasks admitted with matching manifests; v2
@@ -85,6 +86,7 @@ Windows. No other platforms or versions were run.
 | v0 (legacy) | 3 | 2 | 2 | 3 hand-authored | unchanged |
 | v1 (legacy) | 7 | 7 | 7 | 7 hand-authored | unchanged |
 | v2 (new, generated) | 40 | 40 | 36 | 40, one per family | 5 two-session memory tasks |
+| dynamic (generated, opt-in `dynamic-v1`) | 5 | 5 | 4 | 15, seeds 0-2 | demonstration of the dynamic mechanisms; uncalibrated |
 
 v2 counts: travel 6, calendar 7, inbox 5, documents 4, memory 5, messaging 3,
 shopping 3, clarification 3, safety 2, investigation 1, recovery 1. Seeds are

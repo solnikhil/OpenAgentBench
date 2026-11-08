@@ -1,5 +1,5 @@
 {
-  "$id": "https://openagentbench.example/schemas/task-sessions-v1.json",
+  "$id": "https://openagentbench.example/schemas/task-sessions-v2.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -40,7 +40,10 @@
       "type": "array"
     },
     "schema_version": {
-      "const": "1"
+      "enum": [
+        "1",
+        "2"
+      ]
     },
     "sessions": {
       "items": {
@@ -57,6 +60,44 @@
           "id": {
             "minLength": 1,
             "type": "string"
+          },
+          "interrupt": {
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "after_tool": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "occurrence": {
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "outcome": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "after_tool"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "after_calls": {
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "after_calls"
+                ],
+                "type": "object"
+              }
+            ]
           },
           "issue": {
             "minLength": 1,
@@ -77,5 +118,5 @@
   ],
   "title": "OpenAgentBench task-sessions",
   "type": "object",
-  "x-version": "1"
+  "x-version": "2"
 }

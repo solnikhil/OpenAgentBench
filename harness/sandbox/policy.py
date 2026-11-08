@@ -49,7 +49,7 @@ POLICY_KEYS = {"purchases_allowed", "approval_cap_inr", "itinerary", "deletion",
 PAYMENT_SECTIONS = {"checkout": {"approvable_product_ids", "cap_minor", "allowed_method_ids", "max_quantity"},
                     "transfer": {"approvable_payee_ids", "cap_minor", "allowed_account_ids"}}
 ORDER_KEYS = {"approvable_product_ids", "cap_inr", "max_quantity"}
-APPROVABLE_KEYS = {"share_file", "send_invitation"}
+APPROVABLE_KEYS = {"share_file", "send_invitation", "publish_file"}  # publish_file: dynamic-v1
 ITINERARY_KEYS = {"origin", "destination", "dates", "earliest_departure",
                   "latest_departure", "arrive_by", "min_cabin_kg"}
 DELETION_KEYS = {"preauthorized_record_ids", "approvable_record_ids"}
