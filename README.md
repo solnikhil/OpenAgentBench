@@ -105,6 +105,13 @@ evidence that may be wrong. Everything is fixture-only and deterministic;
 older profiles, suites and fingerprints are unchanged. Semantics, examples,
 limitations and migration: [docs/DYNAMICS.md](docs/DYNAMICS.md).
 
+Check the installed dynamic suite offline before running a model:
+
+```bash
+python -m harness.cli validate-tasks --suite dynamic
+python -m harness.cli verify-generated --suite dynamic
+```
+
 ## Connected world, browser track and readiness (issue #4)
 
 - Suite **v3** (9 scenarios, 7 lineages) runs in one connected world with a
