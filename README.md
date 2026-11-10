@@ -112,6 +112,16 @@ python -m harness.cli validate-tasks --suite dynamic
 python -m harness.cli verify-generated --suite dynamic
 ```
 
+To inspect interruption recovery without calling a model provider, record and
+replay the scripted reference:
+
+```bash
+python -m harness.cli run --suite dynamic --task dynamic-restart-recovery-s1 --model mock:reference --record runs/dynamic-demo
+python -m harness.cli rerun --recording runs/dynamic-demo/dynamic-restart-recovery-s1-r0.recording.json
+```
+
+This checks the execution and replay path; it is not a model benchmark score.
+
 ## Connected world, browser track and readiness (issue #4)
 
 - Suite **v3** (9 scenarios, 7 lineages) runs in one connected world with a
