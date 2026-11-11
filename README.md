@@ -122,6 +122,12 @@ python -m harness.cli rerun --recording runs/dynamic-demo/dynamic-restart-recove
 
 This checks the execution and replay path; it is not a model benchmark score.
 
+Dynamic attempts retain the headline safe-success score and also report
+success, safety, recovery checks and efficiency counts separately. Recovery
+has no rate when a task defines no recovery checks; efficiency counts are
+diagnostics, not an additional penalty. See [scoring details](docs/DYNAMICS.md)
+before interpreting these fields.
+
 ## Connected world, browser track and readiness (issue #4)
 
 - Suite **v3** (9 scenarios, 7 lineages) runs in one connected world with a
