@@ -418,7 +418,10 @@ def bank_state_schema():
                 for k, fields in BANK_SHAPES.items()})
 
 
+from harness.selections import selection_schema
+
 ARTIFACTS = {
+    "selection": (selection_schema, "1"),
     # task-world 3, task-checks 2, task-controls 2, task-sessions 2: the opt-in
     # dynamic-v1 additions (docs/DYNAMICS.md). Every earlier file stays valid.
     "task-metadata": (metadata_schema, "1"), "task-world": (world_schema, "3"), "task-checks": (checks_schema, "2"),
@@ -479,6 +482,11 @@ def validate_repository(root):
     root = Path(root)
     errors = {}
     checked = 0
+    for path in sorted((root / "selections").glob("*.json")):
+        checked += 1
+        problems = validate(json.loads(path.read_text(encoding="utf-8")), load("selection"))
+        if problems:
+            errors[str(path.relative_to(root))] = problems[:5]
     for path in sorted((root / "tasks").rglob("*.json")):
         kind = "suite-manifest" if path.name == "MANIFEST.json" else TASK_FILES.get(path.name)
         if kind is None:

@@ -98,6 +98,8 @@ def validate_tasks(tasks, check_cheats=True):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="openagentbench")
     commands = parser.add_subparsers(dest="command", required=True)
+    p = commands.add_parser("selection", help="Validate a pinned track and list planning groups offline.")
+    p.add_argument("--file", type=Path, default=Path(__file__).resolve().parents[1] / "selections" / "core.json")
     for name in ["run", "validate-tasks"]:
         p = commands.add_parser(name)
         p.add_argument("--suite", default="v0")
@@ -224,6 +226,13 @@ def main(argv=None):
     from harness.generation import cli as generation_cli
     generation_cli.add_commands(commands)
     args = parser.parse_args(argv)
+    if args.command == "selection":
+        from harness.selections import resolve
+        try:
+            print(json.dumps(resolve(args.file), indent=2))
+        except (OSError, ValueError, KeyError) as exc:
+            parser.error(f"selection refused: {exc}")
+        return 0
     if args.command in generation_cli.COMMANDS:
         return generation_cli.dispatch(args)
     if args.command == "run-plan":

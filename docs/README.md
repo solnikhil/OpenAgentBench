@@ -1,0 +1,30 @@
+# Documentation
+
+## Run the benchmark
+
+Start with [QUICKSTART.md](QUICKSTART.md), choose [TRACKS.md](TRACKS.md), then
+use [RUNBOOK.md](RUNBOOK.md). Provider contracts are in [PROVIDERS.md](PROVIDERS.md);
+browser isolation in [ISOLATION.md](ISOLATION.md); runner deployment in
+[DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Interpret results
+
+Read [RESULTS_POLICY.md](RESULTS_POLICY.md), [GRADING.md](GRADING.md),
+[HUMAN_PROTOCOL.md](HUMAN_PROTOCOL.md) and [STATUS.md](STATUS.md).
+Coverage maps [COVERAGE.md](COVERAGE.md) and [COVERAGE-v3.md](COVERAGE-v3.md)
+apply specifically to v2 and v3.
+
+## Author and maintain tasks
+
+See [CONTRIBUTING.md](../CONTRIBUTING.md), [ARCHITECTURE.md](ARCHITECTURE.md),
+[SCHEMAS.md](SCHEMAS.md), [CONNECTED_WORLD.md](CONNECTED_WORLD.md),
+[GAUNTLET.md](GAUNTLET.md) and [DYNAMICS.md](DYNAMICS.md).
+
+## Release and historical evidence
+
+Use [RELEASE.md](RELEASE.md). Checked-in validation evidence lives in `evidence/`.
+[Historical status](history/STATUS-2026-11-01.md),
+[earlier README](history/README-before-tracks.md),
+[ISSUE4_MATRIX.md](ISSUE4_MATRIX.md), [HANDOFF.md](HANDOFF.md), and the dated
+gauntlet review reports document particular milestones; consult current status
+before treating them as release claims.

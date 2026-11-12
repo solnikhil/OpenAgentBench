@@ -68,3 +68,10 @@ versions.
   (its own `schema_version: "1"`) and `sessions.interrupted` appear only for
   dynamic-v1 attempts. See [DYNAMICS.md](DYNAMICS.md#compatibility-and-migration).
 - Unsupported versions are refused with an error naming the accepted ones.
+## Track selections
+
+`selections/*.json` use the published `selection` schema version 1. They pin
+suite manifests and task hashes, identify a versioned track, and declare
+repeat counts. `python -m harness.cli selection --file selections/core.json`
+checks cross-file consistency offline. See [TRACKS.md](TRACKS.md) for digest
+semantics and planning groups. `validate-schemas` includes these files.
