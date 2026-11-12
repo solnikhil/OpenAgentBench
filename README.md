@@ -105,6 +105,11 @@ evidence that may be wrong. Everything is fixture-only and deterministic;
 older profiles, suites and fingerprints are unchanged. Semantics, examples,
 limitations and migration: [docs/DYNAMICS.md](docs/DYNAMICS.md).
 
+The 15 instances use seeds 0-2 for each of the five families. Variants within
+a family share a template, and some seeds select different branches; treat
+them as related observations when interpreting results. The suite has not
+been calibrated for difficulty through human solves or model evaluations.
+
 Check the installed dynamic suite offline before running a model:
 
 ```bash
