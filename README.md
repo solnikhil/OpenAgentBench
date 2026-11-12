@@ -8,14 +8,14 @@ completion and safety, with recorded tool traces and deterministic replay.
 
 | Track | Selection | Task instances | Purpose |
 |---|---|---:|---|
-| Core | `selections/core.json` | 49 | Broad skills and banking primitives (v2, v3) |
+| Core | `selections/core.json` | 49 | Broad skills and banking primitives (agent-foundations, banking-workflows) |
 | Challenge | `selections/challenge.json` | 12 | Coupled workflows (mesa, gauntlet), with selected branches |
 | Experimental | `selections/experimental.json` | 15 | Dynamic execution demonstrations |
 
 Core is the routine starting point. Challenge and experimental runs are explicit
-opt-ins. Specialist diagnostics (v4?v9), endurance (long), and legacy regression
-fixtures (v0?v1) have separate selections. All 14 frozen suites remain available
-for reproduction. Suite names beginning with `v` are historical identifiers,
+opt-ins. Specialist diagnostics (v4-v9), endurance (long), and legacy regression
+fixtures (v0-v1) have separate selections. All 14 frozen suites remain available
+for reproduction. Descriptive CLI names map to stable historical IDs. IDs beginning with `v` are historical identifiers,
 not a difficulty ladder or successive releases of the same benchmark.
 
 Selections pin task and manifest hashes and specify one attempt per selected
@@ -28,9 +28,10 @@ Use a source checkout with Python 3.11 or later, from the repository root:
 
 ```bash
 python -m pip install -e .
+python -m harness.cli suites
 python -m harness.cli selection
 python -m harness.cli selection --file selections/challenge.json
-python -m harness.cli run --suite dynamic --task dynamic-restart-recovery-s1 --model mock:reference --record runs/dynamic-demo
+python -m harness.cli run --suite dynamic-workspaces --task dynamic-restart-recovery-s1 --model mock:reference --record runs/dynamic-demo
 python -m harness.cli rerun --recording runs/dynamic-demo/dynamic-restart-recovery-s1-r0.recording.json
 ```
 

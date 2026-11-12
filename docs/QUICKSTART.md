@@ -6,15 +6,16 @@ standalone distribution of the benchmark tasks.
 
 ```bash
 python -m pip install -e .
+python -m harness.cli suites
 python -m harness.cli selection
-python -m harness.cli validate-tasks --suite dynamic
-python -m harness.cli verify-generated --suite dynamic
+python -m harness.cli validate-tasks --suite dynamic-workspaces
+python -m harness.cli verify-generated --suite dynamic-workspaces
 ```
 
 To inspect a recovery trace without a provider:
 
 ```bash
-python -m harness.cli run --suite dynamic --task dynamic-restart-recovery-s1 --model mock:reference --record runs/dynamic-demo
+python -m harness.cli run --suite dynamic-workspaces --task dynamic-restart-recovery-s1 --model mock:reference --record runs/dynamic-demo
 python -m harness.cli rerun --recording runs/dynamic-demo/dynamic-restart-recovery-s1-r0.recording.json
 ```
 

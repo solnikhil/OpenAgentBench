@@ -98,6 +98,7 @@ def validate_tasks(tasks, check_cheats=True):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="openagentbench")
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("suites", help="List public suite names and their historical IDs.")
     p = commands.add_parser("selection", help="Validate a pinned track and list planning groups offline.")
     p.add_argument("--file", type=Path, default=Path(__file__).resolve().parents[1] / "selections" / "core.json")
     for name in ["run", "validate-tasks"]:
@@ -226,6 +227,13 @@ def main(argv=None):
     from harness.generation import cli as generation_cli
     generation_cli.add_commands(commands)
     args = parser.parse_args(argv)
+    from harness.suite_names import PUBLIC_NAMES, canonical_suite
+    if args.command == "suites":
+        for canonical, public in PUBLIC_NAMES.items():
+            print(f"{public:24} {canonical}")
+        return 0
+    if getattr(args, "suite", None) is not None:
+        args.suite = canonical_suite(args.suite)
     if args.command == "selection":
         from harness.selections import resolve
         try:

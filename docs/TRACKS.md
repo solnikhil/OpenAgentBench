@@ -6,12 +6,12 @@ routine model runs. Frozen suite directories and task hashes are preserved.
 
 | Selection | Suites | Instances | Selection rule |
 |---|---|---:|---|
-| core | v2, v3 | 49 | All frozen instances |
+| core | agent-foundations, banking-workflows | 49 | All frozen instances |
 | challenge | mesa, gauntlet | 12 | Seed 0 per family; gauntlet procurement and deadline also seed 1 |
-| experimental | dynamic | 15 | All seeds 0?2; preserves all declared branches |
-| specialist | v4?v9 | 11 | Seed 0 per family |
-| endurance | long | 2 | Seed 0 of normal and timeout-recovery conditions |
-| legacy | v0, v1 | 10 | All historical regression fixtures |
+| experimental | dynamic-workspaces | 15 | All seeds 0-2; preserves all declared branches |
+| specialist | everyday-errands through receipt-selection | 11 | Seed 0 per family |
+| endurance | procurement-endurance | 2 | Seed 0 of normal and timeout-recovery conditions |
+| legacy | legacy-travel, legacy-safety | 10 | All historical regression fixtures |
 
 Specialists retain moderate composed errands, expense audits, a delegated
 payment queue, deferred ledger memory, layered expense rules and exact receipt
@@ -50,3 +50,42 @@ coverage. They do not change task versions or regenerate suite manifests.
 Preserve prior selection versions through Git tags/commits. Use the existing
 explicit suite CLI for legacy reproduction; its historical defaults remain
 compatible. The new selection command defines the recommended entry point.
+
+## Suite names and aliases
+
+Use public names with any CLI `--suite` option. List the mapping with:
+
+```bash
+python -m harness.cli suites
+python -m harness.cli verify-generated --suite agent-foundations
+python -m harness.cli validate-tasks --suite dynamic-workspaces
+```
+
+| Public name | Historical ID |
+|---|---|
+| `legacy-travel` | `v0` |
+| `legacy-safety` | `v1` |
+| `agent-foundations` | `v2` |
+| `banking-workflows` | `v3` |
+| `everyday-errands` | `v4` |
+| `composed-workflows` | `v5` |
+| `audit-and-authority` | `v6` |
+| `deferred-ledger` | `v7` |
+| `policy-reconciliation` | `v8` |
+| `receipt-selection` | `v9` |
+| `mesa` | `mesa` |
+| `gauntlet` | `gauntlet` |
+| `procurement-endurance` | `long` |
+| `dynamic-workspaces` | `dynamic` |
+
+Aliases are resolved at the CLI boundary before loading tasks, checking
+manifests or creating run artifacts. Existing IDs remain accepted. Task IDs,
+directories, manifests, selection pins and result identities retain their
+historical values, so a run with `--suite agent-foundations` records suite `v2`.
+
+Programmatic APIs and JSON plan specifications continue to use historical IDs;
+use the canonical groups printed by `selection` when preparing plans. Generator
+`--catalog` and `--suite-name` are unchanged: they select generator catalogs and
+name newly generated datasets, rather than look up an existing suite. Public
+aliases are reserved for the built-in suites; choose other names for custom
+suite directories. Other custom names pass through unchanged.
