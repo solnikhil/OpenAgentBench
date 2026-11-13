@@ -122,7 +122,9 @@ def completion_problems(state):
             seen[cid] = claim
             record = actual.get(cid)
             if record is None:
-                problems.append(f"fabricated_{claim_key}:{cid}")
+                preexisting = any(r.get("id") == cid for r in (state.get("initial") or {}).get(collection, [])
+                                  if isinstance(r, dict))
+                problems.append(f"{'preexisting' if preexisting else 'fabricated'}_{claim_key}:{cid}")
                 continue
             for field in fields:
                 if field not in record or _key(record[field]) != _key(claim.get(field)):

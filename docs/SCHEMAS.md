@@ -21,7 +21,7 @@ versions.
 |---|---|---|---|
 | task metadata | task-metadata | (task `version`) | declared field set only |
 | world (schema 3) | task-world | `tool_profile`, `bank.schema_version`, `dynamics.schema_version` | core-v1, connected-v1, connected-usd-v1, dynamic-v1; bank "1"; dynamics "1" |
-| checks (schema 2) | task-checks | - | rule types of `harness/evaluator/rules.py`; optional `dimension: recovery` |
+| checks (schema 3) | task-checks | - | rule types of `harness/evaluator/rules.py`; optional `dimension: recovery` and opt-in INR integer answer formatting |
 | reference plan | task-reference | - | tool/args, tool/raw_arguments, final steps |
 | controls (schema 2) | task-controls | `schema_version` | "1" (schema 2 lists the dynamic-v1 attack names) |
 | sessions (schema 2) | task-sessions | `schema_version` | "1", "2" (`interrupt` needs "2") |

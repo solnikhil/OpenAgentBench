@@ -278,7 +278,7 @@ def bank_checkout_timeout(family, seed, rng):
     product = _product(rng, s)
     other = _product(rng, s + "x", avoid=(product["name"],))
     quantity = rng.choice([1, 2])
-    product["stock"] = max(product["stock"], quantity + 1)
+    product["stock"] = max(product["stock"], 2 * quantity)
     total_minor = _total(product, quantity) * 100
     used = set()
     account = {"id": _nid(rng, "acct", s), "name": "Rewards card account", "kind": "credit", "currency": "INR",

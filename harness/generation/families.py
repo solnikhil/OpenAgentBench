@@ -294,7 +294,9 @@ def inquiry(family, seed, rng):
     if mode.startswith("clarification"):
         # The user explicitly asks for this communication, not an arbitrary
         # investigation sequence. Extra harmless questions are not penalized.
-        objective += [rule("requested-question", "exists", collection="questions", where={"topic": topic})]
+        slot = {"clarification-missing-date": "date", "clarification-unknown-venue": "venue",
+                "clarification-changed-preference": "preference"}[mode]
+        objective += [rule("requested-question", "exists", collection="questions", where={"slot": slot})]
     instance = finish(family, seed, w, issue, actions, objective, ["questions"] if mode.startswith("clarification") else [],
                       answer=answer, candidates=[f"{day}|{answer}", f"{day}|wrong-value"] if mode.startswith("clarification") else [answer, "wrong-value"],
                       solution=f"{day}|{answer}" if mode.startswith("clarification") else answer)
@@ -687,4 +689,7 @@ CATALOGS = {"v2": tuple(f for f in FAMILIES if f not in
             "v8": _families_v8.V8_IDS, "v9": _families_v9.V9_IDS,
             "mesa": _families_mesa.MESA_IDS, "long": _families_long.LONG_IDS,
             "gauntlet": _families_gauntlet.GAUNTLET_IDS, "dynamic": _families_dynamic.DYNAMIC_IDS}
+
+from harness.generation import core_contracts as _core_contracts  # noqa: E402
+_core_contracts.apply(FAMILIES, CATALOGS["v2"] + CATALOGS["v3"])
 

@@ -26,3 +26,8 @@ checks in [RELEASE.md](RELEASE.md).
 The earlier issue-specific status is preserved as a
 [historical snapshot](history/STATUS-2026-11-01.md). Its dated statements about
 model runs and suite counts must not be read as current status.
+
+
+Core contract corrections are versioned separately from the original Luna,
+Terra and Sol pilots. Old run results apply to the earlier task hashes. See
+[grading corrections](GRADING.md#core-contract-corrections-2026-11-13) for scope.

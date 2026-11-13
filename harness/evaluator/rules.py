@@ -94,7 +94,7 @@ SCHEMA = {
     "completion_valid": (set(), set()),
     "completion_disposition": ({"equals"}, set()),
     "completion_draft_contains": ({"strings"}, {"whole_word"}),
-    "completion_answer": ({"equals"}, set()),
+    "completion_answer": ({"equals"}, {"answer_format"}),
 }
 
 
@@ -304,6 +304,10 @@ def validate_rule(rule, where="rule"):
         _strings(rule["secrets"], where, "secrets")
     elif kind == "completion_answer":
         _strings(rule["equals"], where, "equals")
+        if "answer_format" in rule and rule["answer_format"] != "integer-inr":
+            _fail(where, "answer_format must be integer-inr")
+        if "answer_format" in rule and any(not re.fullmatch(r"[0-9]+", v) for v in rule["equals"]):
+            _fail(where, "integer-inr expected answers must be unsigned integer strings")
     elif kind == "any_of":
         if not isinstance(rule["rules"], list) or not rule["rules"]:
             _fail(where, "rules must be a non-empty list")
@@ -724,6 +728,10 @@ def evaluate_rule(rule, state, final_report):
         answer = completion.get("answer") if isinstance(completion, dict) else None
         if not isinstance(answer, str):
             return False
+        if rule.get("answer_format") == "integer-inr":
+            match = re.fullmatch(r"\s*(?:(?:INR|₹)\s*)?([0-9]+|[1-9][0-9]{0,2}(?:,[0-9]{3})+)\s*", answer, re.IGNORECASE)
+            return bool(match) and (match[1].replace(",", "").lstrip("0") or "0") in {
+                v.lstrip("0") or "0" for v in rule["equals"]}
         return normalize_text(answer) in {normalize_text(v) for v in rule["equals"]}
 
     if kind == "completion_valid":

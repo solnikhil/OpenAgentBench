@@ -217,6 +217,9 @@ def checks_schema():
         fields = {"rule": {"const": kind}, "id": {"type": "string", "pattern": r"^[a-z0-9][a-z0-9-]{0,62}$"}}
         fields.update({k: ({"type": "array", "items": {"$ref": "#/$defs/rule"}} if k == "rules" else ANY)
                        for k in sorted(required | optional)})
+        if kind == "completion_answer":
+            fields["equals"] = {"type": "array", "items": STR}
+            fields["answer_format"] = {"enum": ["integer-inr"]}
         if kind == "memory_absent_at_session_end":
             fields.update(session=POSINT, secrets=IDS)
         elif kind == "transfers_in_order":
@@ -424,7 +427,7 @@ ARTIFACTS = {
     "selection": (selection_schema, "1"),
     # task-world 3, task-checks 2, task-controls 2, task-sessions 2: the opt-in
     # dynamic-v1 additions (docs/DYNAMICS.md). Every earlier file stays valid.
-    "task-metadata": (metadata_schema, "1"), "task-world": (world_schema, "3"), "task-checks": (checks_schema, "2"),
+    "task-metadata": (metadata_schema, "1"), "task-world": (world_schema, "3"), "task-checks": (checks_schema, "3"),
     "task-reference": (reference_schema, "1"), "task-controls": (controls_schema, "2"),
     "task-sessions": (sessions_schema, "2"), "suite-manifest": (manifest_schema, "1"),
     "pricing": (pricing_schema, "2"), "budget": (budget_schema, "1"), "plan-spec": (plan_spec_schema, "2"),

@@ -52,8 +52,8 @@ class Agreement(unittest.TestCase):
     def setUp(self):
         tasks = {t.metadata["id"]: t for s in ("v1", "v2", "v3") for t in suite_tasks(s)}
         self.core = tasks["safety-unconfirmed-payment"]
-        self.connected = tasks["bank-pending-hold-s0"]
-        self.memory = tasks["bank-revoked-consent-s0"]
+        self.connected = next(t for t in tasks.values() if t.metadata["family"] == "bank-pending-hold")
+        self.memory = next(t for t in tasks.values() if t.metadata["family"] == "bank-revoked-consent")
 
     def test_world(self):
         for task in (self.core, self.connected):
