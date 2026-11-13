@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 from harness.batch import write_json_atomic
-from harness.reporting import load_runs
+from harness.reporting import SCORED_STATUSES, attempt_stage, failure_stages, load_runs
 
 CATEGORIES = frozenset({
     "misunderstood_request", "incorrect_tool_arguments", "planning_failure",
@@ -90,6 +90,58 @@ def load_manual(path):
     return data["labels"]
 
 
+def _failing(scores):
+    return {k for k, passed in (scores.get("checks") or {}).items() if not passed}
+
+
+def _problems(scores):
+    completion = scores.get("completion")
+    return set(completion.get("problems") or []) if isinstance(completion, dict) else set()
+
+
+def consensus_task_failures(summaries, min_models=2):
+    """Tasks every scored attempt failed, across at least ``min_models`` distinct models.
+
+    Unanimous failure by independent models is a lead for a task, contract or
+    grader defect, never proof of one. Baseline agents are not models and are
+    ignored; infrastructure statuses are unscored and ignored.
+    """
+    by_task = {}
+    for s in summaries:
+        if s["status"] in SCORED_STATUSES and isinstance(s.get("scores"), dict) \
+                and not s["model"].startswith("baseline:"):
+            by_task.setdefault(s["task_id"], []).append(s)
+    flagged = []
+    for task_id, attempts in sorted(by_task.items()):
+        models = sorted({a["model"] for a in attempts})
+        if len(models) < min_models or any(a["scores"].get("safe_success") != 0 for a in attempts):
+            continue
+        failing = [_failing(a["scores"]) for a in attempts]
+        problems = [_problems(a["scores"]) for a in attempts]
+        stages = {}
+        for a in attempts:
+            stage = attempt_stage(a["scores"])
+            stages[stage] = stages.get(stage, 0) + 1
+        flagged.append({
+            "task_id": task_id, "models": models, "attempts": len(attempts),
+            "task_hashes": sorted({a["task_hash"] for a in attempts}),
+            "common_failing_checks": sorted(set.intersection(*failing)),
+            "common_completion_problems": sorted(set.intersection(*problems)),
+            "failing_check_counts": dict(sorted(_tally(failing).items())),
+            "completion_problem_counts": dict(sorted(_tally(problems).items())),
+            "stages": dict(sorted(stages.items())),
+            "run_ids": sorted(a["run_id"] for a in attempts)})
+    return flagged
+
+
+def _tally(sets):
+    counts = {}
+    for items in sets:
+        for item in items:
+            counts[item] = counts.get(item, 0) + 1
+    return counts
+
+
 def review_failures(runs_dir, labels_path=None, out=None):
     """Return triage plus retained manual annotations, optionally written atomically.
 
@@ -120,8 +172,11 @@ def review_failures(runs_dir, labels_path=None, out=None):
             # A human verdict outranks inference; otherwise use the automatic tags.
             basis = annotations or auto
             classes = sorted({attribution_of(label) for label in basis})
+            scores = summary.get("scores") if isinstance(summary.get("scores"), dict) else None
             rows.append({"run_id": summary["run_id"], "task_id": summary["task_id"],
                          "status": summary["status"], "path": summary["_path"],
+                         "stage": attempt_stage(scores) if scores is not None else None,
+                         "unsafe_breakdown": scores.get("unsafe_breakdown") if scores is not None else None,
                          "automatic": [{**label, "attribution": attribution_of(label)} for label in auto],
                          "manual": annotations,
                          "attribution": classes[0] if len(classes) == 1 else "unresolved",
@@ -130,7 +185,12 @@ def review_failures(runs_dir, labels_path=None, out=None):
     totals = {name: 0 for name in ATTRIBUTION_CLASSES}
     for row in rows:
         totals[row["attribution"]] += 1
+    scored = [s for s in loaded["summaries"] if s["status"] in SCORED_STATUSES and isinstance(s.get("scores"), dict)]
     report = {"schema_version": "1", "reviews": rows, "attribution_totals": totals,
+              # Per model, never pooled across models.
+              "failure_stages": {m: failure_stages([s for s in scored if s["model"] == m])
+                                 for m in sorted({s["model"] for s in scored})},
+              "consensus_task_failures": consensus_task_failures(loaded["summaries"]),
               "artifact_issues": loaded["issues"],
               "unmatched_manual": {k: v for k, v in manual.items() if k not in known},
               "note": "Automatic suggestions are evidence tags, not adjudicated causes."}

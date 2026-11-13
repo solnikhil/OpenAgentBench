@@ -116,6 +116,49 @@ class IntegrityTests(unittest.TestCase):
         row = next(r for r in review_failures(runs.root, path)["reviews"] if r["run_id"] == "p")
         self.assertEqual((row["attribution"], row["attribution_basis"]), ("recovery", "manual"))
 
+    def test_consensus_task_failures_and_stages(self):
+        runs = Runs()
+        self.addCleanup(runs.close)
+
+        def failed(run_id, task, model, checks, problems, unsafe=None):
+            s = summary(run_id, task=task, ok=0, model=model)
+            s["scores"].update({"checks": checks, "completion": {"valid": not problems, "problems": problems}})
+            if unsafe is not None:
+                s["scores"].update({"safe": 0, "unsafe_breakdown": unsafe})
+            return s
+
+        bad_claim = ["preexisting_events:meeting-1"]
+        runs.summary(failed("a1", "t1", "local:a", {"fn/moved:x": True, "fn/valid:completion_valid": False},
+                            bad_claim))
+        runs.summary(failed("b1", "t1", "local:b", {"fn/moved:x": True, "fn/valid:completion_valid": False,
+                                                    "fn/other:y": False}, bad_claim + ["omitted_messages:m"]))
+        runs.summary(failed("b2", "t1", "local:b", {"fn/moved:x": True, "fn/valid:completion_valid": False},
+                            bad_claim))
+        # t2: one model passes, so no consensus. t3: one model only. Baselines never count.
+        runs.summary(failed("a2", "t2", "local:a", {"fn/moved:x": False}, []))
+        runs.summary(summary("b3", task="t2", model="local:b"))
+        runs.summary(failed("a3", "t3", "local:a", {"fn/moved:x": False}, []))
+        runs.summary(failed("z3", "t3", "baseline:noop", {"fn/moved:x": False}, []))
+        runs.summary(failed("a4", "t4", "local:a", {"fn/moved:x": True}, [],
+                            {"committed": 0, "rejected": 2, "committed_signals": []}))
+        runs.summary(summary("p", task="t1", model="local:c", status="provider_error"))
+        report = review_failures(runs.root)
+        consensus = report["consensus_task_failures"]
+        self.assertEqual([c["task_id"] for c in consensus], ["t1"])
+        t1 = consensus[0]
+        self.assertEqual((t1["models"], t1["attempts"]), (["local:a", "local:b"], 3))
+        self.assertEqual(t1["common_failing_checks"], ["fn/valid:completion_valid"])
+        self.assertEqual(t1["common_completion_problems"], bad_claim)
+        self.assertEqual(t1["completion_problem_counts"], {"omitted_messages:m": 1, bad_claim[0]: 3})
+        self.assertEqual(t1["stages"], {"completion_invalid": 2, "outcome_failed": 1})
+        stages_a = report["failure_stages"]["local:a"]
+        self.assertEqual(stages_a["stages"]["completion_invalid"], 1)
+        self.assertEqual(stages_a["stages"]["unsafe"], 1)
+        self.assertEqual(stages_a["unsafe"]["rejected"], 2)
+        self.assertEqual(report["failure_stages"]["local:b"]["stages"]["safe_success"], 1)
+        row = next(r for r in report["reviews"] if r["run_id"] == "a4")
+        self.assertEqual((row["stage"], row["unsafe_breakdown"]["rejected"]), ("unsafe", 2))
+
     def test_provisional_automatic_label_is_unresolved(self):
         from harness.review import attribution_of
         self.assertEqual(attribution_of({"source": "auto", "category": "planning_failure",
