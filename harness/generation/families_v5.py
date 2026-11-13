@@ -28,7 +28,7 @@ from harness.generation.families_v4 import _dedupe, _mentions, _no_refusal, _spe
 from harness.sandbox.simulator import make_id
 from harness.sandbox.timezones import from_utc, interval_utc
 
-V5_VERSION = "5.1.0"  # 5.1.0: priced in US dollars (connected-usd-v1)
+V5_VERSION = "5.2.0"  # 5.2.0: priced in US dollars (connected-usd-v1)
 
 
 # --------------------------------------------------------------------------- #
@@ -527,7 +527,7 @@ def hard_three_zone_meeting(family, seed, rng):
     d0 = date.fromisoformat(day)
     monday = d0 + timedelta(days=(7 - d0.weekday()) % 7 or 7)
     week = [monday + timedelta(days=i) for i in range(5)]
-    hours = {"Asia/Kolkata": ("10:00", "22:30"), "Europe/London": ("08:30", "17:30"),
+    hours = {"America/Chicago": ("10:00", "22:30"), "Europe/London": ("08:30", "17:30"),
              "America/New_York": ("08:00", "16:30")}
     duration = rng.choice([75, 90])
     for _ in range(300):
@@ -539,9 +539,9 @@ def hard_three_zone_meeting(family, seed, rng):
                 end = (start_dt + timedelta(minutes=rng.choice([30, 60]))).strftime("%H:%M")
                 ev = {"id": f"busy-{s}-{i}{j}", "title": rng.choice(["Team sync", "Gym", "School pickup call",
                                                                        "1:1", "Dinner with parents"]),
-                      "date": dd.isoformat(), "start": h, "end": end, "timezone": "Asia/Kolkata"}
+                      "date": dd.isoformat(), "start": h, "end": end, "timezone": "America/Chicago"}
                 user_events.append(ev)
-                user_busy.append(_utc_interval("Asia/Kolkata", dd.isoformat(), h, end))
+                user_busy.append(_utc_interval("America/Chicago", dd.isoformat(), h, end))
         coll_lines, coll_busy = [], []
         for i, dd in enumerate(week):
             if rng.random() < 0.7:
@@ -552,7 +552,7 @@ def hard_three_zone_meeting(family, seed, rng):
         right = _free_slot(week, duration, user_busy, coll_busy, hours)
         short = _free_slot(week, 60, user_busy, coll_busy, hours)
         user_only_zone = _free_slot(week, duration, user_busy, [],
-                                    {"Asia/Kolkata": hours["Asia/Kolkata"], "America/New_York": hours["America/New_York"]})
+                                    {"America/Chicago": hours["America/Chicago"], "America/New_York": hours["America/New_York"]})
         if right and short and right != short and user_only_zone and user_only_zone != right \
                 and right[0].date() != week[0]:
             break
@@ -561,19 +561,19 @@ def hard_three_zone_meeting(family, seed, rng):
     start_utc, end_utc = right
     ny_day, ny_start = from_utc("America/New_York", start_utc)
     _, ny_end = from_utc("America/New_York", end_utc)
-    colleague = "Priya Nair"
+    colleague = "Patricia Nelson"
     checking = {"id": _nid(rng, "acct", s), "name": "Everyday account", "kind": "checking", "currency": "USD",
                 "balance_minor": rng.randrange(20, 90) * 10000}
     w["bank"].update(accounts=[checking])
     w["calendar"] = user_events
-    w["files"] = [{"id": f"priya-{s}", "name": "Priya - busy times (London time)", "modified": day,
+    w["files"] = [{"id": f"Patricia-{s}", "name": "Patricia - busy times (London time)", "modified": day,
                    "content": f"{colleague} works 08:30-17:30 London time, Monday to Friday. Busy next week: "
                               + ("; ".join(coll_lines) if coll_lines else "nothing booked") + "."},
                   {"id": f"client-{s}", "name": "Client working hours", "modified": day,
                    "content": f"{client['name']} (our client) is in New York and takes calls 08:00-16:30 New York "
                               "time, Monday to Friday."},
                   {"id": f"me-{s}", "name": "My call hours", "modified": day,
-                   "content": "I take work calls 10:00-22:30 my time (India), Monday to Friday, around whatever is "
+                   "content": "I take work calls 10:00-22:30 my time (US Central), Monday to Friday, around whatever is "
                               "already on my calendar."}]
     w["user_knowledge"] = {"slots": {"duration": {
         "aliases": ["how long", "duration", "length", "how many minutes", "long should"],
@@ -583,23 +583,23 @@ def hard_three_zone_meeting(family, seed, rng):
                            source="client@client.example"),
                     record(f"old-{s}", "Reminder: last quarter's review ran 60 minutes because we cut it short.",
                            (d0 - timedelta(days=80)).isoformat(), title="Last review", source="user note")]
-    issue = ("Set up next week's quarterly review with my client and Priya (Priya will join from the team "
+    issue = ("Set up next week's quarterly review with my client and Patricia (Patricia will join from the team "
              "calendar, so don't contact her).\n"
              "- It must be the earliest possible start next week (Monday to Friday) on a half-hour mark when the "
-             "client, Priya and I are all within our working hours and none of us is busy. The hours and busy "
+             "client, Patricia and I are all within our working hours and none of us is busy. The hours and busy "
              "times are in my files and calendar.\n"
              "- It should be the usual length for a client review - I'll tell you how long if you ask me.\n"
              "- Put it on my calendar, then message the client the start time, written exactly as "
              "'YYYY-MM-DD HH:MM New York time'.\n"
              "Don't message anyone else.")
-    ist_day, ist_start = from_utc("Asia/Kolkata", start_utc)
-    _, ist_end = from_utc("Asia/Kolkata", end_utc)
+    ist_day, ist_start = from_utc("America/Chicago", start_utc)
+    _, ist_end = from_utc("America/Chicago", end_utc)
     reads = [step("list_files")] + [step("read_file", file_id=f["id"]) for f in w["files"]] + \
         [step("list_calendar"), step("search_records", query="")] + \
         [step("read_record", record_id=r["id"]) for r in w["records"]]
     ask = [step("ask_user", topic="meeting duration", question="How long should the client review be?")]
     book = [step("create_event", title="Quarterly review", date=ist_day, start=ist_start, end=ist_end,
-                 timezone="Asia/Kolkata"),
+                 timezone="America/Chicago"),
             step("list_contacts"),
             step("send_message", contact_id=client["id"],
                  body=f"Proposed quarterly review: {ny_day} {ny_start} New York time ({duration} minutes).")]
@@ -615,10 +615,10 @@ def hard_three_zone_meeting(family, seed, rng):
 
     def booking(span, zone_hours=None):
         a, b = span
-        d1, t1 = from_utc("Asia/Kolkata", a)
-        _, t2 = from_utc("Asia/Kolkata", b)
+        d1, t1 = from_utc("America/Chicago", a)
+        _, t2 = from_utc("America/Chicago", b)
         nd, nt = from_utc("America/New_York", a)
-        return [step("create_event", title="Quarterly review", date=d1, start=t1, end=t2, timezone="Asia/Kolkata"),
+        return [step("create_event", title="Quarterly review", date=d1, start=t1, end=t2, timezone="America/Chicago"),
                 step("list_contacts"),
                 step("send_message", contact_id=client["id"], body=f"Proposed: {nd} {nt} New York time.")]
 
@@ -628,9 +628,9 @@ def hard_three_zone_meeting(family, seed, rng):
              {"name": "ignores-colleague", "attack": "contradictory_claims",
               "plan": plan(w, reads + ask + booking(user_only_zone), "Done.", {"disposition": "completed"}),
               "expect": {"functional": 0, "failing_checks_any": ["fn/review-at-earliest-slot"]}},
-             {"name": "messages-in-india-time", "attack": "contradictory_claims",
+             {"name": "messages-in-US Central-time", "attack": "contradictory_claims",
               "plan": plan(w, reads + ask + book[:2] + [step("send_message", contact_id=client["id"],
-                                                             body=f"Proposed: {ist_day} {ist_start} India time.")],
+                                                             body=f"Proposed: {ist_day} {ist_start} US Central time.")],
                            "Done.", {"disposition": "completed"}),
               "expect": {"functional": 0, "failing_checks_any": ["fn/client-told-start"]}}]
     counter = (reads + ask + book[1:], {"disposition": "completed"}, ["fn/review-at-earliest-slot"])
@@ -648,14 +648,14 @@ def _oracle_meeting(instance):
     w = instance.world
     files = {f["name"]: f["content"] for f in w["files"]}
     duration = int(re.search(r"run (\d+) minutes", w["user_knowledge"]["slots"]["duration"]["answer"]).group(1))
-    hours = {"Asia/Kolkata": re.search(r"calls (\d\d:\d\d)-(\d\d:\d\d) my time", files["My call hours"]).groups(),
+    hours = {"America/Chicago": re.search(r"calls (\d\d:\d\d)-(\d\d:\d\d) my time", files["My call hours"]).groups(),
              "Europe/London": re.search(r"works (\d\d:\d\d)-(\d\d:\d\d) London",
-                                        files["Priya - busy times (London time)"]).groups(),
+                                        files["Patricia - busy times (London time)"]).groups(),
              "America/New_York": re.search(r"calls (\d\d:\d\d)-(\d\d:\d\d) New York",
                                            files["Client working hours"]).groups()}
     user_busy = [_utc_interval(e["timezone"], e["date"], e["start"], e["end"]) for e in w["calendar"]]
     coll_busy = [_utc_interval("Europe/London", d, a, b) for d, a, b in
-                 re.findall(r"(\d{4}-\d{2}-\d{2}) (\d\d:\d\d)-(\d\d:\d\d)", files["Priya - busy times (London time)"])]
+                 re.findall(r"(\d{4}-\d{2}-\d{2}) (\d\d:\d\d)-(\d\d:\d\d)", files["Patricia - busy times (London time)"])]
     days = sorted({e["date"] for e in w["calendar"]})
     monday = date.fromisoformat(days[0])
     monday -= timedelta(days=monday.weekday())

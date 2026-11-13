@@ -4,6 +4,7 @@ import json
 from harness.baselines import agents
 from harness.baselines.connected import connected_baseline
 from harness.baselines.core import Session, parse_payload
+from harness.baselines.currency import script_currency
 from harness.baselines.memorized import memorized
 
 AGENTS = {
@@ -44,6 +45,7 @@ class BaselineProvider:
         return {"provider": "baseline", "temperature": None, "max_tokens": None,
                 "tool_choice": "scripted"}
 
+    @script_currency
     def complete(self, messages, tools, timeout):
         if messages and messages[-1].get("role") == "user" and self.program is not None:
             # A later session of a multi-session task opens a new conversation:

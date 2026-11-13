@@ -51,7 +51,7 @@ class GeneratorTests(unittest.TestCase):
     def test_derived_answer_matches_sources(self):
         family = FAMILIES["inbox-receipt-total"]
         instance = family.generate(0)
-        instance.world["records"][0]["body"] = "Paid receipt: INR 1; receipt id A."
+        instance.world["records"][0]["body"] = "Paid receipt: USD 1; receipt id A."
         with self.assertRaisesRegex(ValueError, "derived source answer"):
             validate_instance(family, 0, instance)
 

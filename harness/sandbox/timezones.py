@@ -28,6 +28,7 @@ ZONES = {
     "Europe/Berlin": (60, 120, (3, -1, 6, "02:00"), (10, -1, 6, "03:00")),
     # US: second Sunday of March 02:00 to first Sunday of November 02:00 local.
     "America/New_York": (-300, -240, (3, 2, 6, "02:00"), (11, 1, 6, "02:00")),
+    "America/Chicago": (-360, -300, (3, 2, 6, "02:00"), (11, 1, 6, "02:00")),
     "America/Los_Angeles": (-480, -420, (3, 2, 6, "02:00"), (11, 1, 6, "02:00")),
     # Southern hemisphere: DST from first Sunday of October to first Sunday of April.
     "Australia/Sydney": (600, 660, (10, 1, 6, "02:00"), (4, 1, 6, "03:00")),

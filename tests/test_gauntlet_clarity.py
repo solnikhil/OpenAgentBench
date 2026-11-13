@@ -99,11 +99,10 @@ class InvitationApprovalTests(unittest.TestCase):
 
 
 class VersionIsolationTests(unittest.TestCase):
-    def test_unaffected_families_remain_at_their_original_version(self):
+    def test_all_localized_families_have_a_new_revision(self):
         from harness.generation.families_gauntlet import GAUNTLET_FAMILY_VERSIONS
         for family, version in GAUNTLET_FAMILY_VERSIONS.items():
-            self.assertEqual(version, '1.0.3' if family in (
-                'gauntlet-consent-ledger', 'gauntlet-precedence-schedule') else '1.0.2')
+            self.assertEqual(version, '1.1.0', family)
 
 
 if __name__ == '__main__':

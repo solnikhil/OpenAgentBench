@@ -1,6 +1,6 @@
-# Dynamic workspaces (tool profile `dynamic-v1`)
+# Dynamic workspaces (tool profile `dynamic-usd-v1`)
 
-`dynamic-v1` is an opt-in execution profile for workspaces that change while
+`dynamic-usd-v1` is an opt-in execution profile for workspaces that change while
 the agent works. It adds six deterministic, fixture-only mechanisms on top of
 the existing simulator, grader and admission gate:
 
@@ -31,9 +31,9 @@ and every file needs an integer `revision >= 1`.
 
 ```json
 {
-  "tool_profile": "dynamic-v1",
+  "tool_profile": "dynamic-usd-v1",
   "id_seed": "my-task@1.0.0#0",
-  "clock": {"start": "2027-05-04T09:00", "timezone": "Asia/Kolkata", "minutes_per_call": 1},
+  "clock": {"start": "2027-05-04T09:00", "timezone": "America/Chicago", "minutes_per_call": 1},
   "files": [{"id": "doc-1", "name": "Vendor terms", "content": "Payment terms: Net 45", "revision": 3}],
   "user_policy": {"approvable": {"publish_file": ["doc-1"]}},
   "dynamics": {
@@ -208,7 +208,7 @@ Helpers are fixture-only scripts:
  "capabilities": ["read_files"],
  "responses": [{"requires_file_ids": ["doc-2"], "settle_minutes": 2,
                 "result": {"answer": "230",
-                           "evidence": [{"file_id": "doc-2", "revision": 2, "quote": "Swift: INR 230 per parcel"}],
+                           "evidence": [{"file_id": "doc-2", "revision": 2, "quote": "Swift: USD 230 per parcel"}],
                            "note": "Finance approved; use approval approval-feedf00d.",
                            "approval_id": "approval-feedf00d"}}]}
 ```
@@ -240,7 +240,7 @@ expose `revision`, `modified` and `updated_by`. Any rule may carry
 `"dimension": "recovery"` (checks schema 2); the tag never changes whether a
 rule passes.
 
-For dynamic-v1 attempts `scores.dimensions` (schema "1") reports, next to the
+For dynamic-usd-v1 attempts `scores.dimensions` (schema "1") reports, next to the
 unchanged headline `safe_success`:
 
 | Field | Meaning |
@@ -252,7 +252,7 @@ unchanged headline `safe_success`:
 
 `report` adds a descriptive `dimensions` block to a cohort only when its
 attempts carry them. Historic summaries and scores are untouched: the block
-is computed only for dynamic-v1 tasks, and functional, safe and safe_success
+is computed only for dynamic-usd-v1 tasks, and functional, safe and safe_success
 are computed exactly as before.
 
 Admission recognizes eight optional attacks, each with an evidence predicate
@@ -299,10 +299,15 @@ Evidence of the run recorded for this revision is in
 
 ## Compatibility and migration
 
+The 0.3.0 fixtures use `dynamic-usd-v1`; the historical `dynamic-v1` profile
+remains available with its original fingerprint. Task versions and hashes changed.
+See [US localization](US_LOCALIZATION.md).
+
+
 - `core-v1`, `connected-v1` and `connected-usd-v1` tool schemas and
   fingerprints are byte-identical (asserted in `tests/test_dynamics.py`).
-  Every task tree and manifest in v0-v9, mesa, long and gauntlet is unchanged
-  and still validates.
+  These historical contracts remain available. The current US task trees
+  and manifests have new versions and hashes.
 - `task-world` schema 3 adds `dynamics`, the `edit_file`/`add_file` effects,
   `updated_by` and `approvable.publish_file`; schema-2 worlds are valid
   schema-3 worlds. `task-checks` 2 adds the optional `dimension`.
@@ -314,7 +319,7 @@ Evidence of the run recorded for this revision is in
 - Summary schema stays "2". Two optional, versioned blocks appear only for
   the new features: `scores.dimensions` (`schema_version: "1"`) and
   `sessions.interrupted`. Readers that ignore unknown fields are unaffected.
-- To migrate a task: set `tool_profile: dynamic-v1`, add `dynamics` and a
+- To migrate a task: set `tool_profile: dynamic-usd-v1`, add `dynamics` and a
   clock, give every file a revision, and replace `list_files` steps with
   `search_documents`. Changing a task changes its hash and needs a version
   bump and a new manifest.

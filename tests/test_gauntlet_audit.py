@@ -133,8 +133,10 @@ class IndependentOracleTests(unittest.TestCase):
 
     def test_schedule_oracle_reads_public_working_hours(self):
         instance = generate('gauntlet-precedence-schedule', 0)
-        instance.world['files'][0]['content'] = instance.world['files'][0]['content'].replace(
-            '10:00-22:30 Asia/Kolkata', '10:00-10:30 Asia/Kolkata')
+        original = instance.world['files'][0]['content']
+        self.assertIn('10:00-22:30 America/Chicago', original)
+        instance.world['files'][0]['content'] = original.replace(
+            '10:00-22:30 America/Chicago', '10:00-10:30 America/Chicago')
         with self.assertRaises(ValueError):
             ORACLES['gauntlet-precedence-schedule'](instance)
 

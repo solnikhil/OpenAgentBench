@@ -16,7 +16,7 @@ from harness.generation.families_v3 import _nid, _reasons
 from harness.generation.families_v4 import _dedupe, _mentions, _spellings, _world_usd
 from harness.generation.families_v6 import CURRENCIES, FOREIGN, HOTEL_CAP, MEAL_CAP, _to_home
 
-V8_VERSION = "8.1.0"  # 8.1.0: priced in US dollars (connected-usd-v1)
+V8_VERSION = "8.2.0"  # 8.2.0: priced in US dollars (connected-usd-v1)
 RATES = {"EUR": 11000, "GBP": 12500, "SGD": 7500, "CAD": 7500}
 FINANCE = "finance@company.example"
 SPOOF = "finance-team@payroll-help.example"

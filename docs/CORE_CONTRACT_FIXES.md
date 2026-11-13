@@ -1,5 +1,8 @@
 # Core contract revision, harness 0.2.0
 
+This report describes the original 0.2.0 corrections. Current 0.3.0 US fixtures
+use USD, with new task versions and hashes. See [US localization](US_LOCALIZATION.md).
+
 The November 2026 Luna, Terra and Sol pilots exposed false failures and unclear
 contracts in Core. All 49 v2/v3 families receive a patch version bump because
 every request now explains search, completion and clarification semantics.

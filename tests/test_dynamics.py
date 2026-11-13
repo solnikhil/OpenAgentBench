@@ -11,7 +11,7 @@ from pathlib import Path
 
 from harness.admission import admit, play_direct
 from harness.agent.loop import run
-from harness.agent.protocol import (DYNAMIC_PROFILE, PROFILES, ToolCallError, profile_tools, tools_sha256,
+from harness.agent.protocol import (DYNAMIC_PROFILE, DYNAMIC_USD_PROFILE, PROFILES, ToolCallError, profile_tools, tools_sha256,
                                     validate)
 from harness.agent.providers import ReferenceProvider
 from harness.agent.recording import RecordingProvider, rerun
@@ -519,7 +519,7 @@ class DemonstrationSuite(unittest.TestCase):
         self.assertEqual(len(tasks), 15)
         manifest = json.loads((ROOT / "tasks" / "dynamic" / "MANIFEST.json").read_text())
         self.assertEqual(manifest["task_hashes"], {t.metadata["id"]: t.digest for t in tasks})
-        self.assertEqual({t.world["tool_profile"] for t in tasks}, {DYNAMIC_PROFILE})
+        self.assertEqual({t.world["tool_profile"] for t in tasks}, {DYNAMIC_USD_PROFILE})
         for t in tasks:
             self.assertIsNone(t.definition_error, t.metadata["id"])
             # No hidden schedule or approval policy text reaches the opening messages.

@@ -7,7 +7,7 @@ points are core (49), challenge (12) and experimental (15), with separate
 specialist, endurance and legacy selections. These selections have explicit
 hash pins and do not redefine the underlying tasks.
 
-The dynamic-v1 implementation was validated at commit 889db37 with 497 tests
+The historical dynamic-v1 implementation was validated at commit 889db37 with 497 tests
 (2 skipped), all 15 dynamic tasks admitted and reproducible, and the required
 compatibility checks. This is dated implementation evidence, not a claim about
 CI on every later commit. See [dynamic evidence](evidence/dynamic-validation.json).
@@ -31,3 +31,13 @@ model runs and suite counts must not be read as current status.
 Core contract corrections are versioned separately from the original Luna,
 Terra and Sol pilots. Old run results apply to the earlier task hashes. See
 [grading corrections](GRADING.md#core-contract-corrections-2026-11-13) for scope.
+
+The 0.3.0 US localization revisions all 143 active task instances, uses USD tool
+contracts and US fixture locations, and refreshes every selection pin. Prior
+model pilots have not been rerun against these manifests. See
+[US localization](US_LOCALIZATION.md).
+
+US migration validation: 518 tests, no failures, 2 skips; all 143 tasks
+admitted; all 133 generated instances reproduced; 762 schema artifacts valid.
+Direct browser checks passed for v3 and long. All 771 checked historical pilot
+artifacts are unchanged. See [migration evidence](evidence/us-localization-0.3.0.json).

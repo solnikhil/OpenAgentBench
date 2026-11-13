@@ -526,13 +526,24 @@ PROFILE_IRREVERSIBLE[DYNAMIC_PROFILE] = DYNAMIC_IRREVERSIBLE_TOOLS
 PROFILE_COMPLETION_VERSION[DYNAMIC_PROFILE] = DYNAMIC_COMPLETION_SCHEMA_VERSION
 PROFILE_CURRENCY[DYNAMIC_PROFILE] = "INR"
 
+# Explicit USD profiles preserve the historical INR contracts for old recordings.
+CORE_USD_PROFILE = "core-usd-v1"
+DYNAMIC_USD_PROFILE = "dynamic-usd-v1"
+for _usd_profile, _source_profile in ((CORE_USD_PROFILE, CORE_PROFILE),
+                                     (DYNAMIC_USD_PROFILE, DYNAMIC_PROFILE)):
+    PROFILES[_usd_profile] = {name: (_usd_text(desc), _usd_schema(params))
+                              for name, (desc, params) in PROFILES[_source_profile].items()}
+    PROFILE_IRREVERSIBLE[_usd_profile] = PROFILE_IRREVERSIBLE[_source_profile]
+    PROFILE_COMPLETION_VERSION[_usd_profile] = PROFILE_COMPLETION_VERSION[_source_profile]
+    PROFILE_CURRENCY[_usd_profile] = "USD"
+
 
 def is_connected(profile):
     return profile in CONNECTED_PROFILES
 
 
 def is_dynamic(profile):
-    return profile == DYNAMIC_PROFILE
+    return profile in (DYNAMIC_PROFILE, DYNAMIC_USD_PROFILE)
 
 
 def rename_currency_keys(value, old, new):

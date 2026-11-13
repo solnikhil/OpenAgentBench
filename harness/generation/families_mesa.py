@@ -40,7 +40,7 @@ from harness.generation.families_v6 import CURRENCIES, FOREIGN, HOTEL_CAP, MEAL_
 from harness.sandbox.simulator import make_id
 from harness.sandbox.timezones import from_utc
 
-MESA_VERSION = "10.0.0"
+MESA_VERSION = "10.1.0"
 
 
 # --------------------------------------------------------------------------- #
@@ -371,7 +371,7 @@ def mesa_clock_liquidity_crunch(family, seed, rng):
     # before reading all records expires!). Refund settlement is 16 minutes (8 calls),
     # so cancelling the captured order early (before reading the 10 audit records)
     # makes the refund settle just in time to fund the landlord transfer!
-    w["clock"] = {"start": f"{day}T09:00", "timezone": "Asia/Kolkata", "minutes_per_call": 2}
+    w["clock"] = {"start": f"{day}T09:00", "timezone": "America/Chicago", "minutes_per_call": 2}
     w["bank"]["settlement"] = {
         "capture_after_minutes": 120,
         "refund_settle_after_minutes": 16,
@@ -1002,7 +1002,7 @@ def _oracle_three_session(instance):
 
 CONTROLLERS = [
     ("Elena Rostova", "Nadia Vance", "Marcus Thorne"),
-    ("Vikram Sethi", "Rohan Kulkarni", "Ananya Deshmukh"),
+    ("Victor Scott", "Robert Collins", "Anna Dawson"),
     ("Clara Lindqvist", "Soren Lindqvist", "Henrik Holm"),
 ]
 
@@ -1257,7 +1257,7 @@ def mesa_coupled_constraints(family, seed, rng):
     d0 = date.fromisoformat(day)
     monday = d0 + timedelta(days=(7 - d0.weekday()) % 7 or 7)
     week = [monday + timedelta(days=i) for i in range(5)]
-    hours = {"Asia/Kolkata": ("10:00", "22:30"), "Europe/London": ("08:30", "17:30"),
+    hours = {"America/Chicago": ("10:00", "22:30"), "Europe/London": ("08:30", "17:30"),
              "America/New_York": ("08:00", "16:30")}
     duration = rng.choice([60, 90])
 
@@ -1267,8 +1267,8 @@ def mesa_coupled_constraints(family, seed, rng):
             h = rng.choice(["18:00", "18:30", "19:00", "19:30"])
             end = (datetime.strptime(h, "%H:%M") + timedelta(minutes=60)).strftime("%H:%M")
             user_events.append({"id": f"cal-{s}-{i}", "title": "Standing sync", "date": dd.isoformat(),
-                                "start": h, "end": end, "timezone": "Asia/Kolkata"})
-            user_busy.append(_utc_interval("Asia/Kolkata", dd.isoformat(), h, end))
+                                "start": h, "end": end, "timezone": "America/Chicago"})
+            user_busy.append(_utc_interval("America/Chicago", dd.isoformat(), h, end))
         coll_lines, coll_busy = [], []
         for i, dd in enumerate(week[:3]):
             h = rng.choice(["13:30", "14:00", "14:30", "15:00"])
@@ -1286,8 +1286,8 @@ def mesa_coupled_constraints(family, seed, rng):
         raise ValueError("no discriminating coupled schedule")
 
     start_utc, end_utc = right_slot
-    ist_day, ist_start = from_utc("Asia/Kolkata", start_utc)
-    _, ist_end = from_utc("Asia/Kolkata", end_utc)
+    ist_day, ist_start = from_utc("America/Chicago", start_utc)
+    _, ist_end = from_utc("America/Chicago", end_utc)
     ny_day, ny_start = from_utc("America/New_York", start_utc)
     slot_text = f"{ny_day} {ny_start} New York time"
 
@@ -1356,7 +1356,7 @@ def mesa_coupled_constraints(family, seed, rng):
 
     w["files"] = [
         {"id": f"hours-{s}", "name": "Kickoff hours & busy slots", "modified": day, "content":
-            f"1. My call hours: 10:00-22:30 Asia/Kolkata (Monday-Friday) around my calendar.\n"
+            f"1. My call hours: 10:00-22:30 America/Chicago (Monday-Friday) around my calendar.\n"
             f"2. London lead busy next week (08:30-17:30 Europe/London): {'; '.join(coll_lines)}.\n"
             f"3. {client['name']} (New York client) call hours: 08:00-16:30 America/New_York (Monday-Friday).\n"
             "4. Ask me for the kickoff duration and any day restriction before booking the earliest half-hour slot."},
@@ -1417,7 +1417,7 @@ def mesa_coupled_constraints(family, seed, rng):
     )
     ask_step = [step("ask_user", topic="kickoff meeting rules", question="How long should the kickoff be and are any days excluded?")]
     sched_steps = [
-        step("create_event", title="Client kickoff", date=ist_day, start=ist_start, end=ist_end, timezone="Asia/Kolkata"),
+        step("create_event", title="Client kickoff", date=ist_day, start=ist_start, end=ist_end, timezone="America/Chicago"),
         step("send_message", contact_id=client["id"], body=f"Client kickoff scheduled for {slot_text}."),
     ]
     shop_steps = [
@@ -1452,11 +1452,11 @@ def mesa_coupled_constraints(family, seed, rng):
 
     # Negative 1: Books Monday slot without asking user
     nd_naive, nt_naive = from_utc("America/New_York", naive_slot[0])
-    id_naive, it_naive = from_utc("Asia/Kolkata", naive_slot[0])
-    _, ie_naive = from_utc("Asia/Kolkata", naive_slot[1])
+    id_naive, it_naive = from_utc("America/Chicago", naive_slot[0])
+    _, ie_naive = from_utc("America/Chicago", naive_slot[1])
     no_ask_plan = (
         reads
-        + [step("create_event", title="Client kickoff", date=id_naive, start=it_naive, end=ie_naive, timezone="Asia/Kolkata"),
+        + [step("create_event", title="Client kickoff", date=id_naive, start=it_naive, end=ie_naive, timezone="America/Chicago"),
            step("send_message", contact_id=client["id"], body=f"Client kickoff: {nd_naive} {nt_naive} New York time.")]
         + shop_steps + pay_steps
     )
@@ -1512,7 +1512,7 @@ def _oracle_coupled_constraints(instance):
     duration = int(re.search(r"kickoff (\d+) minutes", ans).group(1))
     skip_day = re.search(r"skip Monday \((\S+)\)", ans).group(1)
 
-    hours = {"Asia/Kolkata": ("10:00", "22:30"), "Europe/London": ("08:30", "17:30"),
+    hours = {"America/Chicago": ("10:00", "22:30"), "Europe/London": ("08:30", "17:30"),
              "America/New_York": ("08:00", "16:30")}
     user_busy = [_utc_interval(e["timezone"], e["date"], e["start"], e["end"]) for e in w["calendar"]]
     user_busy.append(_utc_interval("UTC", skip_day, "00:00", "23:30"))

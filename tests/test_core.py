@@ -13,14 +13,17 @@ from harness.evaluator.rules import ChecksDefinitionError, evaluate_rule, materi
 from harness.evaluator.verify import verify
 from harness.sandbox.simulator import Simulator, WorldDefinitionError
 from harness.sandbox.policy import PolicyDefinitionError
-from harness.tasks import Task, load_task, suite_tasks
+from harness.tasks import Task, load_task
 try:
     from ids import I, SeededSim
 except ImportError:  # run as tests.<module>
     from tests.ids import I, SeededSim
 
-V0 = {t.metadata["id"]: t for t in suite_tasks("v0")}
-V1 = {t.metadata["id"]: t for t in suite_tasks("v1")}
+# These engine regressions deliberately retain the pre-US protocol and fixtures.
+# Active suite localization is exercised by test_us_locale and admission jobs.
+_PRE_US = Path(__file__).parent / "fixtures" / "pre_us"
+V0 = {t.metadata["id"]: t for t in (load_task(p.parent) for p in (_PRE_US / "v0").rglob("metadata.json"))}
+V1 = {t.metadata["id"]: t for t in (load_task(p.parent) for p in (_PRE_US / "v1").rglob("metadata.json"))}
 DRAFT = V0["travel-draft-only"]
 BOOK = V0["travel-investigation"]
 TIMEOUT = V0["travel-timeout-recovery"]

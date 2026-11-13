@@ -144,7 +144,7 @@ class HumanBrowserTests(unittest.TestCase):
         from harness.browser.session import direct_factory
         from harness.human import solve
         task = next(t for t in suite_tasks("v3") if t.metadata["family"] == "bank-cancel-refund")
-        script = BrowserScriptProvider(to_browser_plan(task.reference))
+        script = BrowserScriptProvider(to_browser_plan(task.reference, task.world["tool_profile"]))
         lines = []
 
         def typed(prompt):

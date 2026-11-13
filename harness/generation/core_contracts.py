@@ -34,8 +34,7 @@ def apply(families, ids):
                         ({"approvals"} if family.id == "privacy-minimal-disclosure" else set()))
             for rule in instance.checks["rules"]:
                 if family.id == "bank-price-change" and rule["rule"] == "completion_answer":
-                    rule["answer_format"] = "integer-inr"
+                    rule["answer_format"] = "integer-usd"
             return instance
 
-        major, minor, patch = family.version.split(".")
-        families[fid] = replace(family, builder=build, version=f"{major}.{minor}.{int(patch) + 1}")
+        families[fid] = replace(family, builder=build)

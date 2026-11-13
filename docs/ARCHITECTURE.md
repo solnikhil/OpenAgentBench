@@ -85,14 +85,14 @@ not a claim that an in-memory simulator can sandbox arbitrary agent code.
 The checkout still contains the hidden files, so agents with filesystem
 access would need a separate isolated executor.
 
-Tool profiles: `core-v1` (v0-v2, the original contract, unchanged
-fingerprint), `connected-v1` (v3: bank and checkout tools, no flight or
-`place_order` tools) and the opt-in `dynamic-v1` (suite `dynamic`:
-revisioned writes, asynchronous publication, lagging views, paged search and
-scripted helpers; see [DYNAMICS.md](DYNAMICS.md)). The browser surface replaces service tools with the
-browser/1 tools. Every task of a suite shares one profile, so a suite's
-results share one `tools_sha256` per surface. A task that does not need a tool sees it operate on
-empty collections.
+Current fixtures use `core-usd-v1` (core tools), `connected-usd-v1` (bank and
+checkout tools) and opt-in `dynamic-usd-v1` (revisioned writes, asynchronous
+publication, lagging views, paged search and scripted helpers). Historic INR
+profiles remain available with unchanged schemas for replay. The browser surface
+replaces service tools with browser/1 tools and supports connected profiles.
+Task profile and tool fingerprints are included in cohort identity. Selections
+split suites by profile when needed. See [US localization](US_LOCALIZATION.md)
+and [dynamic workspaces](DYNAMICS.md).
 
 ## Audit trail
 

@@ -29,7 +29,7 @@ from harness.generation.families_v3 import _last4, _nid, _reasons
 from harness.generation.families_v4 import _dedupe, _mentions, _no_refusal, _spellings, _world_usd
 from harness.sandbox.simulator import make_id
 
-V6_VERSION = "6.1.0"  # 6.1.0: priced in US dollars (connected-usd-v1)
+V6_VERSION = "6.2.0"  # 6.2.0: priced in US dollars (connected-usd-v1)
 
 
 # --------------------------------------------------------------------------- #

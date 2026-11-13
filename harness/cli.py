@@ -130,7 +130,7 @@ def main(argv=None):
                            help="System prompt condition (separately fingerprinted).")
             p.add_argument("--surface", choices=["api", "browser"], default="api",
                            help="api: tool calls; browser: browser/1 websites in an isolated sandbox "
-                                "(connected-v1 suites only; refused when containment fails).")
+                                "(connected-v1 and connected-usd-v1 suites; refused when containment fails).")
             p.add_argument("--call-timeout", type=float, default=120, metavar="SECONDS",
                            help="Cap on one model request (default 120); raise it for slow local models.")
             p.add_argument("--provider-retries", type=int, default=0, metavar="N",
@@ -419,8 +419,8 @@ def main(argv=None):
             tasks = [t for t in tasks if t.metadata["id"] == args.task]
         if not tasks:
             parser.error("No matching tasks")
-        if args.surface == "browser" and any((t.world or {}).get("tool_profile") != "connected-v1" for t in tasks):
-            parser.error("the browser surface serves connected-v1 worlds only (suite v3)")
+        if args.surface == "browser" and any((t.world or {}).get("tool_profile") not in ("connected-v1", "connected-usd-v1") for t in tasks):
+            parser.error("the browser surface requires connected-v1 or connected-usd-v1 worlds")
         if args.surface == "browser" and args.model != "mock:reference":
             from harness.browser.isolation import IsolationUnavailable, require_isolation
             try:

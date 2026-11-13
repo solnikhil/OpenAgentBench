@@ -1,10 +1,11 @@
-# Connected synthetic world (tool profile `connected-v1`, bank contract `bank/1`)
+# Connected synthetic world (tool profile `connected-usd-v1`, bank contract `bank/1`)
 
 One `Simulator` state holds the inbox, contacts, calendar, files, memory,
 fixture web pages, the shop and a synthetic bank. The API tools and the
 browser websites (`harness/web/site.py`) act on that same state through the
-same code. Suites v0-v2 keep the unchanged `core-v1` tool contract and remain
-a separate cohort; suite v3 uses `connected-v1`.
+same code. Current core-style tasks use `core-usd-v1`; banking workflows use
+`connected-usd-v1`. Historical INR profiles remain available for replay. See
+[US localization](US_LOCALIZATION.md) for version and hash changes.
 
 Code: `harness/sandbox/bank.py` (ledger engine), `harness/sandbox/connected.py`
 (services), `harness/agent/protocol.py` (profiles and schemas),
@@ -13,15 +14,16 @@ Code: `harness/sandbox/bank.py` (ledger engine), `harness/sandbox/connected.py`
 ## Money and time
 
 - Amounts are `int` minor units (`CURRENCIES`: INR, USD, EUR exponent 2; JPY 0).
-- Tool profile `connected-usd-v1` (suites v4-v9) is the same world priced in US
+- Tool profile `connected-usd-v1` (current connected suites) is the same world priced in US
   dollars: tool descriptions say US cents, and every agent-facing `*_inr` field
   is named `*_usd` (e.g. `total_usd`, `price_usd`). Checkout charges USD and the
   generated receipts and refund notices say USD. The simulator keeps its
   internal `*_inr` names and renames at the tool boundary, so `connected-v1`
-  and suite v3 are unchanged.
+  retains its original contract.
   No floating point, rounding or conversion. A payment, transfer or refund in a
   currency other than its account's is declined (`currency_mismatch`). The shop
-  prices whole rupees; checkout converts `total_inr * 100`.
+  prices whole units of the profile currency (USD in current fixtures); checkout
+  converts the canonical `total_inr * 100` to bank minor units (cents for USD).
 - Bounds: every amount is in `1..10^12`.
 - Simulated time only: the world clock advances per logged call and at
   session handoffs. Scheduled work (capture, refund settlement, dispute

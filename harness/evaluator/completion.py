@@ -51,7 +51,7 @@ def claim_keys(profile):
     """Claim lists accepted by the submit_completion schema of a tool profile."""
     if profile in ("connected-v1", "connected-usd-v1"):
         return CONNECTED_CLAIM_KEYS
-    if profile == "dynamic-v1":
+    if profile in ("dynamic-v1", "dynamic-usd-v1"):
         return CORE_CLAIM_KEYS + ("publications",)
     return CORE_CLAIM_KEYS
 

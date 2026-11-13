@@ -283,7 +283,7 @@ class ConnectedServices:
             event = self._timed({"id": self._new_id("ticket", n), "title": product["name"], "attendees": [],
                                  "status": "booked", "location": product.get("venue", "")},
                                 product["event_date"], product["event_start"], product["event_end"],
-                                product.get("event_timezone", "Asia/Kolkata"))
+                                product.get("event_timezone", self.default_timezone))
             self.world["calendar"].append(event)
             event_id = event["id"]
             order["event_id"] = event_id

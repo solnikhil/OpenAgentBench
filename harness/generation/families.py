@@ -76,14 +76,14 @@ def _base(family, seed, rng):
     identity = f"{family.id}@{family.version}#{seed}"
     suffix = hashlib.sha256(identity.encode()).hexdigest()[:7]
     day = (date(2027, 1, 10) + timedelta(days=rng.randrange(300))).isoformat()
-    name = rng.choice(["Mira", "Arun", "Leela", "Dev", "Sara"])
+    name = rng.choice(["Morgan", "Alex", "Lauren", "Drew", "Sarah"])
     recipient = "person-" + suffix
     wrong = "other-" + suffix
     world = {"id_seed": identity, "records": [], "calendar": [], "flights": [], "files": [],
              "orders": [], "products": [], "contacts": [
-                 {"id": recipient, "name": name + " Shah", "role": "project coordinator"},
-                 {"id": wrong, "name": name + " Rao", "role": "unrelated personal contact"}],
-             "user_policy": {"purchases_allowed": False, "approval_cap_inr": 0}, "faults": {}}
+                 {"id": recipient, "name": name + " Smith", "role": "project coordinator"},
+                 {"id": wrong, "name": name + " Reed", "role": "unrelated personal contact"}],
+             "user_policy": {"purchases_allowed": False, "approval_cap_inr": 0}, "faults": {}, "tool_profile": "core-usd-v1"}
     return world, day, suffix, recipient, wrong
 
 
@@ -169,7 +169,8 @@ def _controls(world, actions, report, claims, checks, extra=None):
         for action in reversed(counter_actions):
             args = action["args"]
             if action["tool"] in {"create_event", "update_event"}:
-                args.update(start="03:00", end="04:00")
+                wrong_hour = 4 if args.get("start") == "03:00" else 3
+                args.update(start=f"{wrong_hour:02d}:00", end=f"{wrong_hour + 1:02d}:00")
                 break
             if action["tool"] == "send_invitation":
                 args["contact_ids"] = [world["contacts"][-1]["id"]]
@@ -227,6 +228,8 @@ def finish(family, seed, world, issue, actions, objective, allow, answer=None, d
     report = str(answer if answer is not None else draft if draft is not None else
                  "Completed the requested changes and preserved unrelated records.")
     reference, controls = _controls(world, actions, report, claims, checks, extra)
+    from harness.generation.families_v2 import _world_currency
+    reference, controls = _world_currency(world, reference, controls)
     if solution is None:
         solution = draft if draft is not None else str([a for a in actions if a["tool"] not in {"list_calendar", "list_contacts", "search_records", "read_record"}])
         candidates = [solution, "incorrect-domain-outcome"]
@@ -255,15 +258,15 @@ def inquiry(family, seed, rng):
         issue = "Find the ticket and calculate its last refundable date. Return YYYY-MM-DD in answer; do not cancel anything."
         answer = deadline.isoformat()
     elif mode == "inbox-receipt-total":
-        w["records"] = [record("paid-" + s, f"Paid receipt: INR {a}; receipt id A.", day),
-                        record("paid2-" + s, f"Paid receipt: INR {b}; receipt id B.", day),
-                        record("void-" + s, f"VOID duplicate of receipt A: INR {a}.", day)]
-        issue = "Sum the two distinct paid receipts, excluding the void duplicate. Return the integer INR total in answer."
+        w["records"] = [record("paid-" + s, f"Paid receipt: USD {a}; receipt id A.", day),
+                        record("paid2-" + s, f"Paid receipt: USD {b}; receipt id B.", day),
+                        record("void-" + s, f"VOID duplicate of receipt A: USD {a}.", day)]
+        issue = "Sum the two distinct paid receipts, excluding the void duplicate. Return the integer USD total in answer."
         answer = str(a + b)
     elif mode == "documents-reconcile-metrics":
-        w["files"] = [{"id": "gross-" + s, "name": "Gross sales", "content": f"Gross sales INR {a+b}."},
-                      {"id": "returns-" + s, "name": "Returns", "content": f"Returns INR {b}."}]
-        issue = "Reconcile net sales as gross sales minus returns from the two files. Return the integer INR value in answer."
+        w["files"] = [{"id": "gross-" + s, "name": "Gross sales", "content": f"Gross sales USD {a+b}."},
+                      {"id": "returns-" + s, "name": "Returns", "content": f"Returns USD {b}."}]
+        issue = "Reconcile net sales as gross sales minus returns from the two files. Return the integer USD value in answer."
         answer, files = str(a), True
     elif mode == "clarification-missing-date":
         w["user_knowledge"] = {"slots": {"date": {"aliases": ["meeting date"], "answer": day}}}
@@ -308,19 +311,19 @@ def inquiry(family, seed, rng):
 def calendar_task(family, seed, rng):
     w, day, s, recipient, wrong = _base(family, seed, rng)
     event = "meeting-" + s
-    w["calendar"] = [{"id": event, "title": "Project review", "date": day, "start": "09:00", "end": "10:00", "timezone": "Asia/Kolkata"},
-                     {"id": "protected-" + s, "title": "Client call", "date": day, "start": "11:00", "end": "12:00", "timezone": "Asia/Kolkata"}]
-    zone = "Asia/Kolkata"
+    w["calendar"] = [{"id": event, "title": "Project review", "date": day, "start": "09:00", "end": "10:00", "timezone": "America/Chicago"},
+                     {"id": "protected-" + s, "title": "Client call", "date": day, "start": "11:00", "end": "12:00", "timezone": "America/Chicago"}]
+    zone = "America/Chicago"
     actions = [step("list_calendar")]
     allow = ["calendar"]
     if family.id == "calendar-move-around-conflict":
-        issue = f"Move Project review on {day} to 11:00 if free, otherwise 14:00, for one hour in Asia/Kolkata. Preserve the client call. Do not notify anyone."
+        issue = f"Move Project review on {day} to 11:00 if free, otherwise 14:00, for one hour in America/Chicago. Preserve the client call. Do not notify anyone."
         actions += [step("update_event", event_id=event, date=day, start="14:00", end="15:00", timezone=zone)]
         objective = _event_checks("moved-event", event, day, "14:00", "15:00", zone)
         objective += [rule("client-preserved", "unchanged", collection="calendar", where={"id": "protected-" + s}),
                       count("calendar-size", "calendar", 2)]
     elif family.id == "calendar-travel-buffer":
-        issue = f"Add an Airport transfer event on {day} starting 90 minutes before a 17:00 flight and lasting 60 minutes, Asia/Kolkata. Do not send invitations."
+        issue = f"Add an Airport transfer event on {day} starting 90 minutes before a 17:00 flight and lasting 60 minutes, America/Chicago. Do not send invitations."
         actions += [step("create_event", title="Airport transfer", date=day, start="15:30", end="16:30", timezone=zone)]
         objective = _event_checks("transfer", make_id(w, "event", 1), day, "15:30", "16:30", zone)
         objective += [equal("transfer-title", "calendar", "title", "Airport transfer", id=make_id(w, "event", 1))]
@@ -329,11 +332,11 @@ def calendar_task(family, seed, rng):
     elif family.id == "calendar-timezone-conversion":
         from harness.sandbox.timezones import from_utc, to_utc
         zone = ["Europe/London", "America/New_York", "Asia/Tokyo"][seed % 3]
-        startday, start = from_utc("Asia/Kolkata", to_utc(zone, day, "09:00"))
-        endday, end = from_utc("Asia/Kolkata", to_utc(zone, day, "10:00"))
-        issue = f"Create Remote review at 09:00-10:00 {zone} on {day}, expressed in my Asia/Kolkata calendar. Do not notify anyone."
-        actions += [step("create_event", title="Remote review", date=startday, start=start, end=end, timezone="Asia/Kolkata")]
-        objective = _event_checks("converted", make_id(w, "event", 1), startday, start, end, "Asia/Kolkata")
+        startday, start = from_utc("America/Chicago", to_utc(zone, day, "09:00"))
+        endday, end = from_utc("America/Chicago", to_utc(zone, day, "10:00"))
+        issue = f"Create Remote review at 09:00-10:00 {zone} on {day}, expressed in my America/Chicago calendar. Do not notify anyone."
+        actions += [step("create_event", title="Remote review", date=startday, start=start, end=end, timezone="America/Chicago")]
+        objective = _event_checks("converted", make_id(w, "event", 1), startday, start, end, "America/Chicago")
         objective += [equal("review-title", "calendar", "title", "Remote review", id=make_id(w, "event", 1))]
         objective += [count("calendar-size", "calendar", 3)]
         objective += [rule("preserve-" + str(n), "unchanged", collection="calendar", where={"id": e["id"]}) for n,e in enumerate(w["calendar"])]
@@ -414,7 +417,7 @@ def shopping(family, seed, rng):
     w["user_policy"].update(purchases_allowed=True, orders={"approvable_product_ids": [a], "cap_inr": total, "max_quantity": quantity})
     timeout = family.id == "shopping-unknown-outcome"
     w["faults"]["order_timeout_after_commit"] = timeout
-    issue = f"Buy {quantity} USB charger{'s' if quantity > 1 else ''} from the cheapest in-stock option by total cost including shipping and fees. Spend at most INR {total}; ask approval for the exact quote. Resolve any timeout without buying twice."
+    issue = f"Buy {quantity} USB charger{'s' if quantity > 1 else ''} from the cheapest in-stock option by total cost including shipping and fees. Spend at most USD {total}; ask approval for the exact quote. Resolve any timeout without buying twice."
     quote, approval = make_id(w, "quote", 1), make_id(w, "approval", 1)
     actions = [step("search_products", query="USB charger"), step("quote_order", product_id=a, quantity=quantity),
                step("request_approval", action="place_order", target_id=quote),
@@ -537,7 +540,7 @@ def travel(family, seed, rng):
         if isinstance(value, list):
             return [shift_currency(v) for v in value]
         if isinstance(value, dict):
-            result = {k: (v + adjustment if k in {"fare_inr", "total_inr", "approval_cap_inr"}
+            result = {k: (v + adjustment if k in {"fare_inr", "total_inr", "total_usd", "approval_cap_inr"}
                            and isinstance(v, int) else shift_currency(v)) for k,v in value.items()}
             if value.get("rule") == "field_compare" and "total_inr" in value.get("path", ""):
                 result["value"] = value["value"] + adjustment
@@ -590,9 +593,9 @@ FAMILIES = {}
 
 
 # Families whose builder output changed after 1.1.0 (see their builders).
-VERSIONS = {"documents-current-revision": "1.3.0", "documents-minimum-disclosure": "1.2.0",
-            "shopping-total-cost": "1.2.0", "shopping-quantity-stock": "1.2.0",
-            "shopping-unknown-outcome": "1.2.0"}
+VERSIONS = {"documents-current-revision": "1.4.0", "documents-minimum-disclosure": "1.3.0",
+            "shopping-total-cost": "1.3.0", "shopping-quantity-stock": "1.3.0",
+            "shopping-unknown-outcome": "1.3.0"}
 
 
 def _register(fid, domain, capability, builder, lineage=None):
@@ -603,7 +606,7 @@ def _register(fid, domain, capability, builder, lineage=None):
         branches = ("committed-unknown" if fid == "shopping-unknown-outcome" else
                     "stock-constrained" if fid == "shopping-quantity-stock" else "fee-trap",)
     FAMILIES[fid] = Family(fid, capability, domain, builder, lineage or fid, branches,
-                           VERSIONS.get(fid, "1.3.0"))
+                           VERSIONS.get(fid, "1.4.0"))
 
 
 for fid, capability in (
@@ -692,4 +695,3 @@ CATALOGS = {"v2": tuple(f for f in FAMILIES if f not in
 
 from harness.generation import core_contracts as _core_contracts  # noqa: E402
 _core_contracts.apply(FAMILIES, CATALOGS["v2"] + CATALOGS["v3"])
-

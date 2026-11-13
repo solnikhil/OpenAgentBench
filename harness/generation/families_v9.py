@@ -17,7 +17,7 @@ from harness.generation.families_v2 import ORACLES, assemble
 from harness.generation.families_v3 import _nid, _reasons
 from harness.generation.families_v4 import _dedupe, _mentions, _world_usd
 
-V9_VERSION = "9.2.0"  # 9.2.0: bounded receipt count and clean half-dollar amounts
+V9_VERSION = "9.3.0"  # 9.3.0: bounded receipt count and clean half-dollar amounts
 ELIGIBLE = ["gym membership", "yoga classes", "physiotherapy session", "swimming pass", "running shoes",
             "nutritionist consultation", "sports coaching", "cycling repair"]
 INELIGIBLE = ["spa massage", "protein supplements", "smartwatch", "cinema tickets"]

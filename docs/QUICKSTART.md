@@ -12,6 +12,9 @@ python -m harness.cli validate-tasks --suite dynamic-workspaces
 python -m harness.cli verify-generated --suite dynamic-workspaces
 ```
 
+Current fixtures use USD and US home locations and time zones. Older pilot
+scores belong to their original manifests; see [US localization](US_LOCALIZATION.md).
+
 To inspect a recovery trace without a provider:
 
 ```bash

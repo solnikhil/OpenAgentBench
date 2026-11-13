@@ -208,9 +208,9 @@ def current_config(recorded_config=None, task=None):
     from harness.agent import loop, providers
     config = {}
     framing = (recorded_config or {}).get("framing") or "legacy-v1"
-    config["system_prompt_sha256"] = _sha256(loop.system_prompt(framing))
     surface = (recorded_config or {}).get("surface") or "api"
-    profile = loop.task_profile(task) if task is not None else "core-v1"
+    profile = loop.task_profile(task) if task is not None else (recorded_config or {}).get("tool_profile", "core-v1")
+    config["system_prompt_sha256"] = _sha256(loop.system_prompt(framing, profile))
     config["tools_sha256"] = tools_sha256(loop.attempt_schemas(profile, surface))
     config["harness_source_sha256"] = loop.harness_source_sha256()
     if (recorded_config or {}).get("provider") == "local":
@@ -254,7 +254,7 @@ def build_provider(task, model, base_url=None, surface="api"):
     if model == "mock:reference":
         if surface == "browser":
             from harness.browser.reference import BrowserScriptProvider, to_browser_plan
-            return BrowserScriptProvider(to_browser_plan(task.reference))
+            return BrowserScriptProvider(to_browser_plan(task.reference, (task.world or {}).get("tool_profile", "core-v1")))
         return ReferenceProvider(task.reference)
     if model.startswith("local:"):
         return LocalProvider(model.removeprefix("local:"), base_url)

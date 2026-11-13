@@ -20,8 +20,8 @@ versions.
 | Artifact | Schema file | Version field | Accepted |
 |---|---|---|---|
 | task metadata | task-metadata | (task `version`) | declared field set only |
-| world (schema 3) | task-world | `tool_profile`, `bank.schema_version`, `dynamics.schema_version` | core-v1, connected-v1, connected-usd-v1, dynamic-v1; bank "1"; dynamics "1" |
-| checks (schema 3) | task-checks | - | rule types of `harness/evaluator/rules.py`; optional `dimension: recovery` and opt-in INR integer answer formatting |
+| world (schema 4) | task-world | `tool_profile`, `bank.schema_version`, `dynamics.schema_version` | core-v1, core-usd-v1, connected-v1, connected-usd-v1, dynamic-v1, dynamic-usd-v1; bank "1"; dynamics "1" |
+| checks (schema 4) | task-checks | - | rule types of `harness/evaluator/rules.py`; optional `dimension: recovery` and opt-in integer-INR or integer-USD answer formatting |
 | reference plan | task-reference | - | tool/args, tool/raw_arguments, final steps |
 | controls (schema 2) | task-controls | `schema_version` | "1" (schema 2 lists the dynamic-v1 attack names) |
 | sessions (schema 2) | task-sessions | `schema_version` | "1", "2" (`interrupt` needs "2") |
@@ -40,13 +40,12 @@ versions.
 
 ## Compatibility and migration
 
-- **v0, v1, v2 tasks** are unchanged byte for byte (same hashes, same
-  manifests) and run under `core-v1`, whose tool schemas and fingerprint are
-  identical to before. Their completions stay schema "2". Every v1 completion
-  remains valid v2.
-- **v3 tasks** declare `tool_profile: connected-v1`; their completions are
-  schema "3". A v2 completion is a valid v3 completion (all new lists are
-  optional).
+- **US fixture revision (0.3.0):** all active tasks have new versions and hashes.
+  Core-style tasks use `core-usd-v1`, bank workflows use `connected-usd-v1`,
+  and dynamic workspaces use `dynamic-usd-v1`. Completion schema versions remain
+  "2", "3" and "4" respectively. Amount fields exposed to agents end in `_usd`.
+  Historic INR profiles retain their exact tool schemas for replay; past scores
+  belong to their original task manifests. See [US localization](US_LOCALIZATION.md).
 - **Pricing "1"** files keep working; they cannot carry cached prices, so
   every input token is priced as uncached. Migrate by setting
   `schema_version: "2"` and adding `cached_input_per_mtok` where the provider
@@ -61,12 +60,12 @@ versions.
   includes `tool_profile`, `surface` and `framing`, so cohorts recorded before
   this revision do not pool with new ones (the harness source hash already
   separated them).
-- **dynamic-v1** (suite `dynamic`) is opt-in: task-world 3, task-checks 2,
+- **Dynamic workspaces** (suite `dynamic`) are opt-in: task-world 4, task-checks 4,
   task-controls 2 and task-sessions 2 only add optional fields, so every
   earlier file validates unchanged and keeps its hash. Completion "4" is
   core "2" plus `publications`. Summaries stay "2"; `scores.dimensions`
   (its own `schema_version: "1"`) and `sessions.interrupted` appear only for
-  dynamic-v1 attempts. See [DYNAMICS.md](DYNAMICS.md#compatibility-and-migration).
+  dynamic-profile attempts. See [DYNAMICS.md](DYNAMICS.md#compatibility-and-migration).
 - Unsupported versions are refused with an error naming the accepted ones.
 ## Track selections
 

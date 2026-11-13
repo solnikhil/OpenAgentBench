@@ -54,7 +54,7 @@ def _normalize(value, key=None):
 def graded_state(task, plan, surface, factory=None):
     """(summary, collections) after running ``plan`` on ``surface``."""
     from harness.admission import PlanProvider
-    provider = BrowserScriptProvider(to_browser_plan(plan)) if surface == "browser" else PlanProvider(plan)
+    provider = BrowserScriptProvider(to_browser_plan(plan, task.world.get("tool_profile", "core-v1"))) if surface == "browser" else PlanProvider(plan)
     captured = {}
     original = Simulator.state
 
@@ -99,8 +99,8 @@ def validate_browser_task(task, factory):
     import json
     from pathlib import Path
     report = {"task": task.metadata.get("id"), "hash": task.digest, "failures": []}
-    if (task.world or {}).get("tool_profile") != "connected-v1":
-        report["skipped"] = "browser/1 websites cover the connected-v1 world only"
+    if (task.world or {}).get("tool_profile") not in ("connected-v1", "connected-usd-v1"):
+        report["skipped"] = "browser/1 websites require a connected profile"
         return True, report
     result, summary = parity(task, factory)
     report.update(result)

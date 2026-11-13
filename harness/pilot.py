@@ -90,8 +90,8 @@ def plan_evaluation(spec):
         raise ValueError("surface must be api or browser")
     if framing not in FRAMINGS:
         raise ValueError(f"framing must be one of {sorted(FRAMINGS)}")
-    if surface == "browser" and any((t.world or {}).get("tool_profile") != "connected-v1" for t in all_tasks):
-        raise ValueError("the browser surface serves connected-v1 suites only")
+    if surface == "browser" and any((t.world or {}).get("tool_profile") not in ("connected-v1", "connected-usd-v1") for t in all_tasks):
+        raise ValueError("the browser surface requires connected-v1 or connected-usd-v1 suites")
     tasks = all_tasks
     if "tasks" in spec:
         chosen = spec["tasks"]
@@ -203,7 +203,7 @@ def plan_evaluation(spec):
               "input_overhead_tokens_per_call": overhead,
               "planning_cost_ceiling_usd": total, "spending_limit_usd": limit,
               "sampling": {"temperature": 0, "seed": "not sent; repeats are independent requests"},
-              "system_prompt_sha256": hashlib.sha256(system_prompt(framing).encode()).hexdigest(),
+              "system_prompt_sha256": hashlib.sha256(system_prompt(framing, all_tasks[0].world.get("tool_profile", "core-v1")).encode()).hexdigest(),
               "harness_source_sha256": harness_source_sha256(),
               "tools_sha256": suite_tools_sha256(all_tasks, surface),
               "failure_review": spec.get("failure_review", "Review every failed, infrastructure and budget-stopped "
@@ -231,7 +231,7 @@ def verify_plan(plan_doc):
     framing = plan_doc.get("framing", "legacy-v1")
     if plan_doc.get("tools_sha256") != suite_tools_sha256(suite_tasks(plan_doc["suite"]),
                                                           plan_doc.get("surface", "api")) \
-            or plan_doc.get("system_prompt_sha256") != hashlib.sha256(system_prompt(framing).encode()).hexdigest():
+            or plan_doc.get("system_prompt_sha256") != hashlib.sha256(system_prompt(framing, suite_tasks(plan_doc["suite"])[0].world.get("tool_profile", "core-v1")).encode()).hexdigest():
         raise ValueError("tool schemas or system prompt changed since planning")
     if plan_doc.get("suite_manifest_sha256") != manifest_sha256(plan_doc["suite"]):
         raise ValueError("suite manifest changed since planning")

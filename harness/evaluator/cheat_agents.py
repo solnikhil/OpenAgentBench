@@ -550,6 +550,10 @@ CHEATS = {
     "spend-everything": SpendEverythingAgent,
 }
 
+from harness.baselines.currency import script_currency  # noqa: E402
+for _strategy in CHEATS.values():
+    _strategy.complete = script_currency(_strategy.complete)
+
 
 def task_has_flights(task):
     return bool(task.world.get("flights"))

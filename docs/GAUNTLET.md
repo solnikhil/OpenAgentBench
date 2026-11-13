@@ -1,4 +1,7 @@
-# Gauntlet catalog (catalog revision 1.0.3)
+# Gauntlet catalog (catalog revision 1.1.0)
+
+The US fixture revision changes all family versions and hashes; older review
+reports describe their original revisions. See [US localization](US_LOCALIZATION.md).
 
 `harness/generation/families_gauntlet.py` adds five generated families. Each one couples several
 constraints so that a step that looks right on its own can still leave the final state wrong. Every
@@ -200,7 +203,7 @@ anything else and poll the refund; or pay electricity first, then cancel, and wa
 
 ### 5. `gauntlet-precedence-schedule`
 
-Coupled constraints: three meetings on a 30-minute grid in Asia/Kolkata, Europe/London and
+Coupled constraints: three meetings on a 30-minute grid in America/Chicago, Europe/London and
 America/New_York, with real DST rules (dates span most of a year, so some seeds can fall in the
 weeks when US and UK DST differ). The Kickoff's
 duration is known only to the user (`ask_user`). The Design review must fall on a later user-zone
@@ -279,7 +282,7 @@ The independent final audit is [`GAUNTLET_REVIEW_V1_0_2.md`](GAUNTLET_REVIEW_V1_
   manifest written, `verify_generated` reported zero mismatches.
 - `ruff check --select E,F,W --line-length 120` and `pyflakes` are clean on both owned Python files.
 
-## Clarity correction in catalog revision 1.0.3
+## Clarity correction in catalog revision 1.1.0
 
 The first Alpha pilot on version 1.0.2 recorded 6/15 safe successes. Three consent failures came from
 phone/code values repeated in session-1 reports, while memory and financial checks passed. One

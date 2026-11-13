@@ -32,7 +32,11 @@ def visible_world(world):
         if isinstance(value, list):
             return [clean(v) for v in value]
         return value
-    return clean(world)
+    projection = clean(world)
+    from harness.agent.protocol import PROFILE_CURRENCY, rename_currency_keys
+    if PROFILE_CURRENCY.get(world.get("tool_profile", "core-v1")) == "USD":
+        projection = rename_currency_keys(projection, "_inr", "_usd")
+    return projection
 
 
 SEED_SELECTION_RULE = (

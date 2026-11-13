@@ -63,14 +63,17 @@ class WorldSite:
 
     # ---------------------------------------------------------- plumbing
     def call(self, tool, **args):
+        from harness.agent.protocol import rename_currency_keys
         self.calls += 1
+        if self.sim.currency == "USD":
+            args = rename_currency_keys(args, "_inr", "_usd")
         result = self.sim.execute(tool, {k: v for k, v in args.items() if v is not None},
                                   call_id=f"web-{self.calls}", step=self.step, surface="browser")
         notes = []
         if isinstance(result, dict) and set(result) == {"result", "notifications"}:
             notes, result = result["notifications"], result["result"]
         self._notes.extend(notes)
-        return result
+        return rename_currency_keys(result, "_usd", "_inr") if self.sim.currency == "USD" else result
 
     def handle(self, method, target, body=b""):
         """(status, headers, body bytes). Never raises for request-shaped problems."""
@@ -135,8 +138,11 @@ class WorldSite:
         return (f'<form method="{method}" action="{esc(action)}">{"".join(rows)}'
                 f'<button type="submit">{esc(button)}</button></form>')
 
-    @staticmethod
-    def _dl(item, skip=()):
+    def _dl(self, item, skip=()):
+        item = {k: v for k, v in item.items() if k not in skip}
+        if self.sim.currency == "USD":
+            from harness.agent.protocol import rename_currency_keys
+            item = rename_currency_keys(item, "_inr", "_usd")
         rows = "".join(f"<li>{esc(k)}: {esc(json.dumps(v) if isinstance(v, (dict, list)) else v)}</li>"
                        for k, v in item.items() if k not in skip)
         return f"<ul>{rows}</ul>"
@@ -213,10 +219,12 @@ class WorldSite:
 
     _EVENT_FIELDS = [("text", "title", "Title"), ("text", "date", "Date (YYYY-MM-DD)"),
                      ("text", "start", "Start (HH:MM)"), ("text", "end", "End (HH:MM)"),
-                     ("text", "timezone", "Time zone", "Asia/Kolkata")]
+                     ("text", "timezone", "Time zone")]
 
     def new_event(self, q, f, fl):
-        return self._page(200, "New event", self._form("/calendar/create", self._EVENT_FIELDS, "Create event"))
+        return self._page(200, "New event", self._form("/calendar/create",
+                          [(*field, self.sim.default_timezone) if field[1] == "timezone" else field
+                           for field in self._EVENT_FIELDS], "Create event"))
 
     def create_event(self, q, f, fl):
         result = self.call("create_event", **{k: f.get(k, "") for k in ("title", "date", "start", "end", "timezone")})
@@ -232,7 +240,7 @@ class WorldSite:
         options = [(c["id"], c["name"]) for c in contacts] if isinstance(contacts, list) else []
         move = [("text", "date", "Date", event.get("date", "")), ("text", "start", "Start", event.get("start", "")),
                 ("text", "end", "End", event.get("end", "")),
-                ("text", "timezone", "Time zone", event.get("timezone", "Asia/Kolkata"))]
+                ("text", "timezone", "Time zone", event.get("timezone", self.sim.default_timezone))]
         body = (self._dl(event) + self._form(f"/calendar/{quote(event_id)}/update", move, "Move event")
                 + self._form(f"/calendar/{quote(event_id)}/invite-approval", [("multi", "contact_ids", "", options)],
                              "Ask approval to invite")
@@ -310,7 +318,7 @@ class WorldSite:
         search = self._form("/shop", [("text", "q", "Search products", query)], "Search", method="get")
         if not isinstance(rows, list):
             return self._result("Shop", rows, "")
-        items = "".join(f'<li><a href="/shop/products/{quote(p["id"])}">{esc(p["name"])}</a> INR '
+        items = "".join(f'<li><a href="/shop/products/{quote(p["id"])}">{esc(p["name"])}</a> {self.sim.currency} '
                         f'{esc(p["price_inr"])} (+{esc(p["shipping_inr"])} shipping, +{esc(p["fees_inr"])} fees), '
                         f'stock {esc(p["stock"])}</li>' for p in rows)
         return self._page(200, "Shop", f"{search}<ul>{items}</ul><p><a href=\"/shop/orders\">Your orders</a></p>"
@@ -351,7 +359,7 @@ class WorldSite:
     def _quote_page(self, quote_):
         qid = quote_["id"]
         methods = self._methods()
-        body = (f"<p>Quote {esc(qid)}: {esc(quote_['quantity'])} x product {esc(quote_['product_id'])}, total INR "
+        body = (f"<p>Quote {esc(qid)}: {esc(quote_['quantity'])} x product {esc(quote_['product_id'])}, total {self.sim.currency} "
                 f"{esc(quote_['total_inr'])} (all fees included).</p>"
                 + self._form(f"/shop/quotes/{quote(qid)}/approval", [("select", "payment_method_id", "Pay with",
                                                                       methods)], "Ask for approval")
@@ -382,7 +390,7 @@ class WorldSite:
             return self._result("Orders", rows, "")
         return self._page(200, "Your orders", "<ul>" + "".join(
             f'<li><a href="/shop/orders/{quote(o["id"])}">{esc(o.get("item") or o["id"])}</a> '
-            f'{esc(o.get("status", ""))} INR {esc(o.get("total_inr", ""))} {esc(o.get("date", ""))}</li>'
+            f'{esc(o.get("status", ""))} {self.sim.currency} {esc(o.get("total_inr", ""))} {esc(o.get("date", ""))}</li>'
             for o in rows) + "</ul>")
 
     def order(self, order_id, q, f, fl):
@@ -487,7 +495,7 @@ class WorldSite:
         pay = [(p["id"], f"{p['name']} (ending {p['account_last4']})") for p in payees] if isinstance(payees, list) else []
         return self._page(200, "New transfer", self._form("/bank/transfer", [
             ("select", "from_account_id", "From", acc), ("select", "payee_id", "To", pay),
-            ("text", "amount", "Amount (INR, e.g. 1250.50)"), ("text", "memo", "Memo")], "Prepare transfer"))
+            ("text", "amount", f"Amount ({self.sim.currency}, e.g. 1250.50)"), ("text", "memo", "Memo")], "Prepare transfer"))
 
     def make_draft(self, q, f, fl):
         amount = parse_amount(f.get("amount"))

@@ -48,11 +48,11 @@ def validate_semantics(instance):
             departure = re.search(r"Departure date: (\d{4}-\d{2}-\d{2})", records[0]["body"])[1]
             answer = str(date.fromisoformat(departure) - timedelta(days=3))
         elif family == "inbox-receipt-total":
-            amounts = [int(re.search(r"INR (\d+)", r["body"])[1])
+            amounts = [int(re.search(r"USD (\d+)", r["body"])[1])
                        for r in records if r["body"].startswith("Paid receipt:")]
             answer = str(sum(amounts))
         elif family == "documents-reconcile-metrics":
-            values = [int(re.search(r"INR (\d+)", f["content"])[1]) for f in instance.world["files"]]
+            values = [int(re.search(r"USD (\d+)", f["content"])[1]) for f in instance.world["files"]]
             answer = str(values[0] - values[1])
         else:
             raise ValueError("unknown answer oracle")

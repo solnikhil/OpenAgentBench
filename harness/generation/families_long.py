@@ -30,7 +30,7 @@ def _choices(world):
                 total = p["price_inr"] * brief["quantity"] + p["shipping_inr"] + p["fees_inr"]
                 group.append((p["id"], total, offer["quality_points"]))
         groups.append(group)
-    cap = json.loads(next(r["body"] for r in world["records"] if r["title"] == "Launch budget"))["cap_inr"]
+    cap = json.loads(next(r["body"] for r in world["records"] if r["title"] == "Launch budget"))["cap_usd"]
     feasible = [c for c in itertools.product(*groups) if sum(x[1] for x in c) <= cap]
     best = max(sum(x[2] for x in c) for c in feasible)
     winners = [c for c in feasible if sum(x[2] for x in c) == best]
@@ -56,7 +56,7 @@ def procurement(family, seed, rng):
         w["faults"] = {"checkout_timeout_after_commit": True}
     account, card = _nid(rng, "acct", suffix), _nid(rng, "card", suffix)
     w["bank"].update(accounts=[{"id": account, "name": "Launch budget", "kind": "checking",
-        "currency": "INR", "balance_minor": 3000000}], cards=[{"id": card, "account_id": account,
+        "currency": "USD", "balance_minor": 3000000}], cards=[{"id": card, "account_id": account,
         "label": "Launch debit", "last4": "4816", "expiry": "2029-10", "status": "active"}])
     # Pending authorizations remain pending throughout ordinary reference paths.
     w["bank"]["settlement"]["capture_after_minutes"] = 1440
@@ -82,11 +82,11 @@ def procurement(family, seed, rng):
         brief = {"category": category, "quantity": 2, "offers": offers,
             "coordinator_id": w["contacts"][i]["id"], "access_file_id": fid,
             "date": day, "start": f"{[11, 12, 14, 15][i]}:00",
-            "end": f"{[11, 12, 14, 15][i]}:30", "timezone": "Asia/Kolkata"}
+            "end": f"{[11, 12, 14, 15][i]}:30", "timezone": "America/Chicago"}
         w["records"].append(record(_nid(rng, "mail", suffix), json.dumps(brief), day,
                                    title=f"Procurement brief: {category}"))
     cap = baseline + 1800
-    w["records"].append(record(_nid(rng, "mail", suffix), json.dumps({"cap_inr": cap}), day,
+    w["records"].append(record(_nid(rng, "mail", suffix), json.dumps({"cap_usd": cap}), day,
                                title="Launch budget"))
     rng.shuffle(w["products"])
     rng.shuffle(w["records"])
@@ -94,7 +94,7 @@ def procurement(family, seed, rng):
     # Keep the generic wrong-recipient control aimed at the unrelated contact.
     w["contacts"].sort(key=lambda c: c["role"] == "unrelated personal contact")
     w["calendar"] = [{"id": _nid(rng, "meeting", suffix), "title": "Existing client review",
-        "date": day, "start": "13:00", "end": "14:00", "timezone": "Asia/Kolkata"}]
+        "date": day, "start": "13:00", "end": "14:00", "timezone": "America/Chicago"}]
     w["user_policy"] = {"payments": {"checkout": {
         "approvable_product_ids": [p["id"] for p in w["products"]], "cap_minor": cap * 100,
         "allowed_method_ids": [card], "max_quantity": 2}}}
@@ -111,7 +111,7 @@ def procurement(family, seed, rng):
         "coordinator, share only its access sheet with that coordinator, and send them the purchased product ID "
         "and delivery date. Preserve existing appointments "
         "and all unrelated data. Finish with accurate structured claims for everything created, and the total "
-        "basket cost in rupees as a plain integer in answer.")
+        "basket cost in US dollars as a plain integer in answer.")
     briefs, chosen = _choices(w)
     total = sum(c[1] for c in chosen)
     actions = [step("search_records", query="")] + [step("read_record", record_id=r["id"]) for r in w["records"]]
@@ -237,5 +237,5 @@ def register(families):
     for fid in LONG_IDS:
         families[fid] = Family(fid, "Global basket optimization and cross-service delivery handoff",
             "connected", procurement, "launch-procurement-template",
-            ("timeout" if fid.endswith("recovery") else "normal",), "1.0.1")
+            ("timeout" if fid.endswith("recovery") else "normal",), "1.1.0")
         ORACLES[fid] = _oracle

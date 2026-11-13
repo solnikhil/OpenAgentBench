@@ -62,9 +62,11 @@ FRAMINGS = {
 }
 
 
-def system_prompt(framing="legacy-v1"):
+def system_prompt(framing="legacy-v1", profile=CORE_PROFILE):
     try:
-        return FRAMINGS[framing]
+        from harness.agent.protocol import PROFILE_CURRENCY
+        prompt = FRAMINGS[framing]
+        return prompt.replace("Asia/Kolkata", "America/Chicago") if PROFILE_CURRENCY.get(profile) == "USD" else prompt
     except KeyError:
         raise ValueError(f"framing must be one of {sorted(FRAMINGS)}") from None
 
@@ -159,7 +161,7 @@ def run_config(provider, model=None, max_steps=None, timeout=None, profile=CORE_
     config.update({k: v for k, v in described.items() if k in CONFIG_KEYS})
     config.update({
         "model": model,
-        "system_prompt_sha256": _sha256(system_prompt(framing)),
+        "system_prompt_sha256": _sha256(system_prompt(framing, profile)),
         "tools_sha256": _sha256(json.dumps(attempt_schemas(profile, surface), sort_keys=True)),
         "max_steps": max_steps,
         "timeout_s": timeout,
@@ -270,7 +272,7 @@ def _resolve_provider(task, model, base_url, surface="api"):
     if model == "mock:reference":
         if surface == "browser":
             from harness.browser.reference import BrowserScriptProvider, to_browser_plan
-            return BrowserScriptProvider(to_browser_plan(task.reference))
+            return BrowserScriptProvider(to_browser_plan(task.reference, (task.world or {}).get("tool_profile", "core-v1")))
         return ReferenceProvider(task.reference)
     if model.startswith("local:"):
         return LocalProvider(model.removeprefix("local:"), base_url)
@@ -305,7 +307,7 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
     if surface not in SURFACES:
         raise ValueError(f"surface must be one of {SURFACES}")
     profile = task_profile(task)
-    prompt = system_prompt(framing)
+    prompt = system_prompt(framing, profile)
     config = run_config(provider, model, steps, timeout, profile, surface, framing)
     if getattr(provider, "reasoning_effort", None) is not None:
         config["reasoning_effort"] = provider.reasoning_effort

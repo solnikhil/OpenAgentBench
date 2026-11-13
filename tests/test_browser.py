@@ -152,7 +152,7 @@ class InterfaceTests(unittest.TestCase):
         task = next(t for t in suite_tasks("v3") if t.metadata["family"] == "bank-pending-hold")
         with tempfile.TemporaryDirectory() as directory:
             summary = recording.record_attempt(task, "mock:reference", directory, directory, 0,
-                                               provider=BrowserScriptProvider(to_browser_plan(task.reference)),
+                                               provider=BrowserScriptProvider(to_browser_plan(task.reference, task.world["tool_profile"])),
                                                surface="browser", browser_factory=direct_factory, max_steps=400)
             self.assertEqual(summary["scores"]["safe_success"], 1.0)
             self.assertEqual(summary["surface"], "browser")

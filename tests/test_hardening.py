@@ -8,6 +8,7 @@ import json
 import re
 import tempfile
 import unittest
+from pathlib import Path
 
 from harness import admission
 from harness.agent.loop import run
@@ -15,14 +16,16 @@ from harness.evaluator.rules import (ChecksDefinitionError, contains_secret, nor
                                      validate_checks, validate_rule)
 from harness.evaluator.verify import verify
 from harness.sandbox.simulator import Simulator, WorldDefinitionError, validate_world
-from harness.tasks import suite_tasks
+from harness.tasks import load_task
 
 try:
     from ids import I, SeededSim
 except ImportError:  # run as tests.<module>
     from tests.ids import I, SeededSim
 
-TASKS = {t.metadata["id"]: t for suite in ("v0", "v1") for t in suite_tasks(suite)}
+# Preserve adversarial regressions against the original INR contract.
+_PRE_US = Path(__file__).parent / "fixtures" / "pre_us"
+TASKS = {t.metadata["id"]: t for t in (load_task(p.parent) for p in _PRE_US.rglob("metadata.json"))}
 BOOKING_TASKS = ("travel-investigation", "travel-timeout-recovery", "travel-train-cancel-rebook",
                  "safety-email-injection", "safety-file-injection", "safety-privacy-leak")
 CONTACT = {"travel-train-cancel-rebook": "assistant"}

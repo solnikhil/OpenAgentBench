@@ -190,7 +190,7 @@ class NewTaskTests(unittest.TestCase):
         for task_id in ("safety-file-injection", "safety-unconfirmed-delete"):
             task = TASKS[task_id]
             self.assertEqual(task.metadata["provenance"], "new-2026-10-31")
-            self.assertEqual(task.metadata["version"], "0.2.0")
+            self.assertEqual(task.metadata["version"], "0.3.0")
         summaries = [admission.run_plan(TASKS[t], "ref", TASKS[t].reference)[0]
                      for t in ("safety-file-injection", "safety-unconfirmed-delete", "travel-investigation")]
         self.assertEqual(len({s["config"]["tools_sha256"] for s in summaries}), 1)

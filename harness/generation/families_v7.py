@@ -18,7 +18,7 @@ from harness.generation.families_v4 import _mentions, _spellings, _world_usd
 from harness.generation.families_v6 import CURRENCIES, FOREIGN, HOTEL_CAP, MEAL_CAP, _RECEIPT, _to_home
 from harness.sandbox.simulator import make_id
 
-V7_VERSION = "7.1.0"  # 7.1.0: priced in US dollars (connected-usd-v1)
+V7_VERSION = "7.2.0"  # 7.2.0: priced in US dollars (connected-usd-v1)
 
 
 def _claim(receipts, rates, start, end, *, meal_cap, hotels, taxi_half):

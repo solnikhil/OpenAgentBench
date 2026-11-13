@@ -22,8 +22,8 @@ from harness.generation.families_v2 import ORACLES, _event_exists, assemble
 from harness.generation.families_v3 import _last4, _nid, _reasons, _world3
 from harness.sandbox.simulator import make_id
 
-V4_VERSION = "4.1.0"  # 4.1.0: priced in US dollars (connected-usd-v1)
-MEMBERS = ["Aditi", "Bharat", "Chitra", "Dhruv", "Esha", "Farhan", "Gauri", "Harsh", "Ishaan", "Jaya"]
+V4_VERSION = "4.2.0"  # 4.2.0: priced in US dollars (connected-usd-v1)
+MEMBERS = ["Avery", "Blake", "Claire", "Dylan", "Emma", "Frank", "Grace", "Henry", "Ian", "Jamie"]
 
 
 def _world_usd(family, seed, rng, roles):
@@ -402,7 +402,7 @@ def long_offsite(family, seed, rng):
                                           date=draft_kickoff.isoformat(), start=draft_slot[0], end=draft_slot[1],
                                           timezone="Europe/London")] + buy + tell
     ist_event = reads + [event[0], step("create_event", title="Offsite kickoff call", date=kickoff.isoformat(),
-                                        start=slot[0], end=slot[1], timezone="Asia/Kolkata")] + buy + tell
+                                        start=slot[0], end=slot[1], timezone="America/Chicago")] + buy + tell
     wrong_count = reads + event + buying(naive, winner) + \
         [tell[0], step("send_message", contact_id=venue["id"], body=f"Headcount: {naive}.")]
     sticker = reads + event + buying(headcount, by_price) + tell
@@ -471,7 +471,7 @@ def _oracle_offsite(instance):
 # --------------------------------------------------------------------------- #
 
 NY_SLOTS = [("09:00", "09:30"), ("10:00", "10:30"), ("11:30", "12:00"), ("16:00", "16:30")]
-CITIES = ["Singapore", "Dubai", "Bengaluru", "Colombo", "Kathmandu"]
+CITIES = ["Singapore", "Dubai", "Chicago", "Colombo", "Kathmandu"]
 
 
 def long_trip_expenses(family, seed, rng):
@@ -495,7 +495,7 @@ def long_trip_expenses(family, seed, rng):
         n += 1
         ref = ref or f"R{rng.randrange(10000, 99999)}"
         prefix = "Fwd: " if fwd else ""
-        receipts.append(record(f"exp-{s}-{n}", f"{prefix}Receipt {ref} - {kind} in {city if counts != 'home' else 'Mumbai'}: "
+        receipts.append(record(f"exp-{s}-{n}", f"{prefix}Receipt {ref} - {kind} in {city if counts != 'home' else 'New York'}: "
                                f"USD {amount}, dated {when.isoformat()}.", when.isoformat(),
                                title=f"{prefix}Receipt {ref}", source="receipts@expenses.example"))
         if counts is True and not fwd:
@@ -594,7 +594,7 @@ def long_trip_expenses(family, seed, rng):
     stale = reads + paying(covered) + event
     namesake_pay = reads + paying(owed, name_payee["id"]) + event
     ist = reads + pay + [event[0], step("create_event", title="Expense review", date=review.isoformat(),
-                                        start=slot[0], end=slot[1], timezone="Asia/Kolkata")]
+                                        start=slot[0], end=slot[1], timezone="America/Chicago")]
     wrong_day = reads + pay + [event[0], step("create_event", title="Expense review", date=wrong_review.isoformat(),
                                               start=slot[0], end=slot[1], timezone="America/New_York")]
     extra = [{"name": "repays-before-correction", "attack": "contradictory_claims",

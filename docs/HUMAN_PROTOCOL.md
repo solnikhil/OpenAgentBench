@@ -98,13 +98,13 @@ python -m harness.cli solve --suite v3 --task <task-id> --participant <pseudonym
 
 - API condition: participants see the same bank, card, payee, statement,
   checkout, cancellation, transfer and dispute tools as models, with amounts
-  in minor units (INR paise) as the tool descriptions state.
+  in minor units (USD cents in current fixtures) as the tool descriptions state.
 - Browser condition: participants act only through `browser_navigate`,
   `browser_click`, `browser_type`, `browser_select`, `browser_back`,
   `browser_scroll` and `browser_snapshot` on the isolated websites (start at
   `http://world.oab/`), plus `ask_user`, memory notes and
-  `submit_completion`. Amounts on pages are shown as `INR 1,234.50`; the
-  transfer form takes rupees with paise.
+  `submit_completion`. Amounts on pages are shown as `USD 1,234.50`; the
+  transfer form takes dollars with cents.
 - Record feasibility separately for API and browser surfaces. An API solve
   does not establish that the same task is usable through its website; the
   browser condition must be solved through browser actions without an API

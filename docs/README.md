@@ -28,3 +28,5 @@ Use [RELEASE.md](RELEASE.md). Checked-in validation evidence lives in `evidence/
 [ISSUE4_MATRIX.md](ISSUE4_MATRIX.md), [HANDOFF.md](HANDOFF.md), and the dated
 gauntlet review reports document particular milestones; consult current status
 before treating them as release claims.
+
+- [US localization and compatibility](US_LOCALIZATION.md): current fixture units, profiles and historical results.

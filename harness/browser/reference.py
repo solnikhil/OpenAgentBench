@@ -101,7 +101,7 @@ def translate_step(step, state):
         return [_open(f"/bank/cards/{quote(args['card_id'])}"), _form("Show full card number")]
     if tool == "create_transfer_draft":
         return [_open("/bank/transfer"), _form("Prepare transfer", fields={
-            "Amount (INR, e.g. 1250.50)": _major(args["amount_minor"]), "Memo": args["memo"]},
+            f"Amount ({state.get('currency', 'INR')}, e.g. 1250.50)": _major(args["amount_minor"]), "Memo": args["memo"]},
             selects={"From": args["from_account_id"], "To": args["payee_id"]})]
     if tool == "submit_transfer":
         return [_open(f"/bank/drafts/{quote(args['draft_id'])}"),
@@ -130,8 +130,9 @@ def translate_step(step, state):
     raise ValueError(f"no browser translation for {tool!r}")
 
 
-def to_browser_plan(plan):
-    out, state = [], {}
+def to_browser_plan(plan, profile="connected-v1"):
+    from harness.agent.protocol import PROFILE_CURRENCY
+    out, state = [], {"currency": PROFILE_CURRENCY[profile]}
     for step in plan:
         if "final" in step:
             out.append(step)

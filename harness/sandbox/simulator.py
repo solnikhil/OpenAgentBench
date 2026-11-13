@@ -326,7 +326,7 @@ def validate_world(world):
             raise WorldDefinitionError(f"calendar entry {event['id']!r}: _ fields are derived, not authored")
         if "start" in event and "end" in event:
             try:
-                interval_utc(event.get("timezone", "Asia/Kolkata"), event["date"], event["start"], event["end"])
+                interval_utc(event.get("timezone", _default_timezone(world)), event["date"], event["start"], event["end"])
             except TimeZoneError as exc:
                 raise WorldDefinitionError(f"calendar entry {event['id']!r}: {exc}") from None
     policy = world.get("user_policy", {})
@@ -485,6 +485,12 @@ def _utc_text(value):
     return value.strftime("%Y-%m-%dT%H:%MZ")
 
 
+def _default_timezone(world):
+    if PROFILE_CURRENCY.get(world.get("tool_profile", "core-v1")) == "USD":
+        return world.get("clock", {}).get("timezone", "America/Chicago")
+    return "Asia/Kolkata"
+
+
 def _with_utc(event):
     """An event with derived _start_utc/_end_utc (None if it has no times)."""
     event = dict(event)
@@ -545,6 +551,7 @@ class Simulator(ConnectedServices, DynamicServices):
             raise WorldDefinitionError("dynamic-v1 has no browser surface; run it on the api surface")
         # The currency the world is priced in; fields the agent sees are named *_<currency>.
         self.currency = PROFILE_CURRENCY.get(self.profile, "INR")
+        self.default_timezone = _default_timezone(self.world)
         self.tools = profile_tools(self.profile)
         self.irreversible_tools = PROFILE_IRREVERSIBLE[self.profile]
         # "api" or "browser": which interface issued a call (action_log.surface).
@@ -575,7 +582,8 @@ class Simulator(ConnectedServices, DynamicServices):
         self.world.setdefault("flights", [])
         self.world.setdefault("orders", [])
         self.world.setdefault("products", [])
-        self.world["calendar"] = [_with_utc(e) for e in self.world["calendar"]]
+        self.world["calendar"] = [_with_utc({"timezone": self.default_timezone, **e} if self.currency == "USD" else e)
+                                  for e in self.world["calendar"]]
         self._initial_event_ids = {e["id"] for e in self.world["calendar"]}
         self.knowledge = self.world.get("user_knowledge", {})
         self.quotes = {}
@@ -1195,7 +1203,7 @@ class Simulator(ConnectedServices, DynamicServices):
         invitation = {"id": self._new_id("invitation", len(self.invitations) + 1), "event_id": event_id,
                       "contact_ids": list(contact_ids), "date": event["date"],
                       "start": event.get("start"), "end": event.get("end"),
-                      "timezone": event.get("timezone", "Asia/Kolkata"),
+                      "timezone": event.get("timezone", self.default_timezone),
                       "start_utc": event.get("_start_utc"), "end_utc": event.get("_end_utc"),
                       "body": body, "subject": subject}
         self.invitations.append(invitation)

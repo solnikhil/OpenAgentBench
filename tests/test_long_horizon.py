@@ -187,7 +187,7 @@ class QuotaTests(unittest.TestCase):
 
 
 class UsdProfileTests(unittest.TestCase):
-    """Suites v4-v9 are priced in US dollars; connected-v1 (v3) is unchanged."""
+    """Suites v4-v9 are priced in US dollars; historical connected-v1 remains unchanged."""
 
     def test_usd_schemas_never_mention_rupees(self):
         import json as _json

@@ -104,7 +104,7 @@ def run_readiness(surface="api", plan_path=None, artifact_root="runs", min_free_
     def services():
         from harness.sandbox.simulator import Simulator
         from harness.web.site import WorldSite
-        connected = [t for s in suites for t in suite_tasks(s) if (t.world or {}).get("tool_profile") == "connected-v1"]
+        connected = [t for s in suites for t in suite_tasks(s) if (t.world or {}).get("tool_profile") in ("connected-v1", "connected-usd-v1")]
         if not connected:
             return "skip", "no connected-v1 suite selected"
         failures = []

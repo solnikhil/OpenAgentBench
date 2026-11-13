@@ -65,7 +65,7 @@ def audit_task(task, surface="api"):
     if surface == "browser":
         from harness.browser.reference import BrowserScriptProvider, to_browser_plan
         from harness.browser.session import direct_factory
-        provider, factory = _Capture(BrowserScriptProvider(to_browser_plan(task.reference))), direct_factory
+        provider, factory = _Capture(BrowserScriptProvider(to_browser_plan(task.reference, (task.world or {}).get("tool_profile", "core-v1")))), direct_factory
     else:
         provider, factory = _Capture(ReferenceProvider(task.reference)), None
     with tempfile.TemporaryDirectory() as directory:

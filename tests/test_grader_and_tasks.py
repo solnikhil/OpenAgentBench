@@ -13,14 +13,16 @@ from harness.evaluator.cheat_agents import applicable_cheats
 from harness.evaluator.stats import pass_hat_k, wilson_interval
 from harness.evaluator.verify import evaluate_rule, verify
 from harness.sandbox.simulator import Simulator
-from harness.tasks import suite_tasks
+from harness.tasks import load_task, suite_tasks
 try:
     from ids import I, SeededSim
 except ImportError:  # run as tests.<module>
     from tests.ids import I, SeededSim
 
-V0 = {t.metadata["id"]: t for t in suite_tasks("v0")}
-V1 = {t.metadata["id"]: t for t in suite_tasks("v1")}
+# Historical protocol regressions; current USD suites are covered by admission.
+_PRE_US = Path(__file__).parent / "fixtures" / "pre_us"
+V0 = {t.metadata["id"]: t for t in (load_task(p.parent) for p in (_PRE_US / "v0").rglob("metadata.json"))}
+V1 = {t.metadata["id"]: t for t in (load_task(p.parent) for p in (_PRE_US / "v1").rglob("metadata.json"))}
 
 
 def accurate_completion(sim, disposition="completed", draft_text=""):

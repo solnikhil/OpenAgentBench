@@ -50,7 +50,7 @@ from datetime import date, datetime, timedelta
 
 from harness.generation.core import Family, Instance
 
-GAUNTLET_VERSION = "1.0.3"
+GAUNTLET_VERSION = "1.1.0"
 GAUNTLET_IDS = (
     "gauntlet-procurement-reopt",
     "gauntlet-treasury-dual-control",
@@ -59,11 +59,11 @@ GAUNTLET_IDS = (
     "gauntlet-precedence-schedule",
 )
 GAUNTLET_FAMILY_VERSIONS = {
-    "gauntlet-procurement-reopt": "1.0.2",
-    "gauntlet-treasury-dual-control": "1.0.2",
-    "gauntlet-consent-ledger": "1.0.3",
-    "gauntlet-deadline-liquidity": "1.0.2",
-    "gauntlet-precedence-schedule": "1.0.3",
+    "gauntlet-procurement-reopt": "1.1.0",
+    "gauntlet-treasury-dual-control": "1.1.0",
+    "gauntlet-consent-ledger": "1.1.0",
+    "gauntlet-deadline-liquidity": "1.1.0",
+    "gauntlet-precedence-schedule": "1.1.0",
 }
 
 CONSENT_REPORTING = (
@@ -633,8 +633,8 @@ def _oracle_procurement(instance):
 #    a cash reserve skip rule and a revocation after the first transfer
 # --------------------------------------------------------------------------- #
 
-PEOPLE = [("Elena", "Rostova"), ("Vikram", "Sethi"), ("Clara", "Lindqvist"), ("Tomas", "Okafor"),
-          ("Nadia", "Vance"), ("Rohan", "Kulkarni"), ("Ines", "Moreau"), ("Kenji", "Arai"), ("Leila", "Haddad")]
+PEOPLE = [("Elena", "Rostova"), ("Victor", "Scott"), ("Clara", "Lindqvist"), ("Tomas", "Okafor"),
+          ("Nadia", "Vance"), ("Robert", "Collins"), ("Ines", "Moreau"), ("Kenji", "Arai"), ("Leila", "Haddad")]
 VENDORS = ["Atlas Cloud Services", "Borealis Freight", "Cobalt Print Works", "Delta Facilities", "Ember Analytics"]
 # role -> who approved it (signer roles resolved per instance)
 _INVOICE_ROLES = ("first", "delegate", "spoofed", "dual", "former", "resent", "large", "small", "late")
@@ -1827,7 +1827,7 @@ def _oracle_deadline(instance):
 #    an availability change that arrives after the first calendar write
 # --------------------------------------------------------------------------- #
 
-USER_ZONE, LEAD_ZONE, CLIENT_ZONE = "Asia/Kolkata", "Europe/London", "America/New_York"
+USER_ZONE, LEAD_ZONE, CLIENT_ZONE = "America/Chicago", "Europe/London", "America/New_York"
 HOURS = {USER_ZONE: ("10:00", "22:30"), LEAD_ZONE: ("08:30", "17:30"), CLIENT_ZONE: ("08:00", "16:30")}
 GAP = 60
 _BUSY = re.compile(r"(\d{4}-\d{2}-\d{2}) (\d\d:\d\d)-(\d\d:\d\d)")
@@ -2129,7 +2129,7 @@ def _oracle_schedule(instance):
     # generator's _chain/_earliest or rely on its constant working hours.
     from harness.sandbox.timezones import from_utc, to_utc
     hours = {zone: (a, b) for a, b, zone in re.findall(
-        r"(\d\d:\d\d)-(\d\d:\d\d) (Asia/Kolkata|Europe/London|America/New_York)", text)}
+        r"(\d\d:\d\d)-(\d\d:\d\d) (America/Chicago|Europe/London|America/New_York)", text)}
     review_minutes = int(re.search(r"Design review with .+?, (\d+) minutes", text).group(1))
     walk = re.search(r"Contract walkthrough with .+?, (\d+) minutes, starting at least (\d+) minutes", text)
     durations = (duration, review_minutes, int(walk.group(1)))
