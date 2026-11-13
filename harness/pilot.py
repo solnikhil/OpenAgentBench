@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from harness.agent.loop import FRAMINGS, harness_source_sha256, system_prompt
+from harness.agent.loop import FRAMINGS, harness_source_sha256, prompts_sha256
 from harness.agent.provider_contract import CapabilityError, validate_capabilities
 from harness.batch import manifest_sha256, plan, write_json_atomic
 from harness.budget import DEFAULT_OVERHEAD
@@ -60,6 +60,16 @@ def suite_tools_sha256(tasks, surface="api"):
     if len(profiles) != 1:
         raise ValueError(f"suite mixes tool profiles {sorted(profiles)}; plan each profile separately")
     return hashlib.sha256(json.dumps(attempt_schemas(profiles.pop(), surface), sort_keys=True).encode()).hexdigest()
+
+
+def suite_prompts_sha256(tasks, framing="legacy-v1"):
+    """System-prompt fingerprint covering every tool profile among the tasks.
+
+    Equals sha256(system_prompt(framing, profile)) whenever the tasks state one
+    prompt, so single-profile plans keep their recorded fingerprint.
+    """
+    from harness.agent.loop import task_profile
+    return prompts_sha256(framing, {task_profile(t) for t in tasks})
 
 
 def plan_evaluation(spec):
@@ -203,7 +213,7 @@ def plan_evaluation(spec):
               "input_overhead_tokens_per_call": overhead,
               "planning_cost_ceiling_usd": total, "spending_limit_usd": limit,
               "sampling": {"temperature": 0, "seed": "not sent; repeats are independent requests"},
-              "system_prompt_sha256": hashlib.sha256(system_prompt(framing, all_tasks[0].world.get("tool_profile", "core-v1")).encode()).hexdigest(),
+              "system_prompt_sha256": suite_prompts_sha256(all_tasks, framing),
               "harness_source_sha256": harness_source_sha256(),
               "tools_sha256": suite_tools_sha256(all_tasks, surface),
               "failure_review": spec.get("failure_review", "Review every failed, infrastructure and budget-stopped "
@@ -231,7 +241,7 @@ def verify_plan(plan_doc):
     framing = plan_doc.get("framing", "legacy-v1")
     if plan_doc.get("tools_sha256") != suite_tools_sha256(suite_tasks(plan_doc["suite"]),
                                                           plan_doc.get("surface", "api")) \
-            or plan_doc.get("system_prompt_sha256") != hashlib.sha256(system_prompt(framing, suite_tasks(plan_doc["suite"])[0].world.get("tool_profile", "core-v1")).encode()).hexdigest():
+            or plan_doc.get("system_prompt_sha256") != suite_prompts_sha256(suite_tasks(plan_doc["suite"]), framing):
         raise ValueError("tool schemas or system prompt changed since planning")
     if plan_doc.get("suite_manifest_sha256") != manifest_sha256(plan_doc["suite"]):
         raise ValueError("suite manifest changed since planning")

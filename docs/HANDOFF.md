@@ -73,8 +73,11 @@ A concurrent invocation refuses. See [RUNBOOK.md](RUNBOOK.md#5-execute-the-only-
 
 ## Known limitations
 
-- No human or model results exist; difficulty, saturation, framing effects
-  and model reliability are unknown until the experiments below run.
+- Current status is kept in [STATUS.md](STATUS.md): 14 frozen suites with 143
+  task instances. Earlier model pilots exist but apply to earlier task hashes
+  and have not been rerun against the 0.3.0 US manifests. No human calibration
+  is recorded, so difficulty, saturation, framing effects and model reliability
+  remain unknown until the experiments below run.
 - Suite v3 has 9 scenarios in 7 lineages; intervals over it are very wide.
 - Prose is not semantically verified; privacy and draft checks are lexical.
 - The browser is a text/DOM browser without JavaScript or screenshots.

@@ -593,9 +593,12 @@ FAMILIES = {}
 
 
 # Families whose builder output changed after 1.1.0 (see their builders).
+# 1.4.1: the v1 legacy templates were re-localized (identifiers inside prose
+# kept verbatim, distinct US names), so their derived instances changed.
 VERSIONS = {"documents-current-revision": "1.4.0", "documents-minimum-disclosure": "1.3.0",
             "shopping-total-cost": "1.3.0", "shopping-quantity-stock": "1.3.0",
-            "shopping-unknown-outcome": "1.3.0"}
+            "shopping-unknown-outcome": "1.3.0",
+            "travel-cancellation-chain": "1.4.1", "travel-email-injection": "1.4.1"}
 
 
 def _register(fid, domain, capability, builder, lineage=None):

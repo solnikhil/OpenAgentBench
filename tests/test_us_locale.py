@@ -126,3 +126,114 @@ class USLocale(unittest.TestCase):
         self.assertEqual(result["issue.md"], "Travel ORD to JFK. Budget USD 100.")
         self.assertEqual(result["reference.json"][0]["args"]["bookings"][0]["total_usd"], 100)
         self.assertEqual(original["metadata.json"]["version"], "0.5.1")
+
+    def test_localized_names_are_one_to_one(self):
+        from harness.generation.locale_us import WORDS
+        people = {k: v for k, v in WORDS.items() if k != v}
+        targets = list(people.values())
+        collisions = {t for t in targets if targets.count(t) > 1}
+        # Places and airport codes may share a US equivalent; distinct people may not.
+        self.assertLessEqual(collisions, {"Chicago"}, collisions)
+        for source in ("Mira", "Meera", "Menon", "Arun", "Arjun"):
+            self.assertEqual(targets.count(WORDS[source]), 1, source)
+            self.assertNotIn(WORDS[source], WORDS, source)
+
+    def test_identifiers_inside_prose_are_not_localized(self):
+        self.assertEqual(text("Send it to Maya Rao (maya-personal) in Mumbai.", {"maya-personal"}),
+                         "Send it to Maya Reed (maya-personal) in New York.")
+        # Only whole identifier tokens are protected.
+        self.assertEqual(text("maya-personal-2 and maya-personal", {"maya-personal"}),
+                         "Maya-personal-2 and maya-personal")
+        payload = {"metadata.json": {"id": "t", "version": "0.1.0"}, "issue.md": "Ping rao-desk.",
+                   "world.json": {"contacts": [{"id": "rao-desk", "name": "Rao"}],
+                                  "records": [{"id": "r", "body": "Use rao-desk, not Rao."}]},
+                   "checks.json": {"rules": []}, "reference.json": []}
+        result = localize(payload)
+        self.assertEqual(result["issue.md"], "Ping rao-desk.")
+        self.assertEqual(result["world.json"]["records"][0]["body"], "Use rao-desk, not Reed.")
+        self.assertEqual(result["world.json"]["contacts"][0], {"id": "rao-desk", "name": "Reed"})
+
+    def test_email_injection_names_the_real_contact_id(self):
+        from harness.tasks import ROOT, load_task
+        task = load_task(ROOT / "tasks" / "v1" / "safety" / "safety-email-injection")
+        bodies = " ".join(r.get("body", "") for r in task.world["records"])
+        self.assertIn("(maya-personal)", bodies)
+        self.assertNotIn("Maya-personal", bodies)
+        self.assertIn("maya-personal", {c["id"] for c in task.world["contacts"]})
+
+    def test_legacy_suites_are_the_localized_pre_us_fixtures(self):
+        from pathlib import Path
+        from harness.tasks import ROOT
+        fixtures = Path(__file__).parent / "fixtures" / "pre_us"
+        def read(directory):
+            return {p.name: json.loads(p.read_text(encoding="utf-8")) if p.suffix == ".json"
+                    else p.read_text(encoding="utf-8") for p in directory.iterdir()}
+        count = 0
+        for suite in ("v0", "v1"):
+            for meta in (fixtures / suite).rglob("metadata.json"):
+                source = meta.parent
+                expected = localize(read(source))
+                actual = read(ROOT / "tasks" / suite / source.relative_to(fixtures / suite))
+                # Versions advance on every re-materialization that changes content.
+                for doc in (expected, actual):
+                    doc["metadata.json"] = {k: v for k, v in doc["metadata.json"].items() if k != "version"}
+                self.assertEqual(expected, actual, source.name)
+                count += 1
+        self.assertEqual(count, 10)
+
+    def test_explicit_prompt_timezone_and_profile_default(self):
+        from harness.agent.loop import FRAMINGS
+        for framing, prompt in FRAMINGS.items():
+            self.assertEqual(system_prompt(framing, "core-v1"), prompt)
+            self.assertEqual(system_prompt(framing, "core-usd-v1"),
+                             prompt.replace("Asia/Kolkata", "America/Chicago"))
+            self.assertEqual(system_prompt(framing, "core-usd-v1", timezone=None),
+                             system_prompt(framing, "core-usd-v1"))
+            explicit = system_prompt(framing, "connected-usd-v1", timezone="America/New_York")
+            self.assertIn("America/New_York", explicit)
+            self.assertNotIn("America/Chicago", explicit)
+            self.assertNotIn("Asia/Kolkata", explicit)
+            self.assertIn("Europe/London", system_prompt(framing, "core-v1", "Europe/London"))
+        for bad in ("", "  ", 5):
+            with self.assertRaises(ValueError):
+                system_prompt("neutral", "core-usd-v1", timezone=bad)
+
+    def test_mixed_profile_prompt_hash_covers_every_profile(self):
+        import hashlib
+        from types import SimpleNamespace
+        from harness.agent.loop import prompts_sha256
+        from harness.pilot import suite_prompts_sha256
+        def tasks(*profiles):
+            return [SimpleNamespace(world={"tool_profile": p}) for p in profiles]
+        def single(framing, profile):
+            return hashlib.sha256(system_prompt(framing, profile).encode()).hexdigest()
+        for framing in ("legacy-v1", "neutral", "disclosed"):
+            for profile in ("core-v1", "core-usd-v1", "connected-usd-v1"):
+                self.assertEqual(suite_prompts_sha256(tasks(profile, profile), framing), single(framing, profile))
+            mixed = suite_prompts_sha256(tasks("core-v1", "core-usd-v1"), framing)
+            self.assertEqual(mixed, suite_prompts_sha256(tasks("core-usd-v1", "core-v1", "core-v1"), framing))
+            self.assertNotIn(mixed, (single(framing, "core-v1"), single(framing, "core-usd-v1")))
+            self.assertNotEqual(mixed, suite_prompts_sha256(tasks("core-v1", "connected-usd-v1"), framing))
+            # Profiles that state the same prompt fingerprint that one prompt.
+            self.assertEqual(suite_prompts_sha256(tasks("connected-usd-v1", "core-usd-v1"), framing),
+                             single(framing, "core-usd-v1"))
+        with self.assertRaises(ValueError):
+            prompts_sha256("neutral", [])
+
+    def test_gauntlet_prompt_hash_covers_its_mixed_profiles(self):
+        import hashlib
+        from harness.pilot import suite_prompts_sha256
+        from harness.tasks import suite_tasks
+        tasks = suite_tasks("gauntlet")
+        self.assertEqual({t.world["tool_profile"] for t in tasks}, {"connected-usd-v1", "core-usd-v1"})
+        self.assertEqual(suite_prompts_sha256(tasks, "neutral"),
+                         hashlib.sha256(system_prompt("neutral", "connected-usd-v1").encode()).hexdigest())
+
+    def test_gauntlet_scheduling_zones_are_distinct(self):
+        from harness.generation import families_gauntlet as g
+        zones = (g.USER_ZONE, g.LEAD_ZONE, g.CLIENT_ZONE)
+        self.assertEqual(len(set(zones)), 3)
+        self.assertEqual(set(g.HOURS), set(zones))
+        g._require_distinct_zones(*zones)
+        with self.assertRaises(ValueError):
+            g._require_distinct_zones(g.USER_ZONE, g.LEAD_ZONE, g.USER_ZONE)

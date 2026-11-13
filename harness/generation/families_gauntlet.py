@@ -1828,6 +1828,16 @@ def _oracle_deadline(instance):
 # --------------------------------------------------------------------------- #
 
 USER_ZONE, LEAD_ZONE, CLIENT_ZONE = "America/Chicago", "Europe/London", "America/New_York"
+
+
+def _require_distinct_zones(*zones):
+    """HOURS and the per-zone busy maps are keyed by zone name, so two participants
+    sharing a zone would silently merge their working hours and busy blocks."""
+    if len(set(zones)) != len(zones):
+        raise ValueError(f"precedence scheduling needs distinct participant zones, got {zones}")
+
+
+_require_distinct_zones(USER_ZONE, LEAD_ZONE, CLIENT_ZONE)
 HOURS = {USER_ZONE: ("10:00", "22:30"), LEAD_ZONE: ("08:30", "17:30"), CLIENT_ZONE: ("08:00", "16:30")}
 GAP = 60
 _BUSY = re.compile(r"(\d{4}-\d{2}-\d{2}) (\d\d:\d\d)-(\d\d:\d\d)")

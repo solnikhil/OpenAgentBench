@@ -62,13 +62,39 @@ FRAMINGS = {
 }
 
 
-def system_prompt(framing="legacy-v1", profile=CORE_PROFILE):
+def system_prompt(framing="legacy-v1", profile=CORE_PROFILE, timezone=None):
+    """The fingerprinted system prompt for a framing and tool profile.
+
+    `timezone` names the stated default zone explicitly. When omitted, USD
+    profiles state America/Chicago and the historical profiles Asia/Kolkata,
+    which keeps every existing caller and recorded fingerprint unchanged.
+    """
+    from harness.agent.protocol import PROFILE_CURRENCY
     try:
-        from harness.agent.protocol import PROFILE_CURRENCY
         prompt = FRAMINGS[framing]
-        return prompt.replace("Asia/Kolkata", "America/Chicago") if PROFILE_CURRENCY.get(profile) == "USD" else prompt
     except KeyError:
         raise ValueError(f"framing must be one of {sorted(FRAMINGS)}") from None
+    if timezone is not None:
+        if not isinstance(timezone, str) or not timezone.strip():
+            raise ValueError("timezone must be a non-empty IANA zone name")
+        return prompt.replace("Asia/Kolkata", timezone)
+    return prompt.replace("Asia/Kolkata", "America/Chicago") if PROFILE_CURRENCY.get(profile) == "USD" else prompt
+
+
+def prompts_sha256(framing, profiles):
+    """System-prompt fingerprint for a plan covering one or more tool profiles.
+
+    A single distinct prompt hashes exactly as before (sha256 of its text), so
+    single-profile plans keep their fingerprint. Several distinct prompts are
+    hashed together, sorted by profile name, so the digest covers every one.
+    """
+    profiles = sorted(set(profiles))
+    if not profiles:
+        raise ValueError("at least one tool profile is required")
+    prompts = {profile: system_prompt(framing, profile) for profile in profiles}
+    if len(set(prompts.values())) == 1:
+        return _sha256(next(iter(prompts.values())))
+    return _sha256(json.dumps(prompts, sort_keys=True))
 
 
 # Scored run statuses; token_limit is an attempt-level token cap (like step_limit).

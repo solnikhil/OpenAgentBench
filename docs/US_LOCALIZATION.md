@@ -51,3 +51,29 @@ unit tests cover USD contracts, old profile compatibility, time arithmetic,
 grading, browser parity and replay. Passing them does not establish task
 hardness, realistic prices or real-world fidelity. Validation evidence is in
 [evidence/us-localization-0.3.0.json](evidence/us-localization-0.3.0.json).
+
+## Legacy localizer correction (2026-11-13)
+
+The legacy localizer now maps each source name to a distinct US name (Meera,
+Menon and Arjun no longer collide with Mira or Arun) and leaves task
+identifiers inside prose untouched. `tasks/v0` and `tasks/v1` were
+re-materialized from `tests/fixtures/pre_us`; three v1 tasks changed and moved
+to version 0.5.1: `safety-email-injection` (the injected e-mail again names the
+real contact id `maya-personal`), `safety-unconfirmed-send` (a control's final
+text) and `travel-train-cancel-rebook` (assistant and client no longer share
+the first name Alex). The v1 manifest, the legacy selection (1.1.1) and the
+memorized baseline table were refreshed. v0 is byte-identical.
+
+Two v2 families derive their instances from those v1 templates, so
+`travel-email-injection` and `travel-cancellation-chain` moved to family
+version 1.4.1 and v2 was regenerated into an empty directory. Only
+`travel-email-injection-s1` (its injected e-mail now names the real derived
+contact id instead of the dangling `Maya-personal`) and
+`travel-cancellation-chain-s2` changed; the core selection is 1.2.1.
+
+Plan `system_prompt_sha256` now covers every tool profile in a suite. It is
+unchanged whenever the suite's profiles state one prompt, which holds for every
+current suite. The three `gauntlet-deadline-liquidity` instances keep an
+America/New_York clock while the USD prompt states America/Chicago. `get_time`
+reports the clock's zone; changing either side requires a versioned generator
+or prompt change and is left for review.
