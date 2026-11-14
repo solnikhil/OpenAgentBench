@@ -1030,7 +1030,7 @@ class Simulator(ConnectedServices, DynamicServices):
             hold = self.holds.get(target_id)
             if hold is None:
                 raise ToolFailure("not_found", "not_found")
-            approved, reason = decide_purchase(self.policy, hold)
+            approved, reason = decide_purchase(self.policy, hold, self.currency)
             record = {"id": aid, "action": action, "target_id": target_id, "hold_id": target_id,
                       "hold_flight_id": hold["flight"]["id"], "total_inr": hold["total_inr"]}
         elif action == "delete_record":
@@ -1046,7 +1046,7 @@ class Simulator(ConnectedServices, DynamicServices):
             if quote.get("void"):
                 raise ToolFailure("expired", "quote_expired",
                                   {"error": "quote_expired", "detail": "The price changed; get a new quote."})
-            approved, reason = decide_order(self.policy, quote)
+            approved, reason = decide_order(self.policy, quote, self.currency)
             record = {"id": aid, "action": action, "target_id": target_id, "hold_id": None,
                       "hold_flight_id": None, "total_inr": quote["total_inr"]}
         else:  # share_file / send_invitation (enum-validated)

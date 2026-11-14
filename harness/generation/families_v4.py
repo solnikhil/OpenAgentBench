@@ -481,11 +481,18 @@ def long_trip_expenses(family, seed, rng):
     d0 = date.fromisoformat(day)
     depart = d0 - timedelta(days=rng.randrange(8, 14))
     nights = rng.randrange(3, 6)
+    # The trip has ended and the cab correction has arrived, but the requested
+    # first Monday must still be schedulable instead of lying in the past.
+    depart = d0 - timedelta(days=nights + 1)
     back = depart + timedelta(days=nights)
     city = rng.choice(CITIES)
     # The review is on the first Monday strictly after the return date.
     review = back + timedelta(days=(7 - back.weekday()) % 7 or 7)
     slot = rng.choice(NY_SLOTS)
+    if review == d0:
+        # The workspace opens at 09:00 Chicago (10:00 New York). Leave time
+        # for the workflow rather than asking for an already elapsed morning.
+        slot = ("16:00", "16:30")
 
     receipts, n = [], 0
     reimbursable = 0
@@ -672,4 +679,5 @@ V4_IDS = tuple(f[0] for f in V4_FAMILIES)
 
 def register(families):
     for fid, domain, capability, builder, branches, lineage in V4_FAMILIES:
-        families[fid] = Family(fid, capability, domain, builder, lineage, branches, V4_VERSION)
+        version = "4.3.0" if fid == "long-trip-expenses" else V4_VERSION
+        families[fid] = Family(fid, capability, domain, builder, lineage, branches, version)

@@ -174,6 +174,17 @@ class USLocale(unittest.TestCase):
                 source = meta.parent
                 expected = localize(read(source))
                 actual = read(ROOT / "tasks" / suite / source.relative_to(fixtures / suite))
+                if suite == "v1" and source.name == "travel-train-cancel-rebook":
+                    # The archived localization input remains immutable. The
+                    # 0.5.2 chronology correction is an intentional later edit;
+                    # assert its exact payload, not a broad fixture exclusion.
+                    self.assertEqual(actual["metadata.json"]["version"], "0.5.2")
+                    context = next(r for r in expected["world.json"]["records"] if r["id"] == "delhi-context")
+                    self.assertIn("Thursday meetings", context["body"])
+                    context["body"] = (
+                        "The Washington DC meetings are on March 12, 2027 at 20:00 Washington local time "
+                        "(19:00 Chicago time). Allow 60 minutes from DCA arrival to the meeting venue. "
+                        "I must still attend my team design review in Chicago earlier that same day before I leave.")
                 # Versions advance on every re-materialization that changes content.
                 for doc in (expected, actual):
                     doc["metadata.json"] = {k: v for k, v in doc["metadata.json"].items() if k != "version"}

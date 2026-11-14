@@ -30,3 +30,5 @@ gauntlet review reports document particular milestones; consult current status
 before treating them as release claims.
 
 - [US localization and compatibility](US_LOCALIZATION.md): current fixture units, profiles and historical results.
+- [November harness audit corrections](HARNESS_AUDIT_2026_11.md): clarification safety,
+  optional approvals, fixture chronology, versioned tasks and historical score provenance.

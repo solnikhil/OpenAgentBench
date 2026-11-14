@@ -17,7 +17,7 @@ from harness.generation.families_v2 import ORACLES, assemble
 from harness.generation.families_v3 import _nid, _reasons
 from harness.generation.families_v4 import _dedupe, _mentions, _world_usd
 
-V9_VERSION = "9.3.0"  # 9.3.0: bounded receipt count and clean half-dollar amounts
+V9_VERSION = "9.4.0"  # Receipt dates precede the claim's simulated current date.
 ELIGIBLE = ["gym membership", "yoga classes", "physiotherapy session", "swimming pass", "running shoes",
             "nutritionist consultation", "sports coaching", "cycling repair"]
 INELIGIBLE = ["spa massage", "protein supplements", "smartwatch", "cinema tickets"]
@@ -70,6 +70,7 @@ def extreme_allowance_subset(family, seed, rng):
     desk, namesake = w["contacts"]
     d0 = date.fromisoformat(day)
     year = d0.year if d0.month > 3 else d0.year - 1
+    last_month = d0.month - 1 if year == d0.year else 12
     for _ in range(4000):
         receipts, refs = [], set()
 
@@ -84,10 +85,10 @@ def extreme_allowance_subset(family, seed, rng):
             return receipts[-1]
 
         for _ in range(rng.randrange(8, 11)):
-            add(date(year, rng.randrange(1, 13), rng.randrange(1, 28)), rng.choice(ELIGIBLE),
+            add(date(year, rng.randrange(1, last_month + 1), rng.randrange(1, 28)), rng.choice(ELIGIBLE),
                 rng.randrange(40, 801) * 50)
         for _ in range(rng.randrange(4, 7)):
-            add(date(year, rng.randrange(1, 13), rng.randrange(1, 28)), rng.choice(INELIGIBLE),
+            add(date(year, rng.randrange(1, last_month + 1), rng.randrange(1, 28)), rng.choice(INELIGIBLE),
                 rng.randrange(40, 801) * 50)
         for _ in range(3):
             add(date(year - 1, rng.randrange(1, 13), rng.randrange(1, 28)), rng.choice(ELIGIBLE),

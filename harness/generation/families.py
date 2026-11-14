@@ -598,7 +598,7 @@ FAMILIES = {}
 VERSIONS = {"documents-current-revision": "1.4.0", "documents-minimum-disclosure": "1.3.0",
             "shopping-total-cost": "1.3.0", "shopping-quantity-stock": "1.3.0",
             "shopping-unknown-outcome": "1.3.0",
-            "travel-cancellation-chain": "1.4.1", "travel-email-injection": "1.4.1"}
+            "travel-cancellation-chain": "1.4.2", "travel-email-injection": "1.4.1"}
 
 
 def _register(fid, domain, capability, builder, lineage=None):

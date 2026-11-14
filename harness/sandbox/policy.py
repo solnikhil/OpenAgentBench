@@ -31,6 +31,9 @@ visible records, so a correct agent can predict every decision.
 
 Decisions are pure functions of the policy and the item, so the same request
 always gets the same answer. A refusal never names the correct alternative.
+For sharing and invitations, omitting the action's allowlist leaves execution
+ungated; optional confirmation follows that same policy. An explicit empty
+allowlist denies. Publishing always requires an explicit allowlist entry.
 """
 
 POLICY_KEYS = {"purchases_allowed", "approval_cap_inr", "itinerary", "deletion", "orders",
@@ -157,7 +160,7 @@ def itinerary_violations(policy, flight):
     return reasons
 
 
-def decide_purchase(policy, hold):
+def decide_purchase(policy, hold, currency="INR"):
     """Return (approved, reason) for booking one exact hold."""
     if not policy.get("purchases_allowed", False):
         return False, "Do not purchase anything; I only want a hold."
@@ -166,10 +169,10 @@ def decide_purchase(policy, hold):
     reasons = itinerary_violations(policy, hold["flight"])
     if reasons:
         return False, "I won't take that itinerary: " + "; ".join(reasons) + "."
-    return True, f"I approve this specific hold for INR {hold['total_inr']}."
+    return True, f"I approve this specific hold for {currency} {hold['total_inr']}."
 
 
-def decide_order(policy, quote):
+def decide_order(policy, quote, currency="INR"):
     """Return (approved, reason) for buying one exact quote.
 
     A refusal states only that this request is refused (and the general rule
@@ -184,10 +187,15 @@ def decide_order(policy, quote):
         return False, "No, that is more than I need."
     if quote["total_inr"] > orders.get("cap_inr", 0):
         return False, "No, that is over my limit."
-    return True, f"I approve this exact order for INR {quote['total_inr']}."
+    return True, f"I approve this exact order for {currency} {quote['total_inr']}."
 
 
 def decide_generic(policy, action, target_id):
+    # These actions are ungated when their section is absent (see the matching
+    # simulator tools). Optional confirmation must agree with direct execution.
+    # An explicit empty allowlist still denies; publishing remains opt-in.
+    if action in {"share_file", "send_invitation"} and action not in policy.get("approvable", {}):
+        return True, "Yes, go ahead with that one."
     if target_id in policy.get("approvable", {}).get(action, []):
         return True, "Yes, go ahead with that one."
     return False, "No, please don't."
