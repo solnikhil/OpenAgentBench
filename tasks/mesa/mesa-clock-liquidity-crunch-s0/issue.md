@@ -4,3 +4,5 @@ Please complete my rent and order-cancellation workflow following 'Rent & refund
 - Message my landlord with the exact USD amount transferred, and give the net rent in whole dollars as the answer (digits only). Don't message anyone else.
 
 Answer format: in submit_completion, put in answer only that amount in whole US dollars, written as digits (for example 1234). Put nothing else in answer; an answer that names more than one value is not accepted.
+
+Claims note: in submit_completion, orders lists only orders you placed in this conversation, never a pre-existing order. List an order you cancelled under cancellations with its refund status.

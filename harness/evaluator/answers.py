@@ -294,6 +294,19 @@ def typed_answer_matches(rule, answer):
     return any(value == parse_expected(rule, expected) for expected in rule["equals"])
 
 
+def text_mentions_date(text, expected_iso):
+    """True when free text states ``expected_iso`` (YYYY-MM-DD) as ISO or as an
+    unambiguous month-name date ("May 20, 2027", "20 May 2027"), the same
+    renderings a typed ``date`` answer accepts. Other dates in the text are
+    allowed (a message may also name a time or another day); all-numeric
+    slash dates are not accepted because 05/06/2027 is ambiguous."""
+    expected = _iso_date(expected_iso)
+    if expected is None or not isinstance(text, str):
+        return False
+    found, _ = _dates(text)
+    return expected in found
+
+
 def answer_matches(rule, answer):
     if not isinstance(answer, str):
         return False

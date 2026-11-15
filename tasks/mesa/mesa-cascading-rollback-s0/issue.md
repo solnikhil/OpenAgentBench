@@ -4,3 +4,5 @@ Please handle our Summit changes end-to-end using my 'Summit logistics & card ru
 3. Message my ops coordinator once with the net booth deposit paid (written as USD followed by the amount) and whether the refund on the cancelled pass is 'pending' or 'settled'. Don't message anyone else.
 
 Calendar note: buying a ticket adds it to my calendar automatically. You may list that calendar entry under events in submit_completion, but you do not have to.
+
+Claims note: in submit_completion, orders lists only orders you placed in this conversation, never a pre-existing order. List an order you cancelled under cancellations with its refund status.

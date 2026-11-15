@@ -440,7 +440,8 @@ ARTIFACTS = {
     # dynamic-v1 additions (docs/DYNAMICS.md). Every earlier file stays valid.
     # task-checks 5: typed completion_answer (answer_type, unit, places, options,
     # length) and completion_valid optional_claims (audit 2026-11-14).
-    "task-metadata": (metadata_schema, "1"), "task-world": (world_schema, "4"), "task-checks": (checks_schema, "5"),
+    # task-checks 6: field_contains value_type "date" (failure review 2026-11-15).
+    "task-metadata": (metadata_schema, "1"), "task-world": (world_schema, "4"), "task-checks": (checks_schema, "6"),
     "task-reference": (reference_schema, "1"), "task-controls": (controls_schema, "2"),
     "task-sessions": (sessions_schema, "2"), "suite-manifest": (manifest_schema, "1"),
     "pricing": (pricing_schema, "2"), "budget": (budget_schema, "1"), "plan-spec": (plan_spec_schema, "2"),

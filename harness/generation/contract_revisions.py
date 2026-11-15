@@ -21,7 +21,24 @@ here are untouched.
 3. Shop-created ticket events (F7). ``mesa-cascading-rollback`` opts into
    ``optional_claims: ["checkout_events"]`` and its request says so: the
    calendar entry the shop adds for a ticket may be listed but need not be.
+
+Second revision, from the 2026-11-15 Terra failure review
+(docs/audits/2026-11-15-failure-review.md); each family below gets one more
+minor version, construction still unchanged:
+
+4. Message dates (R1). ``procurement-launch`` and ``procurement-launch-recovery``
+   required each delivery notice to contain the literal ``YYYY-MM-DD`` text,
+   but the request never states a format, so "May 20, 2027" failed. Their
+   ``date-N`` rules now carry ``value_type: "date"`` (any ISO or month-name
+   rendering of that date passes; a different date still fails). The request
+   is unchanged.
+5. Cancelled pre-existing orders (R2). ``mesa-clock-liquidity-crunch`` and
+   ``mesa-cascading-rollback`` cancel an order the user already had but, unlike
+   the gauntlet and v3 requests, never said how to claim it. They now state the
+   same contract (orders lists only orders placed in this conversation; a
+   cancelled one goes under cancellations). Grading is unchanged.
 """
+import re
 from dataclasses import replace
 
 INT_USD = {"answer_type": "integer", "unit": "usd"}
@@ -205,5 +222,44 @@ def apply(families):
                 _ticket_events(instance)
             return instance
 
+        families[fid] = replace(family, builder=build, version=_bump(family.version),
+                                seed_version=family.construction_version)
+    _apply_second_revision(families)
+
+
+DATE_MESSAGE_FAMILIES = ("procurement-launch", "procurement-launch-recovery")
+ORDER_CLAIM_FAMILIES = ("mesa-clock-liquidity-crunch", "mesa-cascading-rollback")
+ORDER_CLAIM_SENTENCE = ("\n\nClaims note: in submit_completion, orders lists only orders you placed in this "
+                        "conversation, never a pre-existing order. List an order you cancelled under "
+                        "cancellations with its refund status.")
+_DATE_RULE = re.compile(r"^date-[0-9]+$")
+
+
+def _typed_message_dates(instance):
+    rules = [r for r in _walk(instance.checks["rules"])
+             if r.get("rule") == "field_contains" and _DATE_RULE.match(str(r.get("id")))]
+    if not rules:
+        raise ValueError("no date-N field_contains rule to type")
+    for rule in rules:
+        rule.pop("whole_word", None)
+        rule["value_type"] = "date"
+
+
+def _apply_second_revision(families):
+    for fid in (*DATE_MESSAGE_FAMILIES, *ORDER_CLAIM_FAMILIES):
+        if fid not in families:
+            raise KeyError(f"contract revision names unknown family {fid}")
+        family = families[fid]
+        original = family.builder
+
+        def build(family, seed, rng, original=original, fid=fid):
+            instance = original(family, seed, rng)
+            if fid in DATE_MESSAGE_FAMILIES:
+                _typed_message_dates(instance)
+            else:
+                _last_issue(instance, ORDER_CLAIM_SENTENCE)
+            return instance
+
+        # seed_version is already pinned by the first revision; keep it.
         families[fid] = replace(family, builder=build, version=_bump(family.version),
                                 seed_version=family.construction_version)

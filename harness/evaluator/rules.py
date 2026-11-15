@@ -18,8 +18,8 @@ import unicodedata
 from copy import deepcopy
 
 from harness.agent.protocol import ALL_TOOLS
-from harness.evaluator.answers import (ANSWER_RULE_KEYS, AnswerDefinitionError, answer_matches,
-                                       validate_answer_rule)
+from harness.evaluator.answers import (ANSWER_RULE_KEYS, AnswerDefinitionError, _iso_date, answer_matches,
+                                       text_mentions_date, validate_answer_rule)
 from harness.evaluator.completion import completion_problems
 import base64
 import binascii
@@ -79,7 +79,7 @@ SCHEMA = {
     "exists": ({"collection"}, {"where"}),
     "not_exists": ({"collection"}, {"where"}),
     "field_equals": ({"collection", "field", "value"}, {"where"}),
-    "field_contains": ({"collection", "field", "value"}, {"where", "whole_word"}),
+    "field_contains": ({"collection", "field", "value"}, {"where", "whole_word", "value_type"}),
     "field_compare": ({"path", "op", "value"}, set()),
     "matches_ref": ({"left", "right"}, set()),
     "unchanged": ({"collection"}, {"where", "baseline"}),
@@ -225,6 +225,15 @@ def validate_rule(rule, where="rule"):
     elif kind == "field_contains":
         if not isinstance(rule["value"], str) or not rule["value"]:
             _fail(where, "value must be a non-empty string")
+        if "value_type" in rule:
+            # Opt-in (2026-11-15): "date" matches the value as a date in any accepted
+            # rendering (answers.text_mentions_date) instead of as literal text.
+            if rule["value_type"] != "date":
+                _fail(where, "value_type must be 'date'")
+            if _iso_date(rule["value"]) is None:
+                _fail(where, "a date value must be a valid YYYY-MM-DD date")
+            if "whole_word" in rule:
+                _fail(where, "whole_word does not apply to a date value")
     elif kind == "field_compare":
         match = PATH_RE.match(rule["path"]) if isinstance(rule["path"], str) else None
         if not match:
@@ -636,6 +645,8 @@ def evaluate_rule(rule, state, final_report):
     if kind == "field_contains":
         matched = _select(state, rule["collection"], rule.get("where"))
         field, whole = rule["field"], rule.get("whole_word", True)
+        if rule.get("value_type") == "date":
+            return bool(matched) and all(text_mentions_date(r.get(field), rule["value"]) for r in matched)
         return bool(matched) and all(
             isinstance(r.get(field), str) and _contains(rule["value"], r[field], whole)
             for r in matched)
