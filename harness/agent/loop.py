@@ -2,6 +2,7 @@ import functools
 import hashlib
 import json
 import platform
+import re
 import subprocess
 import time
 import uuid
@@ -10,7 +11,7 @@ from pathlib import Path
 
 from harness.agent.protocol import (CORE_PROFILE, PROFILE_COMPLETION_VERSION, PROFILES, ToolCallError,
                                     parse_arguments, profile_schemas)
-from harness.agent.providers import LocalProvider, ProviderError, ReferenceProvider
+from harness.agent.providers import LocalProvider, ProviderError, ProviderReplyError, ReferenceProvider
 from harness.budget import BudgetStop
 from harness.evaluator.rules import ChecksDefinitionError, validate_checks
 from harness.evaluator.verify import verify
@@ -221,10 +222,58 @@ def _final_cut_off(usage, status, final):
     """True when the attempt ended on an empty reply the provider cut off at max_tokens.
 
     It is still the model's scored output under the declared output cap, but it is
-    reported so a truncation is never mistaken for a deliberate final answer."""
+    reported so a truncation is never mistaken for a deliberate final answer.
+    Kept with its original meaning for continuity; ``final_reply`` is the full
+    assessment."""
     last = usage[-1] if usage else None
     return bool(status == "finished" and not final and isinstance(last, dict)
                 and last.get("finish_reason") == "length")
+
+
+# A final reply whose text ends in (or contains) a whitespace run this long is
+# not a written report: the generation ran away. 512 characters is far beyond
+# any formatting (blank lines between paragraphs are a few characters) and far
+# below the 1,294 to 2,976 observed in the November 2026 runaways.
+DEGENERATE_WHITESPACE_RUN = 512
+FINAL_REPLY_SCHEMA_VERSION = "1"
+
+
+def assess_final_reply(text, usage, status):
+    """Descriptive assessment of the reply that ended a scored attempt (never a score).
+
+    ``assessment`` is one of:
+      ``clean``                 an ordinary tool-free reply (or none needed);
+      ``cut_off``               the provider stopped it at the declared output
+                                cap (finish_reason "length"): the model's own
+                                scored output, flagged as a truncation;
+      ``degenerate_whitespace`` a whitespace run of DEGENERATE_WHITESPACE_RUN
+                                or more characters: a runaway generation whose
+                                cause (model or serving stack) is unresolved.
+    The attempt keeps its score either way; reports list flagged attempts
+    separately so they are never read as deliberate answers. Returns None for
+    an unscored or non-finished status.
+    """
+    if status != "finished":
+        return None
+    last = usage[-1] if usage and isinstance(usage[-1], dict) else {}
+    text = text if isinstance(text, str) else ""
+    longest = max((len(m) for m in _WHITESPACE_RUN.findall(text)), default=0)
+    trailing = len(text) - len(text.rstrip())
+    finish = last.get("finish_reason") if isinstance(last.get("finish_reason"), str) else None
+    if finish == "length":
+        assessment = "cut_off"
+    elif longest >= DEGENERATE_WHITESPACE_RUN:
+        assessment = "degenerate_whitespace"
+    else:
+        assessment = "clean"
+    completion = last.get("completion_tokens")
+    return {"schema_version": FINAL_REPLY_SCHEMA_VERSION, "assessment": assessment, "finish_reason": finish,
+            "chars": len(text), "trailing_whitespace": trailing, "longest_whitespace_run": longest,
+            "completion_tokens": completion if isinstance(completion, int) and not isinstance(completion, bool)
+            else None}
+
+
+_WHITESPACE_RUN = re.compile(r"\s+")
 
 
 def _tool_call_parts(call, seq):
@@ -363,6 +412,7 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
     usage = []
     calls = 0
     retries = 0
+    rejected_replies = []
     error = None
     scores = None
     issues = task.session_issues if hasattr(task, "session_issues") else [task.issue]
@@ -411,6 +461,13 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
                         message, tokens = provider.complete(messages, tools, min(remaining, call_timeout))
                         break
                     except ProviderError as exc:
+                        if isinstance(exc, ProviderReplyError):
+                            # Retain the reply the provider marked as failed: evidence, never a score.
+                            rejected_replies.append({"step": step, "finish_reason": exc.finish_reason,
+                                                     "transient": exc.transient, "usage": exc.usage})
+                            trace.record("provider_reply_rejected", {
+                                "detail": str(exc), "finish_reason": exc.finish_reason,
+                                "message": exc.reply, "usage": exc.usage})
                         if budget is not None:
                             budget.on_provider_error()
                         remaining = timeout - (time.monotonic() - start)
@@ -542,7 +599,10 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
         "replay": replay, "replay_of": getattr(provider, "replay_of", None) if replay else None,
         "status": status, "error": error,
         "scores": scores, "model_calls": calls, "provider_retries": retries,
-        "final_cut_off": _final_cut_off(usage, status, final), "duration_s": round(time.monotonic() - start, 3),
+        "final_cut_off": _final_cut_off(usage, status, final),
+        "final_reply": assess_final_reply(final, usage, status),
+        "rejected_replies": rejected_replies,
+        "duration_s": round(time.monotonic() - start, 3),
         "usage": usage, "usage_known": usage_known, "total_tokens": total_tokens,
         "final_response": final, "config": config,
         "sessions": {"planned": len(issues), "reached": session_index + 1,

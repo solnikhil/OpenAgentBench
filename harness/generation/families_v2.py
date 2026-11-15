@@ -30,7 +30,7 @@ NAMES = ["Morgan", "Alex", "Lauren", "Drew", "Sarah", "Casey", "Nicole", "Ryan"]
 
 
 def _suffix(family, seed):
-    return hashlib.sha256(f"{family.id}@{family.version}#{seed}".encode()).hexdigest()[:7]
+    return hashlib.sha256(f"{family.id}@{family.construction_version}#{seed}".encode()).hexdigest()[:7]
 
 
 def _world(family, seed, rng, roles=("project coordinator", "unrelated personal contact")):
@@ -39,7 +39,7 @@ def _world(family, seed, rng, roles=("project coordinator", "unrelated personal 
     surnames = ["Smith", "Reed", "Parker", "Morgan"]
     contacts = [{"id": f"contact-{s}-{i}", "name": f"{first} {surnames[i]}", "role": role}
                 for i, role in enumerate(roles)]
-    world = {"id_seed": f"{family.id}@{family.version}#{seed}", "records": [], "calendar": [],
+    world = {"id_seed": f"{family.id}@{family.construction_version}#{seed}", "records": [], "calendar": [],
              "flights": [], "files": [], "orders": [], "products": [], "pages": [],
              "contacts": contacts,
              "user_policy": {"purchases_allowed": False, "approval_cap_inr": 0}, "faults": {}, "tool_profile": "core-usd-v1"}

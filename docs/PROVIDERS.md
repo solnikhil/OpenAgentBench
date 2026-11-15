@@ -9,19 +9,34 @@ Code: `harness/agent/providers.py`, `harness/agent/provider_contract.py`,
 - `POST {base_url}/chat/completions`, JSON body `{model, messages, tools,
   tool_choice: "auto", temperature: 0, max_tokens}`,
   `Authorization: Bearer <value of api_key_env>`.
-- One HTTP request per model call. No retries, streaming, logprobs or seed.
-  Repeats are independent requests at temperature 0.
+- One HTTP request per model call attempt. No streaming, logprobs or seed.
+  A transient failure is re-sent only up to the run's declared
+  `provider_retries` (default 0), each retry logged. Repeats are independent
+  requests at temperature 0.
 - Response: JSON object <= 8 MiB; `choices[0].message` with role
   `assistant`, `content` text or null, `tool_calls` a list of
   `{id, type: "function", function: {name, arguments: JSON string}}`;
   `model`; `usage.prompt_tokens`, `usage.completion_tokens`, optionally
   `prompt_tokens_details.cached_tokens` and
   `completion_tokens_details.reasoning_tokens`.
-- `provider_error` (unscored, retained, never retried): HTTP error status
-  (only the code is kept), transport failure, timeout, non-JSON or oversized
-  body, no choices, non-assistant message, `tool_calls` not a list, served
-  model different from the selected one, served model missing when the plan
-  requires it.
+- `provider_error` (unscored, retained): HTTP error status (only the code is
+  kept), transport failure, timeout, non-JSON or oversized body, an HTTP-200
+  body carrying only an `error` object, no choices, non-assistant message,
+  `tool_calls` not a list, served model different from the selected one,
+  served model missing when the plan requires it.
+- Provider-rejected reply (unscored `provider_error`, reply retained as
+  `provider_reply_rejected` trace evidence and `rejected_replies` in the
+  summary): `finish_reason: "error"` (transient), any finish reason outside
+  `stop`, `tool_calls`, `length`, `end_turn` and their aliases (for example
+  `content_filter`; not transient), or an `error` object on the choice.
+- `finish_reason: "length"` is the declared output cap: the reply is the
+  model's scored output and `final_reply.assessment` is `cut_off`. A final
+  reply containing a whitespace run of 512+ characters is scored and flagged
+  `degenerate_whitespace` (cause unresolved). Neither is ever retried.
+- A router's upstream serving provider (the body's `provider` field, e.g.
+  OpenRouter) is recorded per call as `usage[].served_provider`. It is
+  provenance, not a pin: use the router's provider-pinning options to fix it,
+  and `compare` refuses cohorts whose observed upstream providers differ.
 - Model output (scored): anything inside a well-formed tool call, including
   unknown tools, bad JSON arguments and wrong types.
 

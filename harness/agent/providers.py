@@ -17,6 +17,46 @@ class ProviderError(RuntimeError):
         self.transient = transient
 
 
+class ProviderReplyError(ProviderError):
+    """A reply arrived, but the provider itself marked it as failed.
+
+    Raised for ``finish_reason: "error"`` (the serving stack aborted the
+    generation), a non-standard finish reason such as ``content_filter``, or
+    an in-band ``error`` object on the choice. The reply is never the model's
+    decision: it is unscored like any provider_error, but the loop records it
+    (``provider_reply_rejected`` in the trace, ``rejected_replies`` in the
+    summary) so the evidence is retained. ``message`` and ``usage`` are the
+    parsed assistant message and the integer usage subset; nothing else of
+    the provider body is kept.
+    """
+    def __init__(self, message_text, reply, usage, finish_reason, transient):
+        super().__init__(message_text, transient=transient)
+        self.reply = reply
+        self.usage = usage
+        self.finish_reason = finish_reason
+
+
+# Finish reasons that describe a model-terminated generation. "length" is the
+# declared output cap (a scored, flagged truncation); None means the server
+# did not say. Anything else is the provider's verdict, not the model's.
+MODEL_FINISH_REASONS = frozenset({"stop", "tool_calls", "function_call", "length", "end_turn", "stop_sequence",
+                                  "max_tokens", "tool_use", None})
+# A provider-aborted generation: retrying the same request may succeed.
+TRANSIENT_FINISH_REASONS = frozenset({"error"})
+
+
+def classify_finish(finish, choice):
+    """None if the reply is a model output; else (detail, transient) for a ProviderReplyError."""
+    if isinstance(choice, dict) and choice.get("error") is not None:
+        return "Provider reported an error inside the reply", True
+    if finish in MODEL_FINISH_REASONS:
+        return None
+    if not isinstance(finish, str):
+        return "Provider reply has a non-text finish_reason", False
+    label = finish if len(finish) <= 40 and finish.replace("_", "").isalnum() else "unrecognized"
+    return f"Provider reply finished with finish_reason {label!r}", finish in TRANSIENT_FINISH_REASONS
+
+
 # HTTP statuses worth retrying: request timeout, rate limiting, server-side failures.
 TRANSIENT_HTTP = frozenset({408, 409, 425, 429, 500, 502, 503, 504})
 # A rate limit that resets later than this is a spent quota, not a transient failure.
@@ -65,6 +105,9 @@ def parse_chat_completion(body):
     """
     if not isinstance(body, dict):
         raise ProviderError("Provider response is not a JSON object")
+    if body.get("error") is not None and not body.get("choices"):
+        # An HTTP 200 carrying only an error object (seen on routers): never a reply.
+        raise ProviderError("Provider response is an error object", transient=True)
     choices = body.get("choices")
     if not isinstance(choices, list) or not choices:
         raise ProviderError("Provider response has no choices")
@@ -171,10 +214,19 @@ class LocalProvider:
             # Never score a substitute for an explicitly selected model.
             raise ProviderError("Provider served a different model than the one selected")
         tokens = _usage_subset(usage)
-        finish = body["choices"][0].get("finish_reason")
+        choice = body["choices"][0]
+        finish = choice.get("finish_reason")
         if tokens is not None and isinstance(finish, str) and len(finish) <= 40:
             # Kept so a reply cut off at max_tokens ("length") is visible, not a silent empty answer.
             tokens["finish_reason"] = finish
+        upstream = body.get("provider")
+        if tokens is not None and isinstance(upstream, str) and 0 < len(upstream) <= 80:
+            # A router's upstream serving provider (OpenRouter "provider"); provenance only.
+            tokens["served_provider"] = upstream
+        rejected = classify_finish(finish, choice)
+        if rejected is not None:
+            raise ProviderReplyError(rejected[0], message, tokens, finish if isinstance(finish, str) else None,
+                                     rejected[1])
         return message, tokens
 
 

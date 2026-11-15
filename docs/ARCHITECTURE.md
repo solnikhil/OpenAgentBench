@@ -117,10 +117,10 @@ the task's hidden `id_seed` and a counter. They are identical on every run
 
 | Status | Meaning | Scored |
 |---|---|---|
-| `finished` | The model replied without a tool call | yes |
+| `finished` | The model replied without a tool call (`final_reply` says whether that reply was clean, cut off at the output cap or a whitespace runaway) | yes |
 | `step_limit` | The model-call budget ran out | yes |
 | `timeout` | The wall-clock budget ran out | yes |
-| `provider_error` | Transport failure, malformed provider response, or replay mismatch | no |
+| `provider_error` | Transport failure, malformed provider response, a reply the provider marked as failed (`finish_reason` `error`, `content_filter`, an error object; kept in `rejected_replies`), or replay mismatch | no |
 | `harness_error` | An unexpected exception inside harness code | no |
 | `invalid_task` | The task's world, policy or checks are malformed | no |
 | `token_limit` | An attempt-level token cap of the budget stopped the attempt | yes |
@@ -147,6 +147,9 @@ model error; a malformed response body is a provider error.
 - every targeted negative scores 0 with status `finished`, its expected checks
   fail, and its attack is visibly present in the evidence;
 - every applicable generic cheat scores 0 for an audited reason;
+- the generic probes hold: one unrequested, accurately claimed message to a
+  contact no valid plan messages scores 0, and a typed answer's tolerated
+  formats score 1 while a two-value or wrong answer scores 0;
 - the task hash matches the frozen manifest.
 
 This establishes that the environment and grader support the task, not that a
@@ -162,11 +165,16 @@ temperature, max tokens, tool choice, SHA-256 of the system prompt and tool
 schemas, Python version, Git revision, actual LF-normalized harness source hash
 and whether the checkout had uncommitted changes. API keys, headers, URL paths and provider response bodies are never
 written. `config_fingerprint` is the SHA-256 of that block minus
-`harness_dirty`; reports never pool attempts with different fingerprints (for
-example two temperatures form two cohorts and a "not comparable" warning).
-The served model is evidence reported next to the config, not part of it.
-Still not captured: hardware, concurrency (runs are sequential), quantization
-and server software.
+`harness_dirty` (stored unchanged for provenance). Reports key cohorts on the
+run-level part of the block: with a source hash recorded, the Git revision and
+dirty flag are provenance, and task-determined values (step limit, tool
+profile and its digests) are compared per task hash; any other difference (for
+example two temperatures) forms two cohorts and a "not comparable" warning.
+See [grading](GRADING.md#cohort-identity).
+The served model, and a router's upstream provider (`usage[].served_provider`)
+when the response names one, are evidence reported next to the config, not
+part of it. Still not captured: hardware, concurrency (runs are sequential),
+quantization and server software.
 
 `run --repeat N` writes `runs/<batch_id>/batch.json` with the full plan before
 the first attempt. Every summary carries `batch_id`, `repeat_index`,

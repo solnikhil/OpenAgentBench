@@ -39,6 +39,16 @@
                 "integer-usd"
               ]
             },
+            "answer_type": {
+              "enum": [
+                "integer",
+                "decimal",
+                "date",
+                "integer_list",
+                "identifier",
+                "label"
+              ]
+            },
             "dimension": {
               "enum": [
                 "recovery"
@@ -54,8 +64,30 @@
               "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
               "type": "string"
             },
+            "length": {
+              "minimum": 2,
+              "type": "integer"
+            },
+            "options": {
+              "items": {
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            "places": {
+              "maximum": 6,
+              "minimum": 1,
+              "type": "integer"
+            },
             "rule": {
               "const": "completion_answer"
+            },
+            "unit": {
+              "enum": [
+                "usd"
+              ]
             }
           },
           "required": [
@@ -122,6 +154,16 @@
             "id": {
               "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
               "type": "string"
+            },
+            "optional_claims": {
+              "items": {
+                "enum": [
+                  "checkout_events"
+                ]
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
             },
             "rule": {
               "const": "completion_valid"
@@ -658,7 +700,7 @@
       "type": "object"
     }
   },
-  "$id": "https://openagentbench.example/schemas/task-checks-v4.json",
+  "$id": "https://openagentbench.example/schemas/task-checks-v5.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -681,5 +723,5 @@
   ],
   "title": "OpenAgentBench task-checks",
   "type": "object",
-  "x-version": "4"
+  "x-version": "5"
 }

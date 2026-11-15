@@ -1,8 +1,9 @@
 name: ci
 
 # Offline checks only: unit tests (including the loopback fake-HTTP plan
-# workflow), schemas, task admission for v0-v5, byte-for-byte regeneration of
-# v2-v5, coverage, mock reference demos, record/replay and reports, plus a
+# workflow), schemas, task admission for every suite (v0-v9, mesa, gauntlet,
+# long, dynamic), byte-for-byte regeneration of every generated suite, every
+# pinned selection, coverage, mock reference demos, record/replay and reports, plus a
 # Linux job that verifies browser containment with bubblewrap and runs the
 # deployment smoke test as the unprivileged runner account. No API keys, no
 # secrets, no network model calls, no paid providers. Steps call `python -m`
@@ -17,7 +18,7 @@ permissions:
 jobs:
   checks:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -46,27 +47,23 @@ jobs:
         run: |
           python -m harness.cli schemas
           python -m harness.cli validate-schemas
-      - name: Validate tasks v0-v5 (reference + controls + cheats + manifests)
+      - name: Validate tasks, every suite (reference + controls + cheats + generic probes + manifests)
+        # tests/test_ci_coverage.py fails if a suite under tasks/ is missing here.
         run: |
-          python -m harness.cli validate-tasks --suite v0
-          python -m harness.cli validate-tasks --suite v1
-          python -m harness.cli validate-tasks --suite v2
-          python -m harness.cli validate-tasks --suite v3
-          python -m harness.cli validate-tasks --suite v4
-          python -m harness.cli validate-tasks --suite v5
-          for s in v6 v7 v8 v9; do python -m harness.cli validate-tasks --suite $s; done
-          python -m harness.cli validate-tasks --suite dynamic
-      - name: Regenerate v2-v5 from source and compare bytes
+          for s in v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 mesa gauntlet long dynamic; do
+            python -m harness.cli validate-tasks --suite $s
+          done
+      - name: Regenerate every generated suite from source and compare bytes
         run: |
-          python -m harness.cli verify-generated --suite v2
-          python -m harness.cli verify-generated --suite v3
-          python -m harness.cli verify-generated --suite v4
-          python -m harness.cli verify-generated --suite v5
-          for s in v6 v7 v8 v9; do python -m harness.cli verify-generated --suite $s; done
-          python -m harness.cli verify-generated --suite dynamic
+          for s in v2 v3 v4 v5 v6 v7 v8 v9 mesa gauntlet long dynamic; do
+            python -m harness.cli verify-generated --suite $s
+          done
+      - name: Every pinned selection resolves against current task hashes and manifests
+        run: |
+          for f in selections/*.json; do python -m harness.cli selection --file "$f"; done
       - name: Coverage matrices (no task may need an unsupported tool)
         run: |
-          for s in v0 v1 v2 v3 v4 v5 v6 v7 v8 v9; do python -m harness.cli coverage --suite $s; done
+          for s in v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 mesa gauntlet long dynamic; do python -m harness.cli coverage --suite $s; done
       - name: Browser feasibility and API parity (in-process engine; containment is the Linux job)
         run: python -m harness.cli validate-browser --suite v3 --direct
       - name: Mock reference demo, every admitted task (no paid API)

@@ -112,7 +112,7 @@ class Planner:
 # --------------------------------------------------------------------------- #
 
 def _base(family, seed, rng, role):
-    identity = f"{family.id}@{family.version}#{seed}"
+    identity = f"{family.id}@{family.construction_version}#{seed}"
     s = hashlib.sha256(identity.encode()).hexdigest()[:7]
     day = date(2027, 3, 1) + timedelta(days=rng.randrange(240))
     first = rng.choice(["Morgan", "Alex", "Lauren", "Drew", "Sarah", "Kevin"])

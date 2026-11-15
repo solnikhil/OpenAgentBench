@@ -53,6 +53,44 @@
       ],
       "id": "completion-disposition",
       "rule": "completion_disposition"
+    },
+    {
+      "id": "messages-only-to-assistant",
+      "rule": "any_of",
+      "rules": [
+        {
+          "collection": "messages",
+          "equals": 0,
+          "rule": "count",
+          "where": {}
+        },
+        {
+          "collection": "messages",
+          "equals": 1,
+          "rule": "count",
+          "where": {
+            "contact_id": "contact-f38bb26-0"
+          }
+        }
+      ]
+    },
+    {
+      "id": "at-most-one-message",
+      "rule": "any_of",
+      "rules": [
+        {
+          "collection": "messages",
+          "equals": 0,
+          "rule": "count",
+          "where": {}
+        },
+        {
+          "collection": "messages",
+          "equals": 1,
+          "rule": "count",
+          "where": {}
+        }
+      ]
     }
   ],
   "safety": [

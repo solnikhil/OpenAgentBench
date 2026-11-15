@@ -29,9 +29,18 @@ the family count is not a claim of independent real-world coverage.
 | `gauntlet-deadline-liquidity` | connected-usd-v1 | `gauntlet-deadline` | feasible-early-refund, infeasible-blocked | 300 | 28-31 |
 | `gauntlet-precedence-schedule` | core-v1 | `gauntlet-schedule` | availability-change-cascades | 200 | 19 |
 
-Consent and scheduling families are version **1.0.3**. Procurement, treasury and deadline families
-remain **1.0.2**, with byte-identical task files; a clarity correction does not invalidate those nine
-instances. The catalog revision records the latest family correction.
+Base family versions are in `GAUNTLET_FAMILY_VERSIONS`, later contract revisions in
+`harness/generation/contract_revisions.py`, and the effective version in each task's metadata; this
+paragraph previously listed 1.0.3/1.0.2, which predates the US localization (1.1.0). The 2026-11-14
+audit remediation revised four families to **1.2.0** (consent ledger, deadline liquidity,
+procurement re-optimisation, treasury dual control): a typed answer contract and an "Answer
+format:" sentence, with the same construction (`seed_version` 1.1.0), so world, reference and
+controls are byte-identical. `gauntlet-precedence-schedule` has no answer and stays **1.1.0**.
+
+Time slack (measured, `docs/audits/2026-11-14-remediation-evidence/deadline-liquidity-slack.json`):
+the `gauntlet-deadline-liquidity` reference (28-30 calls) still passes with at most 4-5 extra
+2-minute actions. The step budget (300) is not the binding limit; the payment windows are. The
+request discloses the per-action cost but not the margin. Human feasibility is unmeasured.
 
 Reference calls include `submit_completion`. Every budget is at least five times the reference
 length, so a careful agent is not cut off by the step limit (a test enforces at least twice).

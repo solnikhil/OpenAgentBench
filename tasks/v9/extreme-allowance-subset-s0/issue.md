@@ -3,3 +3,5 @@ Please make my wellness allowance claim for the year (rules in my 'Wellness allo
 - Give that total in US dollars as the answer, with cents (for example 1234.56).
 - Message the benefits desk once with the receipt numbers you are claiming, separated by commas, and the total written as USD followed by the amount with cents. Don't mention receipts you are not claiming.
 Don't message anyone else.
+
+Answer format: in submit_completion, put in answer only that amount in US dollars with cents (for example 1234.56). Put nothing else in answer; an answer that names more than one value is not accepted.

@@ -32,3 +32,6 @@ before treating them as release claims.
 - [US localization and compatibility](US_LOCALIZATION.md): current fixture units, profiles and historical results.
 - [November harness audit corrections](HARNESS_AUDIT_2026_11.md): clarification safety,
   optional approvals, fixture chronology, versioned tasks and historical score provenance.
+- [Suite-validity audit](audits/2026-11-14-suite-validity-review.md) and its
+  [remediation record](audits/2026-11-14-remediation.md): provider-failed and degenerate replies,
+  typed answers, cohort identity, uninvolved recipients, ticket-event claims, harm exposure, CI.

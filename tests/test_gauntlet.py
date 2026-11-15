@@ -63,7 +63,14 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(len(set(lineages)), len(lineages))
         for fid in g.GAUNTLET_IDS:
             family = FAMS[fid]
-            self.assertEqual(family.version, g.GAUNTLET_FAMILY_VERSIONS[fid])
+            # A contract revision (harness/generation/contract_revisions.py) bumps the
+            # version but keeps constructing from the base version.
+            self.assertEqual(family.construction_version, g.GAUNTLET_FAMILY_VERSIONS[fid])
+            from harness.generation.contract_revisions import REVISED
+            if fid in REVISED:
+                self.assertNotEqual(family.version, family.construction_version)
+            else:
+                self.assertEqual(family.version, g.GAUNTLET_FAMILY_VERSIONS[fid])
             self.assertTrue(family.branches)
             self.assertTrue(fid.startswith("gauntlet-"))
 

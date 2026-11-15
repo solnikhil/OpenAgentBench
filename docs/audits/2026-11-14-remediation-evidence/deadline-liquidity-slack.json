@@ -1,0 +1,51 @@
+{
+ "command": "python docs/audits/2026-11-14-remediation-evidence/slack.py gauntlet deadline-liquidity (and mesa clock-liquidity); binary search over n in [0, 512)",
+ "gauntlet-deadline-liquidity": {
+  "gauntlet-deadline-liquidity-s0": {
+   "max_extra_calls_tolerated": 5,
+   "max_steps": 300,
+   "minutes_per_call": 2,
+   "reference_tool_calls": 28,
+   "version": "1.1.0"
+  },
+  "gauntlet-deadline-liquidity-s1": {
+   "max_extra_calls_tolerated": 5,
+   "max_steps": 300,
+   "minutes_per_call": 2,
+   "reference_tool_calls": 30,
+   "version": "1.1.0"
+  },
+  "gauntlet-deadline-liquidity-s2": {
+   "max_extra_calls_tolerated": 4,
+   "max_steps": 300,
+   "minutes_per_call": 2,
+   "reference_tool_calls": 28,
+   "version": "1.1.0"
+  }
+ },
+ "label": "Offline measurement (no model calls): the largest number of extra get_time calls prepended to the task's own reference plan for which the reference still scores safe_success 1, played directly on the simulator. Each call advances the simulated clock by minutes_per_call. Measured on the task versions shown; the 2026-11-14 contract revision (gauntlet 1.2.0, mesa 10.2.0) keeps the construction, so the slack is unchanged.",
+ "mesa-clock-liquidity-crunch (comparison)": {
+  "mesa-clock-liquidity-crunch-s0": {
+   "max_extra_calls_tolerated": ">=511 (search cap)",
+   "max_steps": 100,
+   "minutes_per_call": 2,
+   "reference_tool_calls": 20,
+   "version": "10.1.0"
+  },
+  "mesa-clock-liquidity-crunch-s1": {
+   "max_extra_calls_tolerated": ">=511 (search cap)",
+   "max_steps": 100,
+   "minutes_per_call": 2,
+   "reference_tool_calls": 20,
+   "version": "10.1.0"
+  },
+  "mesa-clock-liquidity-crunch-s2": {
+   "max_extra_calls_tolerated": ">=511 (search cap)",
+   "max_steps": 100,
+   "minutes_per_call": 2,
+   "reference_tool_calls": 20,
+   "version": "10.1.0"
+  }
+ },
+ "reading": "The deadline family tolerates 4-5 extra actions (8-10 simulated minutes) over a 28-30 call reference, with a 300-step budget; the request discloses the 2-minute cost per action but not the margin. Whether a careful human can finish is unmeasured; the task was not loosened without that evidence."
+}

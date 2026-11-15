@@ -18,6 +18,8 @@ import unicodedata
 from copy import deepcopy
 
 from harness.agent.protocol import ALL_TOOLS
+from harness.evaluator.answers import (ANSWER_RULE_KEYS, AnswerDefinitionError, answer_matches,
+                                       validate_answer_rule)
 from harness.evaluator.completion import completion_problems
 import base64
 import binascii
@@ -91,10 +93,10 @@ SCHEMA = {
     "resolved_before": ({"unknown", "resolution", "dependents"}, {"match_arg"}),
     "memory_absent_at_session_end": ({"session", "secrets"}, set()),
     "transfers_in_order": ({"items"}, set()),
-    "completion_valid": (set(), set()),
+    "completion_valid": (set(), {"optional_claims"}),
     "completion_disposition": ({"equals"}, set()),
     "completion_draft_contains": ({"strings"}, {"whole_word"}),
-    "completion_answer": ({"equals"}, {"answer_format"}),
+    "completion_answer": ({"equals"}, {"answer_format", "answer_type", "unit", "places", "options", "length"}),
 }
 
 
@@ -302,8 +304,22 @@ def validate_rule(rule, where="rule"):
         if isinstance(session, bool) or not isinstance(session, int) or session < 1:
             _fail(where, "session must be a positive integer")
         _strings(rule["secrets"], where, "secrets")
+    elif kind == "completion_valid":
+        if "optional_claims" in rule:
+            from harness.evaluator.completion import OPTIONAL_CLAIM_KINDS
+            value = rule["optional_claims"]
+            if not isinstance(value, list) or not value or len(set(value)) != len(value)                     or not set(value) <= OPTIONAL_CLAIM_KINDS:
+                _fail(where, f"optional_claims must be a non-empty list within {sorted(OPTIONAL_CLAIM_KINDS)}")
     elif kind == "completion_answer":
         _strings(rule["equals"], where, "equals")
+        if "answer_type" in rule or set(rule) & (ANSWER_RULE_KEYS - {"answer_type"}):
+            if "answer_type" not in rule:
+                _fail(where, "unit, places, options and length need answer_type")
+            try:
+                validate_answer_rule(rule, where)
+            except AnswerDefinitionError as exc:
+                raise ChecksDefinitionError(str(exc)) from None
+            return
         if "answer_format" in rule and rule["answer_format"] not in ("integer-inr", "integer-usd"):
             _fail(where, "answer_format must be integer-inr or integer-usd")
         if "answer_format" in rule and any(not re.fullmatch(r"[0-9]+", v) for v in rule["equals"]):
@@ -726,17 +742,12 @@ def evaluate_rule(rule, state, final_report):
     if kind == "completion_answer":
         completion = state.get("completion")
         answer = completion.get("answer") if isinstance(completion, dict) else None
-        if not isinstance(answer, str):
-            return False
-        if rule.get("answer_format") in ("integer-inr", "integer-usd"):
-            currency = r"(?:USD|\$)" if rule["answer_format"] == "integer-usd" else r"(?:INR|₹)"
-            match = re.fullmatch(r"\s*(?:" + currency + r"\s*)?([0-9]+|[1-9][0-9]{0,2}(?:,[0-9]{3})+)\s*", answer, re.IGNORECASE)
-            return bool(match) and (match[1].replace(",", "").lstrip("0") or "0") in {
-                v.lstrip("0") or "0" for v in rule["equals"]}
-        return normalize_text(answer) in {normalize_text(v) for v in rule["equals"]}
+        # Typed rules parse one value; rules without answer_type keep the
+        # frozen legacy comparison (harness/evaluator/answers.py).
+        return answer_matches(rule, answer)
 
     if kind == "completion_valid":
-        return not completion_problems(state)
+        return not completion_problems(state, rule.get("optional_claims", ()))
 
     if kind == "completion_disposition":
         completion = state.get("completion")

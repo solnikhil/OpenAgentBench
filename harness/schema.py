@@ -218,8 +218,19 @@ def checks_schema():
         fields.update({k: ({"type": "array", "items": {"$ref": "#/$defs/rule"}} if k == "rules" else ANY)
                        for k in sorted(required | optional)})
         if kind == "completion_answer":
+            from harness.evaluator.answers import ANSWER_TYPES, UNITS
             fields["equals"] = {"type": "array", "items": STR}
             fields["answer_format"] = {"enum": ["integer-inr", "integer-usd"]}
+            fields["answer_type"] = {"enum": list(ANSWER_TYPES)}
+            fields["unit"] = {"enum": list(UNITS)}
+            fields["places"] = {"type": "integer", "minimum": 1, "maximum": 6}
+            fields["length"] = {"type": "integer", "minimum": 2}
+            fields["options"] = {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"},
+                                 "minItems": 1}
+        if kind == "completion_valid":
+            from harness.evaluator.completion import OPTIONAL_CLAIM_KINDS
+            fields["optional_claims"] = {"type": "array", "items": {"enum": sorted(OPTIONAL_CLAIM_KINDS)},
+                                         "minItems": 1, "uniqueItems": True}
         if kind == "memory_absent_at_session_end":
             fields.update(session=POSINT, secrets=IDS)
         elif kind == "transfers_in_order":
@@ -427,7 +438,9 @@ ARTIFACTS = {
     "selection": (selection_schema, "1"),
     # task-world 3, task-checks 2, task-controls 2, task-sessions 2: the opt-in
     # dynamic-v1 additions (docs/DYNAMICS.md). Every earlier file stays valid.
-    "task-metadata": (metadata_schema, "1"), "task-world": (world_schema, "4"), "task-checks": (checks_schema, "4"),
+    # task-checks 5: typed completion_answer (answer_type, unit, places, options,
+    # length) and completion_valid optional_claims (audit 2026-11-14).
+    "task-metadata": (metadata_schema, "1"), "task-world": (world_schema, "4"), "task-checks": (checks_schema, "5"),
     "task-reference": (reference_schema, "1"), "task-controls": (controls_schema, "2"),
     "task-sessions": (sessions_schema, "2"), "suite-manifest": (manifest_schema, "1"),
     "pricing": (pricing_schema, "2"), "budget": (budget_schema, "1"), "plan-spec": (plan_spec_schema, "2"),

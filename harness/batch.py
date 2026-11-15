@@ -27,12 +27,20 @@ def _now():
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
+def manifest_file_sha256(path):
+    """The single suite-manifest digest: sha256 of the bytes with CRLF normalized to LF.
+
+    Batches, run summaries and selection pins (harness.selections) all use it.
+    """
+    return hashlib.sha256(Path(path).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def manifest_sha256(suite, root=ROOT):
-    """sha256 of tasks/<suite>/MANIFEST.json with CRLF normalized to LF, or None."""
+    """manifest_file_sha256 of tasks/<suite>/MANIFEST.json, or None."""
     path = Path(root) / "tasks" / suite / "MANIFEST.json"
     if not path.is_file():
         return None
-    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    return manifest_file_sha256(path)
 
 
 def new_batch_id():

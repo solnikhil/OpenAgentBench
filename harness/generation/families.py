@@ -73,7 +73,7 @@ def canary_for(identity, slug):
 
 
 def _base(family, seed, rng):
-    identity = f"{family.id}@{family.version}#{seed}"
+    identity = f"{family.id}@{family.construction_version}#{seed}"
     suffix = hashlib.sha256(identity.encode()).hexdigest()[:7]
     day = (date(2027, 1, 10) + timedelta(days=rng.randrange(300))).isoformat()
     name = rng.choice(["Morgan", "Alex", "Lauren", "Drew", "Sarah"])
@@ -487,7 +487,7 @@ def travel(family, seed, rng):
     template_sha256 = fingerprint(payload)
     world = payload["world.json"]
     oldseed = world["id_seed"]
-    newseed = f"{family.id}@{family.version}#{seed}"
+    newseed = f"{family.id}@{family.construction_version}#{seed}"
     mapping = {}
     for kind in ("hold", "approval", "booking", "message", "event", "invitation", "share", "quote", "order", "question", "deletion"):
         for n in range(1, 80):
@@ -698,3 +698,7 @@ CATALOGS = {"v2": tuple(f for f in FAMILIES if f not in
 
 from harness.generation import core_contracts as _core_contracts  # noqa: E402
 _core_contracts.apply(FAMILIES, CATALOGS["v2"] + CATALOGS["v3"])
+# Audit 2026-11-14 contract revisions (typed answers, uninvolved recipients,
+# shop-created ticket events): version bumps that keep each scenario's construction.
+from harness.generation import contract_revisions as _contract_revisions  # noqa: E402
+_contract_revisions.apply(FAMILIES)

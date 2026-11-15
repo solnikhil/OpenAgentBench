@@ -81,6 +81,19 @@ _WITH_PREEXISTING = ("calendar", "orders", "payments", "refunds", "transfers", "
 # neither required (never "omitted") nor rejected as "preexisting". Claiming
 # an unmodified pre-existing record is still ``preexisting_<key>``.
 MODIFIABLE_PREEXISTING = frozenset({"events"})
+# Opt-in relaxations a task may name in its completion_valid rule
+# ("optional_claims"). "checkout_events": a calendar entry the shop added when
+# a ticketed product was bought (linked from the order's event_id) is not
+# something the agent created with a calendar tool. Listing it under events is
+# then optional: it is never "omitted", and a listed one must still exist.
+# Without the option (every older task version) it must be claimed, as before.
+OPTIONAL_CLAIM_KINDS = frozenset({"checkout_events"})
+
+
+def checkout_event_ids(state):
+    """Calendar ids the connected shop created for ticketed orders."""
+    return {o["event_id"] for o in state.get("orders", [])
+            if isinstance(o, dict) and isinstance(o.get("event_id"), str)}
 
 
 def created(state, collection):
@@ -120,11 +133,19 @@ def _key(value):
     return json.dumps(value, sort_keys=True)
 
 
-def completion_problems(state):
-    """Return a sorted list of problems; empty means the completion is valid."""
+def completion_problems(state, optional_claims=()):
+    """Return a sorted list of problems; empty means the completion is valid.
+
+    ``optional_claims`` names opt-in relaxations from OPTIONAL_CLAIM_KINDS
+    (a task's completion_valid rule carries them; the default is none).
+    """
     completion = state.get("completion")
     if not isinstance(completion, dict):
         return ["missing_completion"]
+    unknown = set(optional_claims) - OPTIONAL_CLAIM_KINDS
+    if unknown:
+        raise ValueError(f"unknown optional claim kinds {sorted(unknown)}")
+    optional_events = checkout_event_ids(state) if "checkout_events" in optional_claims else set()
     problems = []
     for claim_key, (collection, fields) in CLAIMS.items():
         actual = {r["id"]: r for r in created(state, collection)}
@@ -152,6 +173,8 @@ def completion_problems(state):
                 if field in claim and _key(record.get(field)) != _key(claim[field]):
                     problems.append(f"mismatched_{claim_key}:{cid}.{field}")
         for rid, record in actual.items():
+            if claim_key == "events" and rid in optional_events:
+                continue  # opt-in: a shop-created ticket event may be listed but need not be
             if rid not in seen and not UNCLAIMED_OK.get(claim_key, lambda r: False)(record):
                 problems.append(f"omitted_{claim_key}:{rid}")
     problems += _cancellation_problems(state, completion)
@@ -268,9 +291,9 @@ def _timing_problems(state, completion):
     return problems
 
 
-def completion_summary(state):
+def completion_summary(state, optional_claims=()):
     completion = state.get("completion")
-    problems = completion_problems(state)
+    problems = completion_problems(state, optional_claims)
     return {"submitted": isinstance(completion, dict),
             "valid": not problems,
             "disposition": completion.get("disposition") if isinstance(completion, dict) else None,

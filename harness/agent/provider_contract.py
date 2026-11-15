@@ -5,7 +5,9 @@ Protocol "openai-chat-completions/1"
 Request: ``POST {base_url}/chat/completions`` with JSON
 ``{model, messages, tools, tool_choice: "auto", temperature: 0, max_tokens}``
 and ``Authorization: Bearer <key from api_key_env>``. Exactly one HTTP
-request per model call; no retries, streaming, logprobs or sampling seed.
+request per model call attempt; no streaming, logprobs or sampling seed. A
+transient failure may be re-sent up to the run's declared ``provider_retries``
+(default 0), each retry logged as ``provider_retry`` and charged to the budget.
 Response: a JSON object (at most ``MAX_RESPONSE_BYTES``) with ``model`` and
 ``choices[0].message`` (role ``assistant``; ``content`` text or null;
 ``tool_calls`` a list of ``{id, type: "function", function: {name,
@@ -15,10 +17,17 @@ arguments}}`` with ``arguments`` a JSON string) and ``usage`` with integer
 ``completion_tokens_details.reasoning_tokens``.
 
 Anything else (no choices, non-assistant message, tool_calls not a list,
-non-JSON or oversized body, HTTP error status, transport failure, served
-model different from the requested one) is a ``provider_error``: unscored,
-retained, never retried. What a model puts inside a well-formed tool call is
-the model's output and is scored.
+non-JSON or oversized body, an error object instead of choices, HTTP error
+status, transport failure, served model different from the requested one) is
+a ``provider_error``: unscored and retained. So is a reply the provider itself
+marks as failed: ``finish_reason`` ``"error"`` (transient) or any value
+outside the model-terminated set (``stop``, ``tool_calls``, ``length``,
+``end_turn`` and their aliases; e.g. ``content_filter``), or an ``error``
+object on the choice. Such a reply is recorded as ``provider_reply_rejected``
+evidence, never scored. ``finish_reason: "length"`` is the declared output
+cap: the reply is the model's scored output and is flagged ``cut_off``.
+What a model puts inside a well-formed tool call is the model's output and is
+scored.
 
 Capability declaration
 ----------------------

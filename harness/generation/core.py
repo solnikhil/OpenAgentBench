@@ -73,12 +73,21 @@ class Family:
     lineage: str
     branches: tuple = ()
     version: str = GENERATOR_VERSION
+    # A contract-only revision (request wording, grading contract or controls)
+    # bumps ``version`` (so task version, instance id, canary and hash change)
+    # but keeps constructing the same scenario: the random stream and every
+    # generated id are seeded from ``seed_version``. None means ``version``.
+    seed_version: str | None = None
+
+    @property
+    def construction_version(self):
+        return self.seed_version or self.version
 
     def generate(self, seed):
         if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
             return Rejection(self.id, seed, self.version, "seed", "seed must be a nonnegative integer")
         reproduce = reproducer(self.id, seed)
-        rng = random.Random(f"{self.id}:{self.version}:{seed}")
+        rng = random.Random(f"{self.id}:{self.construction_version}:{seed}")
         try:
             instance = self.builder(self, seed, rng)
             validate_instance(self, seed, instance)

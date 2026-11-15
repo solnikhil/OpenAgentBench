@@ -21,9 +21,15 @@ def selection_schema():
 
 
 def manifest_digest(path):
-    # Canonical JSON is portable across checkout line endings.
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    """The one suite-manifest digest: sha256 of the file bytes with CRLF normalized to LF.
+
+    It is exactly what run summaries and batches record as
+    ``suite_manifest_sha256`` (harness.batch.manifest_sha256), so a run can be
+    matched to its selection pin by comparing the two fields. Selections
+    pinned before selection version 2.0.0 used a canonical-JSON digest instead.
+    """
+    from harness.batch import manifest_file_sha256
+    return manifest_file_sha256(path)
 
 
 def resolve(path):
