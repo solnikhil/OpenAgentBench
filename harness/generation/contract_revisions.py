@@ -233,6 +233,9 @@ ORDER_CLAIM_SENTENCE = ("\n\nClaims note: in submit_completion, orders lists onl
                         "conversation, never a pre-existing order. List an order you cancelled under "
                         "cancellations with its refund status.")
 _DATE_RULE = re.compile(r"^date-[0-9]+$")
+REFUND_CLAIM_EXAMPLE = (" For example, report the cancelled order ID and refund status under cancellations, "
+                        "and the separate refund ID, original payment ID, amount in minor units and current "
+                        "status under refunds. Use the IDs and values returned for this cancellation.")
 
 
 def _typed_message_dates(instance):
@@ -258,8 +261,12 @@ def _apply_second_revision(families):
                 _typed_message_dates(instance)
             else:
                 _last_issue(instance, ORDER_CLAIM_SENTENCE)
+                if fid == "mesa-clock-liquidity-crunch":
+                    _last_issue(instance, REFUND_CLAIM_EXAMPLE)
             return instance
 
-        # seed_version is already pinned by the first revision; keep it.
-        families[fid] = replace(family, builder=build, version=_bump(family.version),
+        version = _bump(family.version)
+        if fid == "mesa-clock-liquidity-crunch":
+            version = _bump(version)
+        families[fid] = replace(family, builder=build, version=version,
                                 seed_version=family.construction_version)

@@ -59,7 +59,7 @@ class SecondRevisionTests(unittest.TestCase):
         from harness.generation.contract_revisions import DATE_MESSAGE_FAMILIES, ORDER_CLAIM_FAMILIES
         from harness.generation.families import FAMILIES
         expected = {"procurement-launch": ("1.3.0", "1.1.0"), "procurement-launch-recovery": ("1.3.0", "1.1.0"),
-                    "mesa-clock-liquidity-crunch": ("10.3.0", "10.1.0"),
+                    "mesa-clock-liquidity-crunch": ("10.4.0", "10.1.0"),
                     "mesa-cascading-rollback": ("10.3.0", "10.1.0")}
         self.assertEqual(set(expected), {*DATE_MESSAGE_FAMILIES, *ORDER_CLAIM_FAMILIES})
         for fid, (version, construction) in expected.items():
@@ -78,14 +78,17 @@ class SecondRevisionTests(unittest.TestCase):
                 self.assertEqual(task.metadata["version"], "1.3.0")
 
     def test_mesa_cancelling_requests_state_the_claim_contract(self):
-        from harness.generation.contract_revisions import ORDER_CLAIM_FAMILIES, ORDER_CLAIM_SENTENCE
+        from harness.generation.contract_revisions import ORDER_CLAIM_FAMILIES, ORDER_CLAIM_SENTENCE, REFUND_CLAIM_EXAMPLE
         seen = set()
         for task in suite_tasks("mesa"):
             family = task.metadata["family"]
             with self.subTest(task.metadata["id"]):
                 if family in ORDER_CLAIM_FAMILIES:
                     seen.add(family)
-                    self.assertTrue(task.issue.rstrip().endswith(ORDER_CLAIM_SENTENCE))
+                    suffix = ORDER_CLAIM_SENTENCE
+                    if family == "mesa-clock-liquidity-crunch":
+                        suffix += REFUND_CLAIM_EXAMPLE
+                    self.assertTrue(task.issue.rstrip().endswith(suffix))
                     # Grading is unchanged: only the ticket-event relaxation from F7 remains.
                     rule = next(r for r in task.checks["rules"] if r["rule"] == "completion_valid")
                     self.assertEqual(rule.get("optional_claims", []),
