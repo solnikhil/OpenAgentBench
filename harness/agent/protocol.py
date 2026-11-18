@@ -382,10 +382,7 @@ def _connected_tools():
         "message, event, invitation, share, order, payment, transfer, refund, cancellation and "
         "dispute you created, with its current status, and every record you left deleted. "
         "disposition: completed, partial or not_done. answer carries a requested value. evidence "
-        "is optional. Cite the claimed object's own ID, a directly linked ID, or a source you opened. "
-        "A checkout receipt ID supports its order. For a delivery message cite the message ID, or open "
-        "the relevant receipt before citing it as a source for the purchase details. "
-        "Observed statement entries can also support a claim. "
+        "lists ids of records or statement entries you actually saw that support a claim. "
         "bookings and holds stay empty in this workspace. notes is free text and is not evidence.",
         _obj({"disposition": {"type": "string", "enum": ["completed", "partial", "not_done"]},
               "bookings": {"type": "array", "items": _BOOKING_CLAIM},

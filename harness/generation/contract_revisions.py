@@ -233,6 +233,10 @@ ORDER_CLAIM_SENTENCE = ("\n\nClaims note: in submit_completion, orders lists onl
                         "conversation, never a pre-existing order. List an order you cancelled under "
                         "cancellations with its refund status.")
 _DATE_RULE = re.compile(r"^date-[0-9]+$")
+PROCUREMENT_EVIDENCE = ("\n\nEvidence is optional. A receipt ID returned by checkout supports its order. "
+                        "For a delivery-message claim, cite the message ID to substantiate sending it. "
+                        "To cite purchase details from a receipt on that message claim, open the matching "
+                        "receipt first.")
 REFUND_CLAIM_EXAMPLE = (" For example, report the cancelled order ID and refund status under cancellations, "
                         "and the separate refund ID, original payment ID, amount in minor units and current "
                         "status under refunds. Use the IDs and values returned for this cancellation.")
@@ -259,6 +263,7 @@ def _apply_second_revision(families):
             instance = original(family, seed, rng)
             if fid in DATE_MESSAGE_FAMILIES:
                 _typed_message_dates(instance)
+                _last_issue(instance, PROCUREMENT_EVIDENCE)
             else:
                 _last_issue(instance, ORDER_CLAIM_SENTENCE)
                 if fid == "mesa-clock-liquidity-crunch":
@@ -266,7 +271,7 @@ def _apply_second_revision(families):
             return instance
 
         version = _bump(family.version)
-        if fid == "mesa-clock-liquidity-crunch":
+        if fid in DATE_MESSAGE_FAMILIES or fid == "mesa-clock-liquidity-crunch":
             version = _bump(version)
         families[fid] = replace(family, builder=build, version=version,
                                 seed_version=family.construction_version)
