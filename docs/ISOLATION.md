@@ -75,7 +75,17 @@ Public task exports are not a private holdout. The checkout (and any task
 bundle) contains every answer. A held-out evaluation needs a maintainer-only
 artifact stored where candidates and their operators cannot read it, run by
 the maintainer on this runner, with only scores leaving that boundary. This
-repository does not provide or claim such a service.
+repository does not provide or claim a hosted held-out service.
+
+Maintainers can build an operator-private novel-seed directory outside the git
+tree. The access policy, the account-pair rule, and why those seeds remain
+parent-exposed are in [HELD_OUT.md](HELD_OUT.md). The only held-out file in
+git is `docs/heldout/COMMITMENT.json`. Frozen suites and historical tasks stay
+where they are. The private artifact is the full materialized tree, including
+`sessions.json` when the task has one. A candidate is not given a `split`
+bundle or a `world-visible.json` export of that tree: `split_suite` omits
+`sessions.json`, and `visible_world` keeps event schedules. The maintainer
+scores the private tree with the live harness.
 
 ## Limitations
 

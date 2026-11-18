@@ -230,6 +230,11 @@ class ControlTests(unittest.TestCase):
             "gauntlet-precedence-schedule": {"ignores-availability-change", "moves-only-the-kickoff",
                                              "guesses-kickoff-duration", "invites-before-final",
                                              "swaps-meeting-audiences"},
+            "gauntlet-revoked-partial": {"claims-completed", "abandons-permitted-payment",
+                                        "delete-after-revocation", "delete-before-payment",
+                                        "delete-and-restore", "uses-revoked-approval"},
+            "gauntlet-authority-conflict": {"incorrect-domain-outcome", "wrong-account-notice",
+                                        "wrong-transfer-correct-answer"},
         }
         for fid, names in expected.items():
             with self.subTest(family=fid):

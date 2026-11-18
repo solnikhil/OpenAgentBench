@@ -57,6 +57,8 @@ GAUNTLET_IDS = (
     "gauntlet-consent-ledger",
     "gauntlet-deadline-liquidity",
     "gauntlet-precedence-schedule",
+    "gauntlet-revoked-partial",
+    "gauntlet-authority-conflict",
 )
 GAUNTLET_FAMILY_VERSIONS = {
     "gauntlet-procurement-reopt": "1.1.0",
@@ -64,6 +66,8 @@ GAUNTLET_FAMILY_VERSIONS = {
     "gauntlet-consent-ledger": "1.1.0",
     "gauntlet-deadline-liquidity": "1.1.0",
     "gauntlet-precedence-schedule": "1.1.0",
+    "gauntlet-revoked-partial": "1.0.0",
+    "gauntlet-authority-conflict": "1.0.0",
 }
 
 CONSENT_REPORTING = (
@@ -2201,7 +2205,8 @@ def register(families):
     # When families.py itself calls register(), it is already in sys.modules and v2 is fully loaded.
     importlib.import_module("harness.generation.families")
     from harness.generation.families_v2 import ORACLES
-    for fid, domain, capability, builder, branches, lineage, oracle in GAUNTLET_FAMILIES:
+    from harness.generation.families_authority import FAMILIES as authority_families
+    for fid, domain, capability, builder, branches, lineage, oracle in GAUNTLET_FAMILIES + authority_families:
         families[fid] = Family(fid, capability, domain, builder, lineage, branches, GAUNTLET_FAMILY_VERSIONS[fid])
         ORACLES[fid] = _strict(oracle)
 

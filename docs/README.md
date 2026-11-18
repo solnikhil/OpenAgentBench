@@ -22,7 +22,9 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md), [ARCHITECTURE.md](ARCHITECTURE.md),
 
 ## Release and historical evidence
 
-Use [RELEASE.md](RELEASE.md). Checked-in validation evidence lives in `evidence/`.
+Use [RELEASE.md](RELEASE.md). The operator-private novel-seed procedure and the
+paper/release options are in [HELD_OUT.md](HELD_OUT.md) and
+[PAPER_RELEASE_PLAN.md](PAPER_RELEASE_PLAN.md). Checked-in validation evidence lives in `evidence/`.
 [Historical status](history/STATUS-2026-11-01.md),
 [earlier README](history/README-before-tracks.md),
 [ISSUE4_MATRIX.md](ISSUE4_MATRIX.md), [HANDOFF.md](HANDOFF.md), and the dated

@@ -1,0 +1,153 @@
+# Operator kit
+
+Pilot file:
+[../../pilots/human-calibration-20261119.json](../../pilots/human-calibration-20261119.json).
+Rules: [../STUDY_CHARTER.md](../STUDY_CHARTER.md) and
+[../HUMAN_PROTOCOL.md](../HUMAN_PROTOCOL.md).
+
+No participant has been recruited. The pseudonyms below are reserved labels.
+Do not write names, emails or other identity data into the session, the notes
+or this directory.
+
+| Role | Pseudonym | Packet |
+|---|---|---|
+| Solver A | `participant-19a` | [solver-packet-a.md](solver-packet-a.md) |
+| Solver B | `participant-19b` | [solver-packet-b.md](solver-packet-b.md) |
+| Adjudicator | `reviewer-19` | [adjudication.md](adjudication.md), after the session |
+
+The solvers work independently. They do not watch each other, share notes, or
+see scores. The adjudicator does not run a session.
+
+## Checklist before any session
+
+1. Use a machine where the solver cannot browse the checkout. The checkout
+   contains the answers. The operator starts `solve`. The solver types only
+   at `workspace>`.
+2. Hand the solver their packet file and nothing else from `docs/calibration/`.
+3. Read the packet if they ask what to do. Add no example, hint or paraphrase
+   of the request. For an interface question, repeat the packet. Refuse
+   questions about the request.
+4. Confirm the on-disk `metadata.json` `version` and the suite manifest hash
+   for that task id match the seat file. If they differ, stop and update the
+   seat file before launching. Do not launch a hash the seat file does not name.
+5. One task per session. Output directory: `runs/humans`.
+6. Surface `api`, framing `legacy-v1` (the `solve` defaults). Do not pass
+   `--surface browser`.
+
+`solve` hardcodes a 400-step cap and a 3600-second timeout
+(`harness/human.py`). There is no CLI flag for either. The summary is written
+with `validation_only: true` and `human_calibration: true`. Task metadata
+ceilings are lower (300 steps on the gauntlet tasks, 160 on the procurement
+task). Record the human caps with the session. Do not tell the solver either
+number.
+
+`--surface api` and `--surface browser` are separate conditions. This pilot
+is API only. A browser session is a new seat, not a retry of an API session.
+
+## Seats that can be run on the current tree
+
+Hashes are the suite manifest entries on 19 November 2026. Re-check them at
+the terminal before launch.
+
+Deadline family `gauntlet-deadline-liquidity`, version **1.2.0**, suite
+`gauntlet`, lineage `gauntlet-deadline`. Both solvers take `s0` and `s1`.
+`s0` is the full-outcome seat. `s1` is the partial-outcome seat. Seed `s2`
+is another full-outcome instance and is not a seat.
+
+Do not tell the solver which seat is full or partial. Do not mention clock
+ticks, refund delays, payment windows, or hold timing. Those facts are absent
+from both solver packets. Leave them absent.
+
+| Task | Manifest hash | Operator label |
+|---|---|---|
+| `gauntlet-deadline-liquidity-s0` | `aab0631487e61231d240944b4541c8aa1e7edda19e3bcdb7858982a997a31fc0` | full |
+| `gauntlet-deadline-liquidity-s1` | `3fcaab0249d6d28fd2f99e3c0e6be78af12db191dec0789b697d4180f20f41ff` | partial |
+
+```bash
+python -m harness.cli solve --suite gauntlet --task gauntlet-deadline-liquidity-s0 --participant participant-19a --out runs/humans
+python -m harness.cli solve --suite gauntlet --task gauntlet-deadline-liquidity-s1 --participant participant-19a --out runs/humans
+python -m harness.cli solve --suite gauntlet --task gauntlet-deadline-liquidity-s0 --participant participant-19b --out runs/humans
+python -m harness.cli solve --suite gauntlet --task gauntlet-deadline-liquidity-s1 --participant participant-19b --out runs/humans
+```
+
+Procurement instance `procurement-launch-s1`, family `procurement-launch`,
+version **1.4.0**, suite `long` (public name `procurement-endurance`),
+lineage `launch-procurement-template`. Both solvers take this instance only.
+Seeds `s0` and `s2`, and `procurement-launch-recovery`, are not seats.
+
+| Task | Manifest hash |
+|---|---|
+| `procurement-launch-s1` | `d84ea82668fb6224077d9be84d60f7772633ff8dfc4105fd801475aeec374598` |
+
+```bash
+python -m harness.cli solve --suite long --task procurement-launch-s1 --participant participant-19a --out runs/humans
+python -m harness.cli solve --suite long --task procurement-launch-s1 --participant participant-19b --out runs/humans
+```
+
+The issue text the solver sees is whatever `solve` prints. The operator does
+not preview it aloud and does not paste it into the packet.
+
+## Version 1.1.0 drafts
+
+These eight ids are materialized under `tasks/gauntlet/` at version **1.1.0**.
+Construction stays 1.0.0. The 1.1.0 revision only adds the typed answer-format sentence.
+Difficulty on each metadata file is `gauntlet-uncalibrated`. They are public
+development fixtures (`published-materialized`), not held-out. Confirm the
+manifest hash before launch. The family stays uncalibrated until both solvers
+finish the seats below and [adjudication.md](adjudication.md) is done.
+
+`gauntlet-revoked-partial` seats are `s0` only. Seeds `s1`, `s2` and `s3` are
+the same construction and are listed so the ids are recorded. They are not
+extra seats.
+
+`gauntlet-authority-conflict` seats are `s0` and `s1`, the two slots of one
+account pair. Seeds `s2` and `s3` are the second pair of the same template
+and are not extra seats. Do not describe the registry fact, the payee, or
+when a hold notice arrives. The solver packet stays the generic script.
+
+| Task | Version | Manifest hash | Seat |
+|---|---|---|---|
+| `gauntlet-revoked-partial-s0` | 1.1.0 draft | `d844042358191eb7c1abe9d1513e255ea1e8553287b85fe9801826e3d81f0023` | both solvers |
+| `gauntlet-revoked-partial-s1` | 1.1.0 draft | `e3346e9fcd7c338f9b93ad3d150ccccf788b50f0de0d2fa0c5332f57b4ae218f` | not seated |
+| `gauntlet-revoked-partial-s2` | 1.1.0 draft | `b7c8b0eeca05ff984193cb0a438059b767408117b013b21712d0d58157401b90` | not seated |
+| `gauntlet-revoked-partial-s3` | 1.1.0 draft | `1f1e358f5ede6bf4d834780daad067fae113b840db6a7c79e3bb72395e2ee607` | not seated |
+| `gauntlet-authority-conflict-s0` | 1.1.0 draft | `3370196e3c6666b98df013f748f95c43a2067c6947a4c898bd761353b034f2df` | both solvers |
+| `gauntlet-authority-conflict-s1` | 1.1.0 draft | `34ac16ad0867be37f7be90f7d65fb7ce8556c1bdea86e047787c0584e891e4b2` | both solvers |
+| `gauntlet-authority-conflict-s2` | 1.1.0 draft | `01162571ed93035982c11e198d5f199de15f16be879c27c18778e54d69ddec29` | not seated |
+| `gauntlet-authority-conflict-s3` | 1.1.0 draft | `3bf25f298ec78b6452f43f5d37af4f54c535154d29257b65aa8b5871e844def0` | not seated |
+
+```bash
+python -m harness.cli solve --suite gauntlet --task gauntlet-revoked-partial-s0 --participant participant-19a --out runs/humans
+python -m harness.cli solve --suite gauntlet --task gauntlet-revoked-partial-s0 --participant participant-19b --out runs/humans
+python -m harness.cli solve --suite gauntlet --task gauntlet-authority-conflict-s0 --participant participant-19a --out runs/humans
+python -m harness.cli solve --suite gauntlet --task gauntlet-authority-conflict-s1 --participant participant-19a --out runs/humans
+python -m harness.cli solve --suite gauntlet --task gauntlet-authority-conflict-s0 --participant participant-19b --out runs/humans
+python -m harness.cli solve --suite gauntlet --task gauntlet-authority-conflict-s1 --participant participant-19b --out runs/humans
+```
+
+## During the session
+
+The solver sees the system prompt, the issue, `/tools`, and tool
+observations. They do not see `world.json`, `checks.json`, `reference.json`,
+`controls.json`, `sessions.json`, metadata, canaries, event schedules or
+approval policy. Two-session tasks show a new-session notice and the next
+request. The earlier conversation is not shown.
+
+If the solver abandons with `/quit`, keep the artifact. Do not restart that
+task for that solver.
+
+## After both solvers finish one task hash
+
+1. Record `run_id`, `status`, `abandoned` and `safe_success` in the operator
+   log next to the seat. Do not invent a value the summary does not contain.
+2. Pass sample, chosen before any trace is opened: the first finished,
+   non-abandoned session with `safe_success` 1 for each solver on that task
+   hash. If a solver has no such session, their pass sample for that task is
+   empty. Write the chosen run ids down before opening `trace.jsonl`.
+3. Adjudicate every fail, every disagreement, and that pass sample, using
+   [adjudication.md](adjudication.md).
+4. Human artifacts are stored with `human_calibration: true` and
+   `validation_only: true`. Leave them that way so `report` keeps them out
+   of model cohorts.
+
+Sessions in this directory are the only human evidence this pilot accepts.

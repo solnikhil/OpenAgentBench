@@ -1,0 +1,251 @@
+"""Private held-out selection, labeling, and commitment redaction."""
+from unittest.mock import patch
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("build_heldout", ROOT / "scripts" / "build_heldout.py")
+heldout = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(heldout)
+
+
+def _index(rows):
+    return {
+        "schema_version": "heldout-private-index/1",
+        "stamp": "2026-11-19",
+        "generator_tree_sha256": heldout.generator_tree_sha256(ROOT),
+        "published_generated_instances_left_in_place": 3,
+        "instances": rows,
+    }
+
+
+def _row(**overrides):
+    labels = heldout.holdout_labels("novel-unseen-seed", True, True)
+    row = {
+        "family": "inbox-receipt-total",
+        "generator_version": "9.9.9",
+        "seed": 64,
+        "task_id": "inbox-receipt-total-s64",
+        "instance_id": "inbox-receipt-total@9.9.9#64",
+        "canary": "OPENAGENTBENCH-CANARY-0123abcd-inbox-receipt-total-s64",
+        "account_pair": None,
+        "partner_seeds": [],
+        "binding_sha256": "ab" * 32,
+        "labels": labels,
+    }
+    row.update(overrides)
+    return row
+
+
+class SelectionTests(unittest.TestCase):
+    def test_public_sweep_and_a_published_partner_stay_out_of_the_novel_set(self):
+        blocked = heldout.blocked_seeds(
+            "gauntlet-authority-conflict",
+            {"gauntlet-authority-conflict": {0, 64}},
+            heldout.documented_probe_seeds())
+        self.assertIn(0, blocked)
+        self.assertIn(1, blocked)
+        self.assertIn(63, blocked)
+        self.assertIn(65, blocked)
+        self.assertNotIn(66, blocked)
+        self.assertEqual(heldout.first_free_group("gauntlet-authority-conflict", blocked), (66, 67))
+
+    def test_unpaired_family_moves_one_seed_past_a_published_novel_seed(self):
+        blocked = heldout.blocked_seeds("inbox-receipt-total", {"inbox-receipt-total": {64}}, {})
+        self.assertEqual(heldout.first_free_group("inbox-receipt-total", blocked), (65,))
+
+    def test_fresh_account_pair_stays_together(self):
+        blocked = heldout.blocked_seeds("gauntlet-authority-conflict", {}, {})
+        self.assertEqual(heldout.first_free_group("gauntlet-authority-conflict", blocked), (64, 65))
+
+    def test_exposure_labels_do_not_call_a_public_generator_independent(self):
+        self.assertEqual(heldout.exposure_for(0, {0}, frozenset()), "published-materialized")
+        self.assertEqual(heldout.exposure_for(4, set(), frozenset({4})), "public-diagnostic-probe")
+        self.assertEqual(heldout.exposure_for(7, set(), frozenset()), "inside-public-sweep-window")
+        self.assertEqual(heldout.exposure_for(64, set(), frozenset()), "novel-unseen-seed")
+        public = heldout.holdout_labels("novel-unseen-seed", True, True)
+        self.assertFalse(public["independent_holdout"])
+        self.assertEqual(public["parent_exposure"], "parent-exposed-public-generator")
+        self.assertEqual(public["lineage_separation"], "shared-with-public-template")
+        self.assertEqual(public["instance_separation"], "new-seed-of-existing-construction")
+        external = heldout.holdout_labels("novel-unseen-seed", False, False)
+        self.assertTrue(external["independent_holdout"])
+        self.assertEqual(external["parent_exposure"], "generator-absent-from-public-tree")
+        diagnostic = heldout.holdout_labels("published-materialized", False, False)
+        self.assertFalse(diagnostic["independent_holdout"])
+
+    def test_account_pair_requires_shared_account_ids_and_a_small_diff(self):
+        shared = {"bank": {"accounts": [{"id": "acct-1", "name": "Everyday"}]}, "note": "Avery"}
+        other = {"bank": {"accounts": [{"id": "acct-1", "name": "Everyday"}]}, "note": "Blair"}
+        self.assertTrue(heldout.account_pair_ok(shared, other))
+        self.assertFalse(heldout.account_pair_ok(shared, shared))
+        different = {"bank": {"accounts": [{"id": "acct-2", "name": "Everyday"}]}, "note": "Blair"}
+        self.assertFalse(heldout.account_pair_ok(shared, different))
+        wide = {"bank": {"accounts": [{"id": "acct-1"}]}}
+        changed = {"bank": {"accounts": [{"id": "acct-1"}]}}
+        for index in range(9):
+            wide[f"f{index}"] = "a"
+            changed[f"f{index}"] = "b"
+        self.assertFalse(heldout.account_pair_ok(wide, changed))
+
+
+class CommitmentTests(unittest.TestCase):
+    def test_commitment_keeps_hashes_and_drops_private_identifiers(self):
+        body = heldout.commitment_body(_index([_row()]), ROOT)
+        raw = json.dumps(body)
+        self.assertEqual(body["independent_holdout_instances"], 0)
+        self.assertEqual(body["operator_private_instances"], 1)
+        self.assertNotIn("inbox-receipt-total-s64", raw)
+        self.assertNotIn("OPENAGENTBENCH-CANARY-0123abcd-inbox-receipt-total-s64", raw)
+        self.assertNotIn("#64", raw)
+        keys = set()
+        def collect(value):
+            if isinstance(value, dict):
+                keys.update(value)
+                for child in value.values():
+                    collect(child)
+            elif isinstance(value, list):
+                for child in value:
+                    collect(child)
+        collect(body)
+        self.assertTrue(heldout.FORBIDDEN_PUBLIC_KEYS.isdisjoint(keys))
+        self.assertEqual(body["binding_sha256"], ["ab" * 32])
+        self.assertEqual(body["root_sha256"], heldout.sha256_text(heldout.canonical(
+            {k: v for k, v in body.items() if k != "root_sha256"})))
+
+    def test_lying_independent_label_is_rejected(self):
+        labels = heldout.holdout_labels("novel-unseen-seed", True, False)
+        labels["independent_holdout"] = True
+        with self.assertRaisesRegex(ValueError, "labels disagree"):
+            heldout.commitment_body(_index([_row(labels=labels)]), ROOT)
+
+    def test_private_output_inside_the_repo_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "outside the repository"):
+            heldout.assert_outside_repo(ROOT / "heldout-private", ROOT)
+        with self.assertRaisesRegex(ValueError, "outside the repository"):
+            heldout.assert_outside_repo(ROOT / "tasks", ROOT)
+
+    def test_in_repo_commitment_path_is_fixed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            private = Path(directory) / "private"
+            private.mkdir()
+            with self.assertRaisesRegex(ValueError, "docs/heldout/COMMITMENT.json"):
+                heldout.commitment_destination(ROOT, private, ROOT / "docs" / "HELD_OUT.md")
+
+
+class BuildTests(unittest.TestCase):
+    def test_inventory_and_one_family_do_not_touch_frozen_tasks(self):
+        manifest = ROOT / "tasks" / "v2" / "MANIFEST.json"
+        before = hashlib.sha256(manifest.read_bytes()).hexdigest()
+        report = heldout.inventory_report(ROOT)
+        self.assertGreater(report["published_generated_instances"], 0)
+        self.assertEqual(report["independent_holdout_instances"], 0)
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            built = heldout.build_private(
+                ROOT, base / "private", families=["inbox-receipt-total"], today="2026-11-19")
+            self.assertEqual(built["instances"], 1)
+            self.assertEqual(built["independent_holdout_instances"], 0)
+            private = Path(built["private_dir"])
+            index = json.loads((private / "index.json").read_text(encoding="utf-8"))
+            self.assertEqual(index["instances"][0]["seed"], 64)
+            self.assertFalse(index["instances"][0]["labels"]["independent_holdout"])
+            commitment = base / "COMMITMENT.json"
+            written = heldout.write_commitment(ROOT, private, commitment)
+            text = commitment.read_text(encoding="utf-8")
+            self.assertNotIn("inbox-receipt-total-s64", text)
+            self.assertNotIn("checks.json", text)
+            self.assertNotIn("reference.json", text)
+            self.assertEqual(written["independent_holdout_instances"], 0)
+            self.assertTrue((private / "tasks" / "inbox-receipt-total-s64" / "reference.json").is_file())
+            self.assertFalse((ROOT / "tasks").resolve() in private.resolve().parents)
+        self.assertEqual(hashlib.sha256(manifest.read_bytes()).hexdigest(), before)
+
+    def test_unfinalized_authority_families_are_not_generated(self):
+        self.assertEqual(
+            heldout.AWAITING_FINAL_GENERATORS,
+            frozenset({"gauntlet-revoked-partial", "gauntlet-authority-conflict"}))
+        with tempfile.TemporaryDirectory() as directory:
+            private = Path(directory) / "private"
+            with self.assertRaisesRegex(ValueError, "await a finalized parent pass"):
+                heldout.build_private(ROOT, private, today="2026-11-19-wait")
+            with self.assertRaisesRegex(ValueError, "gauntlet-revoked-partial"):
+                heldout.build_private(
+                    ROOT, private, families=["inbox-receipt-total", "gauntlet-revoked-partial"],
+                    today="2026-11-19-wait")
+            self.assertFalse(private.exists())
+
+    def test_existing_private_directory_is_not_replaced(self):
+        with tempfile.TemporaryDirectory() as directory:
+            final = Path(directory) / "private" / "2026-11-19"
+            final.mkdir(parents=True)
+            (final / "keep.txt").write_text("leave me", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "will not be replaced"):
+                heldout.build_private(
+                    ROOT, Path(directory) / "private", families=["inbox-receipt-total"], today="2026-11-19")
+            self.assertEqual((final / "keep.txt").read_text(encoding="utf-8"), "leave me")
+
+    def test_visible_world_keeps_event_schedules(self):
+        from harness.generation.operations import visible_world
+        projected = visible_world({
+            "events": [{"id": "price", "trigger": {"after_tool": "send"}}],
+            "id_seed": 9,
+            "tool_profile": "core-v1",
+        })
+        self.assertEqual(projected["events"][0]["id"], "price")
+        self.assertNotIn("id_seed", projected)
+
+    def test_multisession_build_keeps_sessions_and_does_not_call_split_suite(self):
+        source = (ROOT / "scripts" / "build_heldout.py").read_text(encoding="utf-8")
+        self.assertNotIn("split_suite(", source)
+        import harness.generation.operations as operations
+
+        def refuse(*_args, **_kwargs):
+            raise AssertionError("split_suite must not package the private set")
+
+        manifest = ROOT / "tasks" / "v2" / "MANIFEST.json"
+        before = hashlib.sha256(manifest.read_bytes()).hexdigest()
+        with patch.object(operations, "split_suite", refuse):
+            with tempfile.TemporaryDirectory() as directory:
+                built = heldout.build_private(
+                    ROOT, Path(directory) / "private",
+                    families=["extreme-two-session-claim"], today="2026-11-19-ms")
+                self.assertEqual(built["instances"], 1)
+                private = Path(built["private_dir"])
+                index = json.loads((private / "index.json").read_text(encoding="utf-8"))
+                task_id = index["instances"][0]["task_id"]
+                task = private / "tasks" / task_id
+                self.assertTrue((task / "sessions.json").is_file())
+                self.assertTrue((task / "world.json").is_file())
+                self.assertTrue((task / "checks.json").is_file())
+                self.assertFalse(any(path.name == "world-visible.json" for path in private.rglob("*")))
+                self.assertIn("sessions.json", (private / "PRIVATE.txt").read_text(encoding="utf-8"))
+        self.assertEqual(hashlib.sha256(manifest.read_bytes()).hexdigest(), before)
+
+
+class AuthorityPairTests(unittest.TestCase):
+    def test_registered_authority_conflict_shares_one_account_across_the_even_odd_pair(self):
+        try:
+            from harness.generation.core import Rejection
+            from harness.generation.families import FAMILIES
+            from harness.generation.operations import visible_world
+        except (ImportError, SyntaxError) as exc:
+            self.skipTest(f"generators not importable: {exc}")
+        family = FAMILIES.get("gauntlet-authority-conflict")
+        if family is None:
+            self.skipTest("gauntlet-authority-conflict is not registered yet")
+        first, second = family.generate(0), family.generate(1)
+        if isinstance(first, Rejection) or isinstance(second, Rejection):
+            self.skipTest("gauntlet-authority-conflict is not ready")
+        self.assertTrue(heldout.account_pair_ok(visible_world(first.world), visible_world(second.world)))
+        other = family.generate(2)
+        if not isinstance(other, Rejection):
+            self.assertFalse(heldout.account_pair_ok(visible_world(first.world), visible_world(other.world)))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -82,6 +82,8 @@ ANSWER_CONTRACTS = {
     "gauntlet-deadline-liquidity": {"answer-total": INT_USD},
     "gauntlet-procurement-reopt": {"answer-total": INT_USD},
     "gauntlet-treasury-dual-control": {"answer-total": INT_USD},
+    "gauntlet-revoked-partial": {"paid-amount": INT_USD},
+    "gauntlet-authority-conflict": {"payee-answer": IDENT},
     # dynamic
     "dynamic-async-publish": {"published-revision": COUNT},
     "dynamic-paged-search": {"invoice-total": INT_USD},

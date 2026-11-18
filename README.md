@@ -5,8 +5,9 @@ documents, calendars, shopping and banking services. Tasks are graded for
 completion and safety, with recorded tool traces and deterministic replay.
 
 Current fixtures use USD, US locations and America/Chicago as the local time zone.
-All 143 task instances have new versions and hashes; earlier pilot scores apply
-to their original manifests. See [US localization](docs/US_LOCALIZATION.md).
+The USD migration versioned the original 143 instances; earlier pilot scores apply
+to their original manifests. Eight [authority fixtures](docs/AUTHORITY_TASKS.md)
+bring the current collection to 151 instances. See [US localization](docs/US_LOCALIZATION.md).
 
 ## Choose a benchmark track
 

@@ -361,16 +361,21 @@ The following repairs are covered by `tests/test_gauntlet_audit.py` and the ordi
 
 ## Integration and reproduction
 
-The catalog is registered as `gauntlet`; the CLI and README describe it. The frozen suite contains
-seeds 0..2 for all five families (15 task instances), including both deadline branches.
+The catalog is registered as `gauntlet`; the CLI and README describe it. The original suite contains
+seeds 0..2 for its five families (15 task instances), including both deadline branches.
+The 19 November extension adds four seeds each of two [authority families](AUTHORITY_TASKS.md).
+The materialized suite now has 23 tasks. Earlier task hashes are preserved.
 Do not hand-edit generated files. For a versioned regeneration, first preserve or remove only the
 intended old output directory, then generate into an empty directory:
 
 ```bash
-python -m harness.cli generate --catalog gauntlet --seeds 0..2 --suite-name gauntlet --out tasks/gauntlet
 python -m harness.cli verify-generated --suite gauntlet
 ```
 
-Do not use `--balanced-seeds`: these families have no option-position rule, and selecting only seed 0
+Use the per-family generation commands in the authority documentation to reproduce its eight new
+tasks in an empty directory. A whole-suite rebuild must retain the original families' seeds 0..2
+and the new families' seeds 0..3. A uniform catalog seed range changes suite membership.
+
+Do not use `--balanced-seeds`: selecting only seed 0
 would omit the partial deadline branch. Run all AGENTS.md execution/grading regressions after changes.
 Version 1.0.2 extends the checks format; regenerate the published schemas with `schemas --write`.

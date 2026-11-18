@@ -1,8 +1,11 @@
 # Current status
 
-Updated 2026-11-13.
+Updated 2026-11-19.
 
-The repository contains 14 frozen suites and 143 task instances. Public entry
+The repository contains 14 frozen suites and 151 task instances. Eight new
+public development fixtures cover changed authorization and conflicting
+sources. See [authority tasks](AUTHORITY_TASKS.md). The earlier gauntlet task
+hashes are preserved. Public entry
 points are core (49), challenge (12) and experimental (15), with separate
 specialist, endurance and legacy selections. These selections have explicit
 hash pins and do not redefine the underlying tasks.
@@ -18,8 +21,11 @@ predates the consent and scheduling clarity corrections; it must not be
 presented as a result for the corrected manifest. Raw pilot artifacts remain
 local under ignored `runs/` and are not automatically published by this repo.
 
-No human calibration or validated difficulty ranking is recorded. Dynamic
-has no model calibration. API/direct-browser parity is not evidence of browser
+No human calibration or validated difficulty ranking is recorded. The saved
+Luna/Terra cohort contains 858 scored attempts on the earlier 143-task
+collection. It is diagnostic, and predates the latest procurement and Mesa
+request clarifications. See the [trace adjudication](audits/2026-11-19-luna-terra-trace-adjudication.md).
+API/direct-browser parity is not evidence of browser
 containment on Windows. Deployment and public-release readiness require the
 checks in [RELEASE.md](RELEASE.md).
 
