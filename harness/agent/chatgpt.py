@@ -284,8 +284,13 @@ class ChatGPTProvider:
 
     @staticmethod
     def _read_stream(response, deadline):
-        """Return the terminal event of a Responses SSE stream, within size and time limits."""
+        """Retain completed output items when a terminal envelope omits them.
+
+        Only finalized items are used, in output_index order. Deltas are never
+        guessed into tool calls, and an unsuccessful terminal event stays failed.
+        """
         total, data = 0, []
+        completed, started = {}, set()
 
         def flush():
             if not data:
@@ -295,7 +300,28 @@ class ChatGPTProvider:
             if text.strip() == "[DONE]":
                 return None
             event = json.loads(text, parse_constant=_reject_nonfinite)
-            if isinstance(event, dict) and event.get("type") in TERMINAL:
+            if not isinstance(event, dict):
+                return None
+            kind = event.get("type")
+            if kind in ("response.output_item.added", "response.output_item.done"):
+                index, item = event.get("output_index"), event.get("item")
+                if type(index) is not int or index < 0 or not isinstance(item, dict):
+                    raise ProviderError("Provider streamed a malformed output item")
+                started.add(index)
+                if kind == "response.output_item.done":
+                    if index in completed and completed[index] != item:
+                        raise ProviderError("Provider streamed conflicting completed output items")
+                    completed[index] = item
+            if kind in TERMINAL:
+                body = event.get("response")
+                if kind == "response.completed" and isinstance(body, dict):
+                    output = body.get("output")
+                    if output == [] and started:
+                        if started != set(completed) or sorted(completed) != list(range(len(completed))):
+                            raise ProviderError("Provider stream has unfinished or missing output items", transient=True)
+                        body["output"] = [completed[i] for i in range(len(completed))]
+                    elif isinstance(output, list) and len(output) < len(completed):
+                        raise ProviderError("Provider terminal output omits streamed items", transient=True)
                 return event
             return None
 

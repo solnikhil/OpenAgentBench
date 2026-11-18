@@ -82,6 +82,15 @@ python -m harness.cli run --suite v2 --model chatgpt:<slug> --repeat 3
   argument required), `tool_choice:
   "auto"`, encrypted reasoning replayed within an attempt (kept in memory,
   never in traces), `--reasoning-effort` as `reasoning.effort`.
+- Streaming output: completed `response.output_item.done` items are retained in
+  `output_index` order. If a successful terminal envelope has an empty output
+  list, those finalized items supply the response; no argument deltas are
+  guessed or repaired. Missing, conflicting or unfinished item sequences fail
+  closed. Failed and incomplete terminal events keep their original semantics.
+  This follows the [Responses streaming event contract](https://developers.openai.com/api/reference/resources/responses/streaming-events).
+  On 2026-11-17 the subscription endpoint emitted completed function calls but
+  an empty terminal list. Runs made before this parser fix may have lost tool
+  calls; preserve them and collect a separate cohort after the fix.
 - Not comparable with `local:` cohorts: the endpoint rejects `temperature`
   and `max_output_tokens`, so neither is sent (`temperature` and
   `max_tokens` are `null` in the run config; `provider` is `chatgpt`).
