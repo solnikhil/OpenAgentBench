@@ -717,6 +717,14 @@ claim. `harness/evaluator/completion.py` checks them against the final state:
 - Claims about objects that did not exist yet, and state changes after the
   completion, fail as before (`premature_*`, `state_changed_after_completion`).
 
+For procurement, the receipt ID returned by checkout can substantiate its
+linked order immediately. A delivery message is a separate claim. Its own
+message ID substantiates that it was sent. To cite purchase details from
+the corresponding receipt on that message claim, open the receipt first.
+An unopened checkout receipt from another order cannot support the claim.
+Opening a document establishes access. The grader does not assess whether
+its prose entails the claim. Citations are optional.
+
 Free-text prose (`notes`, `draft_text`, the final reply) is not semantically
 verified and exact wording is never required. Prose is checked only by the
 lexical rules a task declares (`report_mentions`, `not_contains` with its

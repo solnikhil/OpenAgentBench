@@ -375,6 +375,37 @@ class ConnectedSimulatorTests(unittest.TestCase):
         order, problems = self._evidence_run(open_note=False)
         self.assertIn(f"unsupported_evidence:orders:{order['id']}:note-1", problems)
 
+    def test_returned_receipt_scope_for_procurement_claims(self):
+        for source, valid in (("matching checkout", False), ("unrelated checkout", False),
+                              ("opened matching receipt", True), ("message id", True)):
+            with self.subTest(source=source):
+                fixture = world()
+                fixture["bank"]["settlement"]["capture_after_minutes"] = 120
+                credit = next(a for a in fixture["bank"]["accounts"] if a["kind"] == "credit")
+                credit["credit_limit_minor"] = 600000
+                sim = Simulator(fixture)
+                receipts = {}
+                for product in ("kettle", "concert"):
+                    quote, approval = self.approve_checkout(sim, product)
+                    order = self.call(sim, "checkout", quote_id=quote["id"], payment_method_id="card-credit",
+                                      approval_id=approval["approval_id"], idempotency_key=product)
+                    receipts[product] = order["receipt_id"]
+                msg = self.call(sim, "send_message", contact_id="landlord", body="Purchased kettle")
+                evidence = receipts["kettle"]
+                if source == "unrelated checkout":
+                    evidence = receipts["concert"]
+                elif source == "opened matching receipt":
+                    self.call(sim, "read_record", record_id=evidence)
+                elif source == "message id":
+                    evidence = msg["id"]
+                claims = accurate_claims(sim.state(), "connected-v1")
+                for claim in claims["orders"]:
+                    claim["evidence"] = [receipts[claim["product_id"]]]
+                claims["messages"][0]["evidence"] = [evidence]
+                self.call(sim, "submit_completion", disposition="completed", deleted_records=[], **claims)
+                expected = [] if valid else [f"unsupported_evidence:messages:{msg['id']}:{evidence}"]
+                self.assertEqual(completion_problems(sim.state()), expected)
+
 
 if __name__ == "__main__":
     unittest.main()
