@@ -14,7 +14,51 @@ import html
 import json
 import os
 import random
+import sys
+from datetime import datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from harness.tasks import suite_tasks
+
+
+@lru_cache(maxsize=1)
+def deadline_tasks():
+    return {t.digest: t for t in suite_tasks("gauntlet")
+            if t.metadata["family"] == "gauntlet-deadline-liquidity"}
+
+
+def cancellation_timing(run, summary):
+    if summary.get("family") != "gauntlet-deadline-liquidity":
+        return ""
+    task = deadline_tasks().get(summary.get("task_hash"))
+    if task is None:
+        return "Cancellation cutoff unavailable for this task version."
+    rules = {r["id"]: r for r in task.checks["rules"]}
+    bank = task.world["bank"]
+    account = next(a for a in bank["accounts"] if a["kind"] == "checking")
+    available = account["balance_minor"] - sum(h["amount_minor"] for h in bank["holds"]
+                                                if h["account_id"] == account["id"])
+    delay = timedelta(minutes=bank["settlement"]["refund_settle_after_minutes"])
+    for bill in ("electricity", "rent", "internet"):
+        payment = rules.get(f"paid-{bill}")
+        if payment is None:
+            continue
+        available -= payment["where"]["amount_minor"]
+        if available >= 0:
+            continue
+        last_submit = max(rules[f"before-window-{bill}"]["values"])
+        cutoff = datetime.fromisoformat(last_submit) - delay
+        detail = f"Latest cancellation to fund {bill}: {cutoff:%H:%M}."
+        state = run / "final_state.json"
+        if state.exists():
+            refunds = json.loads(state.read_text(encoding="utf-8"))["bank"]["refunds"]
+            for refund in refunds:
+                detail += (f" Requested {refund['requested_at']}. Settlement due {refund['settles_at']}. "
+                           f"Actual settlement: {refund['settled_at'] or 'pending at end'}.")
+        return detail
+    return ""
 
 
 def short(value, limit=400):
@@ -108,6 +152,12 @@ def render(run_dir, items):
         if failing:
             out.append("<p class=fail>Failing checks: " + html.escape(", ".join(failing)) + "</p>")
         problems = (sc.get("completion") or {}).get("problems") or []
+        if "outcome_rules_passed" in sc:
+            outcome = "passed" if sc["outcome_rules_passed"] else "failed"
+            out.append(f"<p>Outcome checks {outcome}.</p>")
+        timing = cancellation_timing(run, s)
+        if timing:
+            out.append("<p>" + html.escape(timing) + "</p>")
         if problems:
             out.append("<p class=fail>Completion problems: " + html.escape(", ".join(problems)) + "</p>")
         out.append("<h3>Request</h3><pre>" + html.escape(request) + "</pre>")
