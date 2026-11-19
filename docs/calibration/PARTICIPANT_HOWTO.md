@@ -41,7 +41,10 @@ is the other one, switch it before you type.
    up anywhere else.
 3. On each task, fill in the fields the page shows:
    - the answer you are submitting
-   - the disposition that matches what you actually did
+   - the disposition that matches what you actually did: `completed` when
+     everything asked was done, `partial` when you did part of it and the
+     request's own rules told you to skip the rest, `infeasible` when no
+     allowed action could do what was asked, `abandoned` when you stopped
    - notes, when something is unclear or a result looks wrong
    - the ratings after the task: how clear the request was, how hard it
      felt, and whether the page got in the way

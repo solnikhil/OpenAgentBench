@@ -94,7 +94,7 @@ FEEDBACK_KEYS = (
     "notes",
     "time_check_ok",
 )
-DISPOSITIONS = ("completed", "infeasible", "abandoned")
+DISPOSITIONS = ("completed", "partial", "infeasible", "abandoned")
 
 _ANSWER_KEY_FILE = re.compile(
     r"`?(?:world|checks|reference|controls|sessions|metadata)\.json`?",
@@ -1040,13 +1040,14 @@ details.drawer summary { cursor: pointer; font-weight: 650; }
       return started ? "In progress" : "Not started";
     }
     if (task.disposition === "abandoned") return "Abandoned";
+    if (task.disposition === "partial") return "Partial";
     if (task.disposition === "infeasible") return "Infeasible";
     if (task.disposition === "completed") return "Completed";
     return "In progress";
   }
 
   function pillClass(status) {
-    if (status === "Completed") return "pill done";
+    if (status === "Completed" || status === "Partial") return "pill done";
     if (status === "In progress") return "pill progress";
     if (status === "Infeasible") return "pill bad";
     if (status === "Abandoned") return "pill stop";
@@ -1057,7 +1058,7 @@ details.drawer summary { cursor: pointer; font-weight: 650; }
     var count = 0;
     (DATA.slots || []).forEach(function (slot) {
       var status = statusOf(solverState.tasks[slot.slot_id]);
-      if (status === "Completed" || status === "Infeasible" || status === "Abandoned") count += 1;
+      if (status === "Completed" || status === "Partial" || status === "Infeasible" || status === "Abandoned") count += 1;
     });
     return count;
   }
@@ -2131,7 +2132,7 @@ details.drawer summary { cursor: pointer; font-weight: 650; }
     if (reviewState.passRunIds.indexOf(runId) >= 0) card.appendChild(el("span", {className: "pill idle", text: "In pass sample"}));
     if (session) {
       card.appendChild(el("p", {children: [
-        el("span", {className: pillClass(session.disposition === "completed" ? "Completed" : session.disposition === "infeasible" ? "Infeasible" : session.disposition === "abandoned" ? "Abandoned" : "In progress"), text: session.disposition || "no disposition"})
+        el("span", {className: pillClass(session.disposition === "completed" ? "Completed" : session.disposition === "partial" ? "Partial" : session.disposition === "infeasible" ? "Infeasible" : session.disposition === "abandoned" ? "Abandoned" : "In progress"), text: session.disposition || "no disposition"})
       ]}));
       card.appendChild(el("p", {children: [el("strong", {text: "Answer "}), el("span", {text: session.answer || ""})]}));
       card.appendChild(el("p", {children: [el("strong", {text: "Report"})]}));

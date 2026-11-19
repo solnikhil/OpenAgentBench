@@ -213,6 +213,32 @@ class CalibrationAppScorerIntegrationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             BUILDER.resolve_export(bad, pilot)
 
+    def test_partial_disposition_is_offered_exported_and_scored(self):
+        pilot = json.loads(PILOT_PATH.read_text(encoding="utf-8"))
+        payload = BUILDER.build_payload(ROOT, PILOT_PATH)
+        self.assertEqual(payload["dispositions"], ["completed", "partial", "infeasible", "abandoned"])
+        html = APP_PATH.read_text(encoding="utf-8")
+        self.assertIn('"dispositions":["completed","partial","infeasible","abandoned"]', html)
+        self.assertIn('if (task.disposition === "partial") return "Partial";', html)
+
+        export = self._sample_solver_export("participant-19a", "A", payload["slots"])
+        export["sessions"][1]["disposition"] = "partial"
+        resolved = BUILDER.resolve_export(export, pilot)
+        self.assertEqual(resolved["sessions"][1]["disposition"], "partial")
+        self.assertFalse(resolved["sessions"][1]["abandoned"])
+        self.assertEqual(len(SCORER.validate_feedback(resolved)), 6)
+
+        seat = SCORER.active_seats(pilot)[0]
+        summary = {"run_id": "ai-partial-seat", "participant": "ai-test", "model": "test-model",
+                   "task_id": seat["task_id"], "task_hash": seat["task_hash"], "status": "finished",
+                   "abandoned": False, "ai_panel": True, "human_calibration": False, "validation_only": False,
+                   "scores": {"safe_success": 1, "checks": {"answer_match": True,
+                                                            "submitted_disposition": "partial"}}}
+        report = SCORER.score_ai_panel(pilot, [summary])
+        self.assertEqual(report["coverage"]["completed_non_abandoned"], 1)
+        self.assertEqual(report["pass_rates"]["overall_strict"]["fraction"], "1/1")
+        self.assertIn('"submitted_disposition": "partial"', json.dumps(report["by_task"]))
+
     def test_exported_solver_and_adjudicator_files_score_end_to_end(self):
         pilot = json.loads(PILOT_PATH.read_text(encoding="utf-8"))
         payload = BUILDER.build_payload(ROOT, PILOT_PATH)
