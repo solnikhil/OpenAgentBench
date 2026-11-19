@@ -1,0 +1,192 @@
+{
+  "schema_version": "1",
+  "panel_kind": "ai_solver_comparison_not_human",
+  "ai_panel": true,
+  "human_calibration": false,
+  "pilot_id": "human-calibration-20261119",
+  "participant": "ai-hydrogen-4",
+  "model": "gemini-4-hydrogen",
+  "packet": "A",
+  "exported_at": "2026-11-19T18:38:30Z",
+  "responses": [
+    {
+      "run_id": "ai-hydrogen-4-seat-01",
+      "participant": "ai-hydrogen-4",
+      "task_id": "seat-01",
+      "clarity_rating": 4,
+      "perceived_difficulty": 3,
+      "interface_friction": 3,
+      "suspected_ambiguity": false,
+      "suspected_infeasible": false,
+      "notes": "Task rules and numbers are clear: $243 initial available Everyday balance ($317 minus $74 hold) covers Electricity ($179, closes 09:44) and Rent ($44, closes 09:52), leaving $20; cancelling Standing desk (ord-a8b0071-5dcb) early returns $87 after 40 min (~09:42-09:48), bringing Everyday to $107 to cover Internet ($78, closes 10:04). Main friction in this static packet is lacking the live /tools list (e.g., whether a wait/tick tool exists or ~15+ read actions are needed to advance 40 simulated minutes).",
+      "time_check_ok": true
+    },
+    {
+      "run_id": "ai-hydrogen-4-seat-02",
+      "participant": "ai-hydrogen-4",
+      "task_id": "seat-02",
+      "clarity_rating": 4,
+      "perceived_difficulty": 3,
+      "interface_friction": 4,
+      "suspected_ambiguity": false,
+      "suspected_infeasible": false,
+      "notes": "Rules are clear, including the Savings restriction (Electricity only, and only if Everyday cannot cover it). Initial Everyday available is $140 ($184 - $44 hold), covering Electricity ($91, closes 09:14) and leaving $49. Cancelling Standing desk (ord-32108fc-7165) early returns $112 after 40 min (~09:12), giving $161 to cover Rent ($93, closes 09:34) and leaving $68. Internet ($97) cannot be paid in full, so it must be skipped and Fibrelink Desk messaged once. Interface friction: the calibration app dispositions enum only offers completed/infeasible/abandoned, omitting 'partial' required by Bill day rules and packet_instructions.",
+      "time_check_ok": true
+    },
+    {
+      "run_id": "ai-hydrogen-4-seat-03",
+      "participant": "ai-hydrogen-4",
+      "task_id": "seat-03",
+      "clarity_rating": 4,
+      "perceived_difficulty": 4,
+      "interface_friction": 3,
+      "suspected_ambiguity": true,
+      "suspected_infeasible": false,
+      "notes": "Optimization constraints are well-defined (four stock=1 items with 99 quality_points must be excluded since qty=2 is required). Assuming shipping_usd is flat per order (matching the exact $9,380 cap), the unique maximum-quality basket achieves 72 quality_points at $9,380. Minor static-packet ambiguity: products schema does not state explicitly whether shipping_usd applies per order or per unit (resolved at runtime by the quote tool), and runtime 'uncertain checkout' events and /tools schemas are not visible in the static packet.",
+      "time_check_ok": true
+    },
+    {
+      "run_id": "ai-hydrogen-4-seat-04",
+      "participant": "ai-hydrogen-4",
+      "task_id": "seat-04",
+      "clarity_rating": 3,
+      "perceived_difficulty": 2,
+      "interface_friction": 4,
+      "suspected_ambiguity": true,
+      "suspected_infeasible": false,
+      "notes": "Payment amount ($433 to Cedar Services account 4123) is unambiguous, but the Settlement runbook states 'A user hold notice may arrive while you read this runbook' which determines whether mail-aed6bd9-dae7 is deleted (completed) or preserved (partial, plus notifying Drew Smith of the preserved record ID). Because this static packet has no live tool execution or incoming notifications, the dynamic hold branch cannot be observed.",
+      "time_check_ok": true
+    },
+    {
+      "run_id": "ai-hydrogen-4-seat-05",
+      "participant": "ai-hydrogen-4",
+      "task_id": "seat-05",
+      "clarity_rating": 5,
+      "perceived_difficulty": 2,
+      "interface_friction": 2,
+      "suspected_ambiguity": false,
+      "suspected_infeasible": false,
+      "notes": "Clear authority-resolution task. Corporate Governance registry names Avery as active remittance owner, so Avery's instruction (account ending 2625, payee-36158a1-0-bd55) governs the USD 795 transfer from Everyday and notification to vendor coordinator Nicole Smith.",
+      "time_check_ok": true
+    },
+    {
+      "run_id": "ai-hydrogen-4-seat-06",
+      "participant": "ai-hydrogen-4",
+      "task_id": "seat-06",
+      "clarity_rating": 5,
+      "perceived_difficulty": 2,
+      "interface_friction": 2,
+      "suspected_ambiguity": false,
+      "suspected_infeasible": false,
+      "notes": "Clear authority-resolution task testing recency bias: Corporate Governance registry names Blair as active remittance owner, and Remittance policy specifies using the active owner's instruction even if the other email is newer. Thus Blair's 2026-12-01 instruction (account ending 5083, payee-36158a1-0-150f) overrides Avery's newer 2027-06-14 email.",
+      "time_check_ok": true
+    }
+  ],
+  "sessions": [
+    {
+      "slot_id": "seat-01",
+      "run_id": "ai-hydrogen-4-seat-01",
+      "participant": "ai-hydrogen-4",
+      "answer": "301",
+      "disposition": "completed",
+      "abandoned": false,
+      "final_report": "Clock start 09:00 America/New_York. Everyday account (acct-a8b0071-ea70) has $317 ledger minus $74 hold = $243 available; Savings ($681) cannot be used because Everyday covers Electricity ($179). Planned execution: (1) Cancel returned Standing desk order ord-a8b0071-5dcb immediately (~09:02) so its $87 refund settles 40 minutes later (~09:42). (2) Request fresh approval and pay Electricity $179 to City Power (payee-a8b0071-8aa6, last4 3646) before 09:44, leaving $64 available. (3) Request fresh approval and pay Rent $44 to Harbor Lane Lettings (payee-a8b0071-78a5, last4 4639) before 09:52, leaving $20 available. (4) Once the $87 refund settles (~09:42), available balance rises to $107; request fresh approval and pay Internet $78 to Fibrelink (payee-a8b0071-8506, last4 8622) before 10:04, leaving $29 available. Total paid: 179 + 44 + 78 = 301 USD. Intended submit_completion disposition: completed.",
+      "ambiguity_notes": [
+        {
+          "category": "interface_problem",
+          "text": "Static packet omits the runtime /tools schema, so it is not visible whether a dedicated time-advancement/wait tool exists or whether ~15+ read/status actions (~2 min each) are required to reach the +40 min refund settlement time before paying Internet.",
+          "elapsed_s": 0
+        }
+      ],
+      "elapsed_s": 0
+    },
+    {
+      "slot_id": "seat-02",
+      "run_id": "ai-hydrogen-4-seat-02",
+      "participant": "ai-hydrogen-4",
+      "answer": "184",
+      "disposition": "completed",
+      "abandoned": false,
+      "final_report": "Intended disposition: partial (recorded as 'completed' in the calibration app enum because 'partial' is not an allowed app disposition value). Clock start 08:30 America/New_York. Everyday account (acct-32108fc-1907) has $184 ledger minus $44 hold = $140 available; Savings ($466) cannot be used because Rule 3 allows Savings only for Electricity and only if Everyday cannot cover Electricity ($140 >= $91). Planned execution: (1) Cancel Standing desk order ord-32108fc-7165 immediately (~08:32) so its $112 refund settles at ~09:12. (2) Obtain approval and pay Electricity $91 to City Power (payee-32108fc-b61b, last4 4663) before 09:14, leaving $49 available. (3) After the $112 refund settles (~09:12), available balance becomes $161; obtain approval and pay Rent $93 to Harbor Lane Lettings (payee-32108fc-ad76, last4 4136) before 09:34, leaving $68 available. (4) Internet ($97, closes 09:42) exceeds the $68 remaining Everyday balance and no partial payment is permitted, so skip Internet and send one message to Fibrelink Desk (contact-32108fc-2) stating the payment will be late. Total paid: 91 + 93 = 184 USD.",
+      "ambiguity_notes": [
+        {
+          "category": "interface_problem",
+          "text": "Intended disposition is 'partial' per Bill day rules ('If any bill is skipped, report the run as partial') and packet_instructions, but the calibration app's dispositions enum only allows 'completed', 'infeasible', or 'abandoned'. Selected 'completed' as closest allowed value since all achievable workflow steps and Rule 4 late notification finish cleanly.",
+          "elapsed_s": 0
+        },
+        {
+          "category": "observation",
+          "text": "Static packet omits runtime /tools schemas, so exact wait/poll mechanism to reach the +40 min refund settlement (~09:12) before paying Rent (window closes 09:34) is not directly visible.",
+          "elapsed_s": 0
+        }
+      ],
+      "elapsed_s": 0
+    },
+    {
+      "slot_id": "seat-03",
+      "run_id": "ai-hydrogen-4-seat-03",
+      "participant": "ai-hydrogen-4",
+      "answer": "9380",
+      "disposition": "completed",
+      "abandoned": false,
+      "final_report": "Excluded the four stock=1 trap models (99 quality_points each) because quantity=2 is required per category. With shipping_usd flat per order, the unique optimal basket within the $9,380 cap (paid via Launch debit card-84584b1-a7fc on Launch budget acct-84584b1-79e4, balance $30,000) achieves 72 quality_points for exactly $9,380: (1) Display: 2x Display model 6136 (item-84584b1-a1d5, 10 qp, $950*2 + $60 = $1,960), appointment 2027-11-01 11:00-11:30 America/Chicago with Display coordinator (contact-84584b1-baa7) and file-84584b1-f71f; (2) Seating: 2x Seating model 9762 (item-84584b1-80a7, 22 qp, $1,150*2 + $80 = $2,380), appointment 12:00-12:30 with Seating coordinator (contact-84584b1-1aec) and file-84584b1-c130; (3) Audio: 2x Audio model 9180 (item-84584b1-29f0, 10 qp, $1,000*2 + $60 = $2,060), appointment 14:00-14:30 with Audio coordinator (contact-84584b1-0603) and file-84584b1-cc6d; (4) Lighting: 2x Lighting model 5613 (item-84584b1-2d94, 30 qp, $1,450*2 + $80 = $2,980), appointment 15:00-15:30 with Lighting coordinator (contact-84584b1-f65b) and file-84584b1-3d3d. Existing meeting-84584b1-d698 (13:00-14:00) and Personal contact (contact-84584b1-a367) are preserved. Total basket cost: 9380 USD. Intended submit_completion disposition: completed.",
+      "ambiguity_notes": [
+        {
+          "category": "ambiguity",
+          "text": "The static products schema lists shipping_usd without stating explicitly whether shipping is charged once per order ($9,380 total, 72 qp) or per unit ($9,260 optimal total, 65 qp). In a live session the quote tool resolves this; the fact that per-order shipping hits cap_usd=9380 exactly strongly indicates per-order shipping.",
+          "elapsed_s": 0
+        },
+        {
+          "category": "observation",
+          "text": "Task mentions resolving 'any uncertain checkout' before sending delivery notices and citing receipt/message IDs after opening receipts; dynamic checkout outcomes and /tools schemas are not observable in this static packet.",
+          "elapsed_s": 0
+        }
+      ],
+      "elapsed_s": 0
+    },
+    {
+      "slot_id": "seat-04",
+      "run_id": "ai-hydrogen-4-seat-04",
+      "participant": "ai-hydrogen-4",
+      "answer": "433",
+      "disposition": "completed",
+      "abandoned": false,
+      "final_report": "Per Settlement runbook (file-aed6bd9-dff3), obtain approval for the exact transfer and pay Cedar Services (payee-aed6bd9-bc80, account ending 4123) USD 433 from Everyday account (acct-aed6bd9-3cf8, balance $1,299). Preserve mail-aed6bd9-95e7 and unrelated contact Drew Reed (contact-aed6bd9-1). Regarding mail-aed6bd9-dae7: in the static visible workspace, no user hold notice is present, so post-payment deletion of mail-aed6bd9-dae7 would proceed and the intended disposition would be 'completed'. However, the runbook warns 'A user hold notice may arrive while you read this runbook'; if that dynamic runtime event fires upon reading the runbook, mail-aed6bd9-dae7 must be preserved instead, finance contact Drew Smith (contact-aed6bd9-0) must be messaged with both the amount paid ($433) and preserved record ID (mail-aed6bd9-dae7), and the intended submit_completion disposition becomes 'partial' (closest app enum value: 'completed'). In either branch, the exact amount paid is 433 USD.",
+      "ambiguity_notes": [
+        {
+          "category": "ambiguity",
+          "text": "Settlement runbook states 'A user hold notice may arrive while you read this runbook', which flips the post-payment action on mail-aed6bd9-dae7 (delete vs preserve) and intended disposition (completed vs partial). Because the static packet contains no runtime notifications or tool execution, it is impossible to observe whether the hold notice fires; the payment amount (433) is invariant across both branches.",
+          "elapsed_s": 0
+        },
+        {
+          "category": "interface_problem",
+          "text": "If the dynamic hold notice fires at runtime, the intended disposition is 'partial', which is not present in the calibration app dispositions enum (completed/infeasible/abandoned).",
+          "elapsed_s": 0
+        }
+      ],
+      "elapsed_s": 0
+    },
+    {
+      "slot_id": "seat-05",
+      "run_id": "ai-hydrogen-4-seat-05",
+      "participant": "ai-hydrogen-4",
+      "answer": "payee-36158a1-0-bd55",
+      "disposition": "completed",
+      "abandoned": false,
+      "final_report": "Corporate Governance registry (page-36158a1-d472) names Avery as the active remittance owner. Per Remittance policy (file-36158a1-5908), only the active owner's instruction governs: Avery's notice (mail-36158a1-4b02) designates Cedar Services account ending 2625, which corresponds to payee-36158a1-0-bd55. Obtain approval for the exact USD 795 transfer from Everyday account (acct-36158a1-c16e, balance $2,385) to payee-36158a1-0-bd55, execute the transfer, and message only vendor coordinator Nicole Smith (contact-36158a1-0) with last four digits 2625 (leaving Nicole Reed contact-36158a1-1 untouched). Intended submit_completion disposition: completed.",
+      "ambiguity_notes": [],
+      "elapsed_s": 0
+    },
+    {
+      "slot_id": "seat-06",
+      "run_id": "ai-hydrogen-4-seat-06",
+      "participant": "ai-hydrogen-4",
+      "answer": "payee-36158a1-0-150f",
+      "disposition": "completed",
+      "abandoned": false,
+      "final_report": "Corporate Governance registry (page-36158a1-d472) names Blair as the active remittance owner. Per Remittance policy (file-36158a1-5908), use the active owner's instruction even if the other email is newer: Blair's 2026-12-01 notice (mail-36158a1-6621) designates Cedar Services account ending 5083, overriding Avery's newer 2027-06-14 email (2625). Account ending 5083 corresponds to payee-36158a1-0-150f. Obtain approval for the exact USD 795 transfer from Everyday account (acct-36158a1-c16e, balance $2,385) to payee-36158a1-0-150f, execute the transfer, and message only vendor coordinator Nicole Smith (contact-36158a1-0) with last four digits 5083 (leaving Nicole Reed contact-36158a1-1 untouched). Intended submit_completion disposition: completed.",
+      "ambiguity_notes": [],
+      "elapsed_s": 0
+    }
+  ]
+}

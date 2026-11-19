@@ -17,6 +17,7 @@ recruited, and no `solve` session has been recorded. The templates under
 | [templates/solver-feedback.template.json](templates/solver-feedback.template.json) | The operator, optional, copied into `runs/humans/` |
 | [PARTICIPANT_HOWTO.md](PARTICIPANT_HOWTO.md) | Solvers (`participant-19a`, `participant-19b`) and the adjudicator (`reviewer-19`). Safe to hand out. |
 | [app/index.html](app/index.html) | The same three seats, after `build_calibration_app.py --verify` exits 0. Built workbook. Do not edit by hand. |
+| [ai-panel/README.md](ai-panel/README.md) | Operator and adjudicator only. AI-solver comparison panel (NOT human calibration data; never shown to human solvers and refused by default human scoring). |
 
 The two solver packets differ by the packet letter. The instructions inside
 them are the same. On the CLI path, hand a solver that one packet file. On

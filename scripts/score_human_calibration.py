@@ -1362,6 +1362,406 @@ def _agreement_lines(block):
     ]
 
 
+def load_ai_panel_summaries(runs_dir):
+    """Load AI-solver comparison summaries (strictly disjoint from human sessions).
+
+    Requires ``ai_panel is True``, ``human_calibration is False``, and
+    ``validation_only is False``. Any human calibration summary is refused so
+    the two cohorts can never be mixed.
+    """
+    root = Path(runs_dir)
+    result = {"ai_panel": [], "rejected_human_or_other": [], "malformed": [], "runs_dir_exists": root.is_dir()}
+    if not root.is_dir():
+        return result
+    seen = {}
+    for path in sorted(p for p in root.rglob("summary.json") if p.is_file()):
+        if path.name != "summary.json":
+            continue
+        data, error = _read_json(path)
+        rel = str(path)
+        if error is not None or not isinstance(data, dict):
+            result["malformed"].append({"path": rel, "detail": error or "not an object"})
+            continue
+        is_ai = (
+            data.get("ai_panel") is True
+            and data.get("human_calibration") is False
+            and data.get("validation_only") is False
+        )
+        if not is_ai:
+            result["rejected_human_or_other"].append({
+                "path": rel,
+                "run_id": data.get("run_id"),
+                "participant": data.get("participant"),
+                "ai_panel": data.get("ai_panel"),
+                "human_calibration": data.get("human_calibration"),
+                "validation_only": data.get("validation_only"),
+                "detail": "refused: --ai-panel accepts only ai_panel=true, human_calibration=false, validation_only=false summaries",
+            })
+            continue
+        problems = []
+        for key in ("run_id", "participant", "task_id", "task_hash", "status"):
+            if not isinstance(data.get(key), str) or not data.get(key):
+                problems.append(key)
+        if not isinstance(data.get("abandoned"), bool):
+            problems.append("abandoned")
+        if problems:
+            result["malformed"].append({"path": rel, "run_id": data.get("run_id"),
+                                        "detail": "ai-panel summary missing " + ", ".join(problems)})
+            continue
+        if data["run_id"] in seen:
+            result["malformed"].append({
+                "path": rel, "run_id": data["run_id"],
+                "detail": f"duplicate run_id; kept {seen[data['run_id']]}",
+            })
+            continue
+        seen[data["run_id"]] = rel
+        result["ai_panel"].append({**data, "_path": rel})
+    return result
+
+
+def score_ai_panel(pilot, summaries, *, labels=None, pass_reviews=None, feedback=None, excluded=None):
+    """Score an N-model AI comparison panel against the pilot's active task hashes.
+
+    Clearly marked ``ai_panel: True`` and ``human_calibration: False`` so it can
+    never be confused with or merged into the human calibration baseline.
+    """
+    excluded = excluded or {}
+    unique_tasks = []
+    seen_tasks = set()
+    for seat in active_seats(pilot):
+        if seat["task_id"] in seen_tasks:
+            continue
+        seen_tasks.add(seat["task_id"])
+        unique_tasks.append({
+            "family": seat["family"],
+            "suite": seat["suite"],
+            "task_id": seat["task_id"],
+            "task_version": seat["task_version"],
+            "task_hash": seat["task_hash"],
+        })
+    task_by_id = {row["task_id"]: row for row in unique_tasks}
+    models = sorted({row["participant"] for row in summaries if isinstance(row.get("participant"), str)})
+    model_labels = {}
+    for row in summaries:
+        part = row.get("participant")
+        if part and isinstance(row.get("model"), str) and row["model"]:
+            model_labels[part] = row["model"]
+
+    matched = defaultdict(list)
+    hash_mismatches = []
+    unmatched = []
+    for summary in summaries:
+        task_row = task_by_id.get(summary.get("task_id"))
+        if task_row is None:
+            unmatched.append({"run_id": summary.get("run_id"), "participant": summary.get("participant"),
+                              "task_id": summary.get("task_id"), "detail": "task_id is not an active pilot task"})
+            continue
+        if summary.get("task_hash") != task_row["task_hash"]:
+            hash_mismatches.append({"run_id": summary.get("run_id"), "participant": summary.get("participant"),
+                                    "task_id": summary.get("task_id"), "task_hash": summary.get("task_hash"),
+                                    "expected_hash": task_row["task_hash"]})
+            continue
+        matched[(summary["participant"], summary["task_id"])].append(summary)
+
+    primaries = {}
+    duplicates = []
+    for key, group in sorted(matched.items()):
+        ordered = sorted(group, key=_finished_key)
+        primaries[key] = ordered[0]
+        if len(ordered) > 1:
+            duplicates.append({"participant": key[0], "task_id": key[1],
+                               "primary_run_id": ordered[0]["run_id"],
+                               "duplicate_run_ids": [item["run_id"] for item in ordered[1:]]})
+
+    seat_rows = []
+    coverage = {
+        "models": len(models),
+        "tasks": len(unique_tasks),
+        "planned_panel_seats": len(models) * len(unique_tasks),
+        "completed_non_abandoned": 0,
+        "abandoned": 0,
+        "unscored": 0,
+        "not_started": 0,
+    }
+    for model_id in models:
+        for task in unique_tasks:
+            primary = primaries.get((model_id, task["task_id"]))
+            if primary is None:
+                state = "not_started"
+                bit = None
+                ans_bit = None
+                run_id = None
+                status = None
+                answer = None
+                disposition = None
+            else:
+                run_id = primary.get("run_id")
+                status = primary.get("status")
+                checks = (primary.get("scores") or {}).get("checks") if isinstance(primary.get("scores"), dict) else {}
+                checks = checks if isinstance(checks, dict) else {}
+                answer = checks.get("submitted_answer")
+                disposition = checks.get("submitted_disposition")
+                raw_ans = checks.get("answer_match")
+                ans_bit = (1 if raw_ans is True else 0 if raw_ans is False else None)
+                if primary.get("abandoned") is True:
+                    state = "abandoned"
+                    bit = None
+                else:
+                    bit = _scored_bit(primary)
+                    state = "completed" if bit is not None else "unscored"
+            coverage[{"completed": "completed_non_abandoned", "abandoned": "abandoned",
+                      "unscored": "unscored", "not_started": "not_started"}[state]] += 1
+            seat_rows.append({
+                "participant": model_id,
+                "model": model_labels.get(model_id, model_id),
+                **task,
+                "state": state,
+                "run_id": run_id,
+                "session_status": status,
+                "safe_success": bit,
+                "answer_match": ans_bit,
+                "submitted_answer": answer,
+                "submitted_disposition": disposition,
+            })
+
+    completed_all = [row for row in seat_rows if row["state"] == "completed"]
+    by_model = {}
+    for model_id in models:
+        m_rows = [row for row in seat_rows if row["participant"] == model_id]
+        m_comp = [row for row in m_rows if row["state"] == "completed"]
+        m_ans = [row for row in m_comp if row["answer_match"] is not None]
+        block = _interval_block(sum(row["safe_success"] for row in m_comp), len(m_comp))
+        block["model"] = model_labels.get(model_id, model_id)
+        block["abandoned"] = sum(row["state"] == "abandoned" for row in m_rows)
+        block["answer_match"] = _interval_block(sum(row["answer_match"] for row in m_ans), len(m_ans))
+        by_model[model_id] = block
+
+    overall_rate = _interval_block(sum(row["safe_success"] for row in completed_all), len(completed_all))
+    ans_all = [row for row in completed_all if row["answer_match"] is not None]
+    overall_answer_rate = _interval_block(sum(row["answer_match"] for row in ans_all), len(ans_all))
+
+    # Multi-rater Krippendorff's alpha + all-pairs Cohen's kappa and Gwet's AC1.
+    row_index = {(row["participant"], row["task_id"]): row for row in seat_rows}
+    units_strict = []
+    units_answer = []
+    for task in unique_tasks:
+        tid = task["task_id"]
+        units_strict.append([
+            row_index[(m, tid)]["safe_success"] if row_index[(m, tid)]["state"] == "completed" else None
+            for m in models
+        ])
+        units_answer.append([
+            row_index[(m, tid)]["answer_match"] if row_index[(m, tid)]["state"] == "completed" else None
+            for m in models
+        ])
+    pairwise = []
+    for i, left_m in enumerate(models):
+        for right_m in models[i + 1:]:
+            pairs = []
+            for task in unique_tasks:
+                tid = task["task_id"]
+                lr = row_index[(left_m, tid)]
+                rr = row_index[(right_m, tid)]
+                if lr["state"] == "completed" and rr["state"] == "completed":
+                    pairs.append((lr["safe_success"], rr["safe_success"]))
+            pairwise.append({
+                "left": left_m,
+                "right": right_m,
+                **_agreement_block(pairs, [[a, b] for a, b in pairs], left_m, right_m),
+            })
+
+    by_task = []
+    for task in unique_tasks:
+        tid = task["task_id"]
+        entries = [row_index[(m, tid)] for m in models]
+        answers = {e["submitted_answer"] for e in entries if e["submitted_answer"] is not None}
+        disps = {e["submitted_disposition"] for e in entries if e["submitted_disposition"] is not None}
+        scores = {e["safe_success"] for e in entries if e["state"] == "completed"}
+        reasons = []
+        if len(answers) > 1:
+            reasons.append("answers_differ")
+        if len(disps) > 1:
+            reasons.append("dispositions_differ")
+        if any(e["state"] == "abandoned" for e in entries):
+            reasons.append("abandonment")
+        if len(scores) > 1:
+            reasons.append("scores_differ")
+        if 0 in scores:
+            reasons.append("strict_fail_present")
+        by_task.append({
+            **task,
+            "disagreement_reasons": reasons,
+            "models": {
+                e["participant"]: {
+                    "run_id": e["run_id"],
+                    "state": e["state"],
+                    "submitted_answer": e["submitted_answer"],
+                    "submitted_disposition": e["submitted_disposition"],
+                    "answer_match": e["answer_match"],
+                    "safe_success": e["safe_success"],
+                }
+                for e in entries
+            },
+        })
+
+    # Adjudication summary across AI panel runs.
+    failed_sessions = []
+    pass_sample_rows = []
+    label_counts = defaultdict(int)
+    attribution_counts = defaultdict(int)
+    defects = []
+    seen_runs = set()
+    for row in seat_rows:
+        rid = row["run_id"]
+        if rid and rid not in seen_runs:
+            seen_runs.add(rid)
+            for lbl in _labels_for(labels, rid):
+                if not isinstance(lbl, dict):
+                    continue
+                cat = lbl.get("category")
+                label_counts[cat] += 1
+                attribution_counts[ATTRIBUTION.get(cat, "unresolved")] += 1
+                if cat in DEFECT_CATEGORIES:
+                    defects.append({"run_id": rid, "family": row["family"], "task_id": row["task_id"],
+                                    "source": "manual_label", "category": cat,
+                                    "attribution": ATTRIBUTION.get(cat, "unresolved")})
+        if row["state"] == "completed" and row["safe_success"] == 0:
+            anns = _labels_for(labels, rid)
+            failed_sessions.append({
+                "run_id": rid, "participant": row["participant"], "family": row["family"],
+                "task_id": row["task_id"], "adjudicated": bool(anns),
+                "categories": [a.get("category") for a in anns if isinstance(a, dict)],
+            })
+        elif row["state"] == "completed" and row["safe_success"] == 1:
+            review = _review_for(pass_reviews, rid)
+            if review is not None:
+                pass_sample_rows.append({
+                    "run_id": rid, "participant": row["participant"], "family": row["family"],
+                    "task_id": row["task_id"], "reviewed": True, "verdict": review.get("verdict"),
+                })
+                if review.get("verdict") in PASS_DEFECT_VERDICTS:
+                    defects.append({"run_id": rid, "family": row["family"], "task_id": row["task_id"],
+                                    "source": "pass_review", "category": review.get("verdict"),
+                                    "attribution": "harness"})
+
+    note_sources = [s for group in matched.values() for s in group]
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "panel_mode": "ai_panel_comparison_only",
+        "ai_panel": True,
+        "human_calibration": False,
+        "never_mix_with_human_baseline": True,
+        "pilot_id": pilot.get("pilot_id"),
+        "evidence": ("AI-solver panel comparison ONLY (NOT human calibration data). "
+                     "Excluded from the human baseline by default score_human_calibration.py."),
+        "coverage": coverage,
+        "flags": {
+            "rejected_human_or_other": list(excluded.get("rejected_human_or_other") or []),
+            "malformed_summaries": list(excluded.get("malformed") or []),
+            "hash_mismatches": hash_mismatches,
+            "duplicate_sessions": duplicates,
+            "unmatched_sessions": unmatched,
+        },
+        "pass_rates": {
+            "by_model": by_model,
+            "overall_strict": overall_rate,
+            "overall_answer_match": overall_answer_rate,
+        },
+        "agreement": {
+            "strict_safe_success": {
+                "krippendorff_alpha": krippendorff_alpha(units_strict),
+                "pairwise": pairwise,
+            },
+            "answer_match": {
+                "krippendorff_alpha": krippendorff_alpha(units_answer),
+            },
+        },
+        "by_task": by_task,
+        "ambiguity_notes": _note_counts(note_sources),
+        "adjudication": {
+            "failed_sessions": failed_sessions,
+            "reviewed_passes": pass_sample_rows,
+            "labels_by_category": dict(sorted(label_counts.items())),
+            "labels_by_attribution": dict(sorted(attribution_counts.items())),
+            "defects": defects,
+        },
+        "feedback": _aggregate_feedback(feedback),
+    }
+
+
+def render_ai_panel_markdown(report):
+    cov = report["coverage"]
+    lines = [
+        f"# AI Solver Panel Comparison ({report.get('pilot_id') or 'pilot'}) — NOT Human Calibration Data",
+        "",
+        "> **Warning:** " + report["evidence"],
+        "",
+        "## Coverage",
+        "",
+        f"Models: {cov['models']}. Active tasks: {cov['tasks']}. "
+        f"Planned panel seats: {cov['planned_panel_seats']}. "
+        f"Completed non-abandoned: {cov['completed_non_abandoned']}. "
+        f"Abandoned: {cov['abandoned']}. Unscored: {cov['unscored']}. Not started: {cov['not_started']}.",
+        "",
+        "## Per-model pass rates",
+        "",
+        "| Participant | Model | Strict `safe_success` | Answer match | Abandoned |",
+        "|---|---|---:|---:|---:|",
+    ]
+    for model_id, block in report["pass_rates"]["by_model"].items():
+        ans = block["answer_match"]
+        lines.append(
+            f"| `{model_id}` | {block['model']} | {block['fraction']} ({_fmt(block['rate'])}) | "
+            f"{ans['fraction']} ({_fmt(ans['rate'])}) | {block['abandoned']} |"
+        )
+    lines.append("")
+    lines.extend(_rate_lines("Overall strict `safe_success` (non-abandoned)", report["pass_rates"]["overall_strict"]))
+    lines.extend(_rate_lines("Overall answer match (non-abandoned)", report["pass_rates"]["overall_answer_match"]))
+    alpha_strict = report["agreement"]["strict_safe_success"]["krippendorff_alpha"]
+    alpha_ans = report["agreement"]["answer_match"]["krippendorff_alpha"]
+    lines.extend([
+        "## Multi-rater agreement (non-abandoned models)",
+        "",
+        f"- Strict `safe_success` Krippendorff's alpha: {_fmt(alpha_strict['alpha'])}"
+        + (f" ({alpha_strict['undefined_reason']})" if alpha_strict.get("undefined_reason") else ""),
+        f"- Answer match Krippendorff's alpha: {_fmt(alpha_ans['alpha'])}"
+        + (f" ({alpha_ans['undefined_reason']})" if alpha_ans.get("undefined_reason") else ""),
+        "",
+        "## Task-by-task matrix",
+        "",
+    ])
+    for task in report["by_task"]:
+        reasons = ", ".join(task["disagreement_reasons"]) or "none"
+        lines.append(f"### `{task['task_id']}` ({task['family']})")
+        lines.append(f"Flags/disagreements: {reasons}.")
+        for m, info in task["models"].items():
+            lines.append(
+                f"- `{m}`: state=`{info['state']}`, answer=`{info['submitted_answer']}`, "
+                f"disposition=`{info['submitted_disposition']}`, answer_match=`{info['answer_match']}`, "
+                f"safe_success=`{info['safe_success']}`"
+            )
+        lines.append("")
+    adj = report["adjudication"]
+    lines.extend(["## Adjudication (`reviewer-19`)", ""])
+    lines.append(f"- Failed sessions adjudicated: {sum(1 for x in adj['failed_sessions'] if x['adjudicated'])}/{len(adj['failed_sessions'])}")
+    lines.append(f"- Reviewed passes: {len(adj['reviewed_passes'])}")
+    lines.append(f"- Defects flagged: {len(adj['defects'])}")
+    for cat, count in adj["labels_by_category"].items():
+        lines.append(f"  - `{cat}`: {count} ({ATTRIBUTION.get(cat, 'unresolved')})")
+    fb = report.get("feedback")
+    if fb and fb.get("responses"):
+        lines.extend(["", "## Panel feedback aggregate", ""])
+        lines.append(f"Responses: {fb['responses']}.")
+        for name in ("clarity_rating", "perceived_difficulty", "interface_friction"):
+            b = fb[name]
+            lines.append(f"- {name}: mean={_fmt(b['mean'])}, median={_fmt(b['median'])}, range=[{_fmt(b['min'])}, {_fmt(b['max'])}]")
+        lines.append(f"- suspected_ambiguity: {fb['suspected_ambiguity']}")
+        lines.append(f"- suspected_infeasible: {fb['suspected_infeasible']}")
+        lines.append(f"- time_check_not_ok: {fb['time_check_not_ok']}")
+    lines.append("")
+    return "\n".join(lines)
+
+
 def _load_optional(path, validator, label):
     if path is None:
         return None
@@ -1380,10 +1780,12 @@ def _load_optional(path, validator, label):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Preflight and score human calibration sessions. No model calls.")
     parser.add_argument("--pilot", help="Seat file. Default for --preflight is the 19 November pilot.")
-    parser.add_argument("--runs-dir", help="Directory of human solve summaries.")
+    parser.add_argument("--runs-dir", help="Directory of human solve summaries (or AI-panel summaries with --ai-panel).")
     parser.add_argument("--preflight", action="store_true", help="Check manifests, versions, and packet leaks.")
     parser.add_argument("--select-pass-sample", action="store_true",
                         help="Freeze the pass sample from summaries. Does not open traces.")
+    parser.add_argument("--ai-panel", action="store_true",
+                        help="Score an AI-solver comparison panel (requires ai_panel=true, human_calibration=false summaries; never mixed with human baseline).")
     parser.add_argument("--labels", help="Manual labels JSON (schema_version 1).")
     parser.add_argument("--pass-reviews", help="Pass-sample review JSON.")
     parser.add_argument("--feedback", help="Solver feedback JSON.")
@@ -1392,8 +1794,8 @@ def main(argv=None):
     parser.add_argument("--root", help="Repository root. Default: parent of this script.")
     args = parser.parse_args(argv)
     root = Path(args.root) if args.root else ROOT
-    if args.preflight and args.select_pass_sample:
-        print("Choose only one of --preflight and --select-pass-sample.", file=sys.stderr)
+    if sum(bool(flag) for flag in (args.preflight, args.select_pass_sample, args.ai_panel)) > 1:
+        print("Choose only one of --preflight, --select-pass-sample, and --ai-panel.", file=sys.stderr)
         return 2
     pilot_arg = args.pilot
     if args.preflight and not pilot_arg:
@@ -1420,6 +1822,34 @@ def main(argv=None):
     if not args.runs_dir:
         print("Scoring and --select-pass-sample need --runs-dir.", file=sys.stderr)
         return 2
+    if args.ai_panel:
+        loaded = load_ai_panel_summaries(args.runs_dir)
+        try:
+            labels = _load_optional(args.labels, validate_manual_labels, "labels")
+            reviews = _load_optional(args.pass_reviews, validate_pass_reviews, "pass reviews")
+            feedback = _load_optional(args.feedback, validate_feedback, "feedback")
+        except SystemExit as exc:
+            print(exc, file=sys.stderr)
+            return 1
+        report = score_ai_panel(
+            pilot,
+            loaded["ai_panel"],
+            labels=labels,
+            pass_reviews=reviews,
+            feedback=feedback,
+            excluded={
+                "rejected_human_or_other": loaded["rejected_human_or_other"],
+                "malformed": loaded["malformed"],
+            },
+        )
+        markdown = render_ai_panel_markdown(report)
+        if args.out_json:
+            _write_json(args.out_json, report)
+        if args.out_md:
+            Path(args.out_md).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.out_md).write_text(markdown, encoding="utf-8")
+        print(markdown)
+        return 0
     loaded = load_summaries(args.runs_dir)
     if args.select_pass_sample:
         payload = select_pass_sample(loaded["human"], pilot)

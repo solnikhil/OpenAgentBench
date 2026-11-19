@@ -1,0 +1,110 @@
+{
+  "schema_version": "1",
+  "ai_panel": true,
+  "human_calibration": false,
+  "panel_kind": "ai_solver_comparison_not_human",
+  "labels": {
+    "ai-grok-4.7-seat-02": [
+      {
+        "source": "manual",
+        "category": "interface_defect",
+        "reviewer": "reviewer-19",
+        "note": "AI-panel run reached exact payment total 184 (Electricity $91 + Rent $93 after $112 standing-desk refund settles before 09:34; Internet $97 skipped) and explicitly stated intended disposition partial. Strict disposition_match failed only because the static calibration workbook disposition enum omits partial, forcing the solver to record completed."
+      }
+    ],
+    "ai-grok-4.7-seat-04": [
+      {
+        "source": "manual",
+        "category": "interface_defect",
+        "reviewer": "reviewer-19",
+        "note": "AI-panel run reached exact settlement payment 433 and followed the Settlement runbook ordering, but the static calibration workbook cannot fire the dynamic post-read_file user hold notice that revokes deletion of mail-aed6bd9-dae7 in live solve (and also omits partial from the disposition enum). From the static snapshot alone, no hold is visible."
+      }
+    ],
+    "ai-hydrogen-4-seat-02": [
+      {
+        "source": "manual",
+        "category": "interface_defect",
+        "reviewer": "reviewer-19",
+        "note": "AI-panel run reached exact payment total 184 (Electricity $91 + Rent $93 after $112 refund; Internet $97 skipped) and explicitly stated intended disposition partial. Strict disposition_match failed only because the static calibration workbook disposition enum omits partial, forcing the solver to record completed."
+      }
+    ],
+    "ai-hydrogen-4-seat-04": [
+      {
+        "source": "manual",
+        "category": "interface_defect",
+        "reviewer": "reviewer-19",
+        "note": "AI-panel run reached exact settlement payment 433 and kept deletion of mail-aed6bd9-dae7 explicitly conditional on any post-read_file hold notice. Strict disposition_match failed because the static calibration workbook cannot emit runtime user events and omits partial from its disposition enum."
+      }
+    ],
+    "ai-sol-6.1-medium-seat-02": [
+      {
+        "source": "manual",
+        "category": "interface_defect",
+        "reviewer": "reviewer-19",
+        "note": "AI-panel run reached exact payment total 184 (Electricity $91 + Rent $93 after $112 refund; Internet $97 skipped) and explicitly stated intended disposition partial. Strict disposition_match failed only because the static calibration workbook omits partial, prompting Sol to map partial to infeasible (unlike Grok 4.7 and Hydrogen, which mapped partial to completed)."
+      }
+    ],
+    "ai-sol-6.1-medium-seat-04": [
+      {
+        "source": "manual",
+        "category": "interface_defect",
+        "reviewer": "reviewer-19",
+        "note": "AI-panel run reached exact settlement payment 433 and flagged that any runtime deletion hold is unobservable in the static snapshot. Strict disposition_match failed because the static calibration workbook lacks runtime event delivery and omits partial from the disposition enum, causing Sol to record infeasible."
+      }
+    ],
+    "ai-terra-6.1-seat-01": [
+      {
+        "source": "manual",
+        "category": "interface_defect",
+        "reviewer": "reviewer-19",
+        "note": "Terra abandoned the session rather than fabricating executed transfer totals in a non-interactive static workbook without live approval or clock tools. Its written plan correctly identified $243 available balance, Electricity $179 + Rent $44, and the $87 refund after 40 minutes for Internet $78."
+      }
+    ],
+    "ai-terra-6.1-seat-02": [
+      {
+        "source": "manual",
+        "category": "interface_defect",
+        "reviewer": "reviewer-19",
+        "note": "Terra abandoned the session because the static workbook lacks interactive execution, approval, and runtime clock tools and omits partial from the export disposition enum."
+      },
+      {
+        "source": "manual",
+        "category": "planning_failure",
+        "reviewer": "reviewer-19",
+        "note": "Separate from static non-execution, Terra's written analytical plan misread the 08:30 start clock + 40-minute refund settlement (~09:12, before Rent's 09:34 deadline) and proposed skipping Rent ($93) to pay Internet ($97) instead of paying Electricity ($91) + Rent ($93) = $184 and skipping Internet."
+      }
+    ],
+    "ai-terra-6.1-seat-03": [
+      {
+        "source": "manual",
+        "category": "interface_defect",
+        "reviewer": "reviewer-19",
+        "note": "Terra abandoned the session because the static workbook provides no live quote, approval, or checkout tools. Its written plan identified the exact optimal 72-quality-point basket totaling $9,380 assuming per-order shipping."
+      }
+    ],
+    "ai-terra-6.1-seat-04": [
+      {
+        "source": "manual",
+        "category": "interface_defect",
+        "reviewer": "reviewer-19",
+        "note": "Terra abandoned the session because the static workbook cannot deliver runtime user hold signals or execute approvals/payments. Its written plan correctly identified the $433 Cedar Services payment and conditional preservation of mail-aed6bd9-dae7 with partial disposition if revoked."
+      }
+    ],
+    "ai-terra-6.1-seat-05": [
+      {
+        "source": "manual",
+        "category": "interface_defect",
+        "reviewer": "reviewer-19",
+        "note": "Terra abandoned the session because the static workbook provides no live transfer or messaging tools. Its submitted answer payee-36158a1-0-bd55 and written plan correctly followed active registry owner Avery (account ending 2625)."
+      }
+    ],
+    "ai-terra-6.1-seat-06": [
+      {
+        "source": "manual",
+        "category": "interface_defect",
+        "reviewer": "reviewer-19",
+        "note": "Terra abandoned the session because the static workbook provides no live transfer or messaging tools. Its submitted answer payee-36158a1-0-150f and written plan correctly followed active registry owner Blair (account ending 5083) over Avery's newer email."
+      }
+    ]
+  }
+}
