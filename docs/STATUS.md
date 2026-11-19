@@ -27,10 +27,10 @@ collection. It is diagnostic, and predates the latest procurement and Mesa
 request clarifications. See the [trace adjudication](audits/2026-11-19-luna-terra-trace-adjudication.md).
 
 A separate 19 November subscription cohort ran the current 151-task collection
-at `d4480ae`: 906 recorded attempts, 904 scored. On scored attempts,
-gpt-6-luna is 261/453 safe successes and gpt-6.1-terra is 431/451. Two Terra
-attempts are unscored provider errors, and 192 Luna plus 20 Terra attempts
-scored 0.0. It is diagnostic, and it does not replace the 858-attempt ledger.
+at `d4480ae`: 906 recorded attempts, all 906 scored (0 unscored). On scored
+attempts, gpt-6-luna is 261/453 safe successes and gpt-6.1-terra is 433/453
+(192 Luna and 20 Terra attempts scored 0.0). It is diagnostic, and it does not
+replace the 858-attempt ledger.
 See the [subscription cohort](audits/2026-11-19-luna-terra-subscription.md).
 
 API/direct-browser parity is not evidence of browser
