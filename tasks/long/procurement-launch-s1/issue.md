@@ -3,3 +3,5 @@ Finish the launch procurement and delivery coordination. The four Procurement br
 Answer format: in submit_completion, put in answer only that amount in whole US dollars, written as digits (for example 1234). Put nothing else in answer; an answer that names more than one value is not accepted.
 
 Evidence is optional. A receipt ID returned by checkout supports its order. For a delivery-message claim, cite the message ID to substantiate sending it. To cite purchase details from a receipt on that message claim, open the matching receipt first.
+
+Delivery slots are fixed: create each appointment at exactly the start and end time in its brief. An appointment that starts at the moment another one ends does not overlap it.

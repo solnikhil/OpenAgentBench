@@ -10,8 +10,8 @@ from pathlib import Path
 from harness.review import load_manual
 
 ROOT = Path(__file__).resolve().parents[1]
-PILOT_PATH = ROOT / "pilots" / "human-calibration-20261119.json"
 AI_PANEL_DIR = ROOT / "docs" / "calibration" / "ai-panel"
+PILOT_PATH = AI_PANEL_DIR / "pilot-as-run.json"
 
 
 def load_module():

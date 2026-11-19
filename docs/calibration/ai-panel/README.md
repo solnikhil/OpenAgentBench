@@ -52,13 +52,25 @@ Full machine-readable and Markdown reports:
    - `seat-03`'s Audio delivery slot (`14:00–16:00`) touches the existing `13:00–14:00` client review at `14:00`.
 4. **Clean tasks & zero packet leaks:** `seat-05` and `seat-06` (`gauntlet-authority-conflict`) had zero ambiguity across all 4 models. Both [input-visible-packet.json](input-visible-packet.json) and [../app/index.html](../app/index.html) pass leak checks with zero leaked `task_id`s, `family` names, `task_hash`es, or answer-key fields.
 
+## Follow-up on 20 November 2026
+
+The panel ran against the seat file and task versions frozen in
+[pilot-as-run.json](pilot-as-run.json). After it ran, the workbook gained a
+`partial` disposition (finding 1), and the requests behind `seat-01` to
+`seat-03` were revised: `gauntlet-deadline-liquidity` 1.3.0 states the exact
+clock tick and that a transfer must be submitted before the closing time, and
+`procurement-launch` 1.5.0 states that a slot starting when another
+appointment ends does not overlap it (finding 3). Findings 2 (static snapshot
+limits) still apply. The live seat file now pins the revised hashes, so
+re-score this panel against `pilot-as-run.json`, not the live seat file.
+
 ## Re-scoring commands
 
 Re-score the AI panel (strictly separated `--ai-panel` mode):
 
 ```bash
 python scripts/score_human_calibration.py --ai-panel \
-  --pilot pilots/human-calibration-20261119.json \
+  --pilot docs/calibration/ai-panel/pilot-as-run.json \
   --runs-dir docs/calibration/ai-panel/summaries \
   --labels docs/calibration/ai-panel/adjudication/manual-labels.json \
   --pass-reviews docs/calibration/ai-panel/adjudication/pass-sample-review.json \
@@ -71,7 +83,7 @@ Verify that default (human) scoring refuses every AI-panel summary:
 
 ```bash
 python scripts/score_human_calibration.py \
-  --pilot pilots/human-calibration-20261119.json \
+  --pilot docs/calibration/ai-panel/pilot-as-run.json \
   --runs-dir docs/calibration/ai-panel/summaries \
   --out-json docs/calibration/ai-panel/reports/human-scorer-refusal-check.json
 ```

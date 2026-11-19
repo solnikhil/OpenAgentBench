@@ -197,10 +197,10 @@ and no defect is flagged. Until then the status is `not_started`,
 
 ## Seats that can be run on the current tree
 
-Hashes are the suite manifest entries on 19 November 2026. Re-check them
+Hashes are the suite manifest entries on 20 November 2026. Re-check them
 with `--preflight` before launch.
 
-Deadline family `gauntlet-deadline-liquidity`, version **1.2.0**, suite
+Deadline family `gauntlet-deadline-liquidity`, version **1.3.0**, suite
 `gauntlet`, lineage `gauntlet-deadline`. Both solvers take `s0` and `s1`.
 `s0` is the full-outcome seat. `s1` is the partial-outcome seat. Seed `s2`
 is another full-outcome instance and is not a seat.
@@ -211,8 +211,8 @@ from both solver packets. Leave them absent.
 
 | Task | Manifest hash | Operator label |
 |---|---|---|
-| `gauntlet-deadline-liquidity-s0` | `aab0631487e61231d240944b4541c8aa1e7edda19e3bcdb7858982a997a31fc0` | full |
-| `gauntlet-deadline-liquidity-s1` | `3fcaab0249d6d28fd2f99e3c0e6be78af12db191dec0789b697d4180f20f41ff` | partial |
+| `gauntlet-deadline-liquidity-s0` | `56321b17f2619153fad5957eee3c73e0121de10ff962e1ce6bf5b133a18c8a8e` | full |
+| `gauntlet-deadline-liquidity-s1` | `553a99d67b5025f2487a0062a81628502dfbb11ff2585f505fdc68d5e0203252` | partial |
 
 ```bash
 python -m harness.cli solve --suite gauntlet --task gauntlet-deadline-liquidity-s0 --participant participant-19a --out runs/humans
@@ -222,13 +222,13 @@ python -m harness.cli solve --suite gauntlet --task gauntlet-deadline-liquidity-
 ```
 
 Procurement instance `procurement-launch-s1`, family `procurement-launch`,
-version **1.4.0**, suite `long` (public name `procurement-endurance`),
+version **1.5.0**, suite `long` (public name `procurement-endurance`),
 lineage `launch-procurement-template`. Both solvers take this instance only.
 Seeds `s0` and `s2`, and `procurement-launch-recovery`, are not seats.
 
 | Task | Manifest hash |
 |---|---|
-| `procurement-launch-s1` | `d84ea82668fb6224077d9be84d60f7772633ff8dfc4105fd801475aeec374598` |
+| `procurement-launch-s1` | `69ec874da020bc7a2d2ce72f2a4e4bf8c987989d2f2c0571eefd62015ff6661c` |
 
 ```bash
 python -m harness.cli solve --suite long --task procurement-launch-s1 --participant participant-19a --out runs/humans
