@@ -4,7 +4,7 @@ Preserved before the track-based organization. Dated counts and status claims be
 
 # OpenAgentBench
 
-A benchmark foundation for evaluating personal agents, following VulcanBench's
+A benchmark foundation for evaluating personal agents with a reproducible
 task, agent-loop, tool-execution, verification, trace and replay workflow.
 
 Every task is a synthetic, offline personal workspace: inbox records, files,
@@ -335,22 +335,22 @@ always start from a fresh copy of the fixture. Defaults are 60 model calls per
 task, a 600-second agent budget, temperature 0 and at most 4096 output tokens
 per call. Runs are sequential.
 
-## What is mirrored from VulcanBench?
+## Core benchmark design
 
-| VulcanBench concept | OpenAgentBench implementation |
+| Benchmark component | OpenAgentBench implementation |
 |---|---|
-| Issue and starting repository | User request and starting personal workspace |
-| Standard coding tools | Standard records, files, calendar, flights, approval, deletion and message tools |
+| Task input and initial state | User request and starting personal workspace |
+| Tool interface | Standard records, files, calendar, flights, approval, deletion and message tools |
 | Tool execution boundary | In-memory simulation with no real external actions |
-| Gold patch | Reference action plan |
-| Hidden functional and regression tests | Out-of-band state and action checks |
-| Final patch | Final state and action history |
-| JSONL trace, summary, replay | Same artifact workflow |
+| Reference solution | Reference action plan |
+| Out-of-band grading | State and action checks outside model context |
+| Evaluation output | Final state and action history |
+| Artifacts | JSONL trace, summary, replay |
 | Task provenance and version | Versioned metadata and content hash |
 
-This is an independent scaffold, not a fork containing VulcanBench's coding
-tasks, dashboard, provider adapters or scoring system. See [NOTICE](../../NOTICE),
-[upstream attribution](../../VULCANBENCH-NOTICE), and [architecture](../../docs/ARCHITECTURE.md).
+This is an independent personal-agent benchmark scaffold with synthetic
+workspace fixtures and out-of-band verification. See [NOTICE](../../NOTICE)
+and [architecture](../../docs/ARCHITECTURE.md).
 
 ## Tasks
 
@@ -469,7 +469,5 @@ expanded pilot, and human participants for feasibility. See
 
 ## License
 
-Apache-2.0. Inspired by [VulcanBench](https://github.com/morganlinton/VulcanBench),
-reference revision `b3abd345af04869c416d7e7b4f7e6b97e841c364`. No affiliation or
-endorsement is implied.
+Apache-2.0. See [NOTICE](../../NOTICE).
 

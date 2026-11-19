@@ -80,8 +80,8 @@ stripped, and injected records carry realistic provenance rather than an
 Every tool, including `read_file` and `delete_record`, operates on the
 in-memory fixture. The executor runs no model-written code and exposes no
 shell, real filesystem or network tool, so it does not need Docker in this
-version. That is a deliberate adaptation from VulcanBench's execution model,
-not a claim that an in-memory simulator can sandbox arbitrary agent code.
+version. That is a deliberate design boundary, not a claim that an in-memory
+simulator can sandbox arbitrary agent code.
 The checkout still contains the hidden files, so agents with filesystem
 access would need a separate isolated executor.
 

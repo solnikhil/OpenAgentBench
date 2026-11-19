@@ -70,7 +70,7 @@ move a historical pilot onto a later manifest.
 | Maintainer admission on private held-out tree | **BLOCKED** | Maintainer must run admission controls on the local private directory (`2026-11-19-finalized`) before any private scoring (`docs/HELD_OUT.md`). |
 | Fresh authorized multi-model release run | **BLOCKED** | Requires maintainer authorization, budget approval, predeclared repeat count (>= 5 for `pass^k`), and fresh execution against the frozen release commit (`docs/STUDY_CHARTER.md`, `docs/RESULTS_POLICY.md`). |
 | Venue selection and manuscript drafting | **BLOCKED** | Requires author decision among confirmed open venues (ICML 2027 abstract 14 Jan 2027, ACL 2027 ARR 4 Jan 2027, or rolling TMLR) and completion of required evidence for the chosen claims. |
-| Legal/provenance sign-off, maintainer contact, CI & release tag | **BLOCKED** | Requires maintainer legal review (`LICENSE` line 189 copyright notice vs `NOTICE`), `SECURITY.md` / contact setup, Linux/macOS CI logs, and tagging the release commit (`docs/RELEASE.md`). |
+| Legal/provenance sign-off, maintainer contact, CI & release tag | **BLOCKED** | Requires maintainer legal/provenance sign-off (`LICENSE` and `NOTICE` aligned on `Copyright 2026 OpenAgentBench contributors`), `SECURITY.md` / contact setup, Linux/macOS CI logs, and tagging the release commit (`docs/RELEASE.md`). |
 
 A submission that reports model numbers needs a fresh, authorized run against
 the manifest named in the paper, with the results-policy fields filled in.
@@ -123,9 +123,9 @@ and NeurIPS 2026 are not open calls for a new paper.
 `python scripts/check_release_readiness.py`. Items that are already true and
 items that are still open:
 
-- The license is Apache-2.0, with `NOTICE` and `VULCANBENCH-NOTICE`. A legal
-  review of imported material (including `LICENSE` line 189 vs `NOTICE`) is
-  still an open checklist item.
+- The license is Apache-2.0, with `NOTICE`. Both `LICENSE` and `NOTICE` carry
+  `Copyright 2026 OpenAgentBench contributors`; formal legal sign-off remains
+  an open checklist item.
 - Frozen task files and generator sources stay in the repository so published
   results can be regenerated. Do not delete a suite to make the release
   smaller.

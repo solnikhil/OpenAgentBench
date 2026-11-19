@@ -109,8 +109,8 @@ challenge membership stays fixed.
 
 ## Licensing, provenance, and personal data
 
-- Repository license: Apache-2.0 (`LICENSE`), with attribution notices in
-  `NOTICE` and `VULCANBENCH-NOTICE`. Formal legal provenance review remains an
+- Repository license: Apache-2.0 (`LICENSE`), with attribution and
+  provider-terms notices in `NOTICE`. Formal legal provenance review remains an
   open release gate in `docs/RELEASE.md`.
 - All task fixtures, names, addresses, emails (`.example`), bank accounts, and
   invoices are synthetic; no real personal data is included.

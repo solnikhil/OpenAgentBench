@@ -70,5 +70,5 @@ selections in `selections/`, and tests in `tests/`. `pilots/` contains planning
 templates; `runs/` is ignored local output. `deploy/` contains runner deployment
 support. Historical documents are indexed separately from current guidance.
 
-Licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE) and
-[VULCANBENCH-NOTICE](VULCANBENCH-NOTICE) for attribution.
+Licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE) for licensing,
+provider-terms, and trademark notices.

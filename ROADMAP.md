@@ -44,9 +44,9 @@ Even a controlled comparison measures a model operating through a particular
 interface. Tool schemas, prompts, context limits and orchestration still matter
 and must be disclosed.
 
-## 3. Follow VulcanBench's workflow
+## 3. Evaluation workflow
 
-Keep the structural pattern that motivated this project:
+Follow a reproducible end-to-end evaluation loop:
 
 1. Load a versioned task and a reproducible starting workspace.
 2. Give the agent a user request and a shared set of tools.
@@ -63,7 +63,7 @@ actions taken to reach it. Reference plans validate the environment; they must
 never be passed to a scored model or counted as model performance.
 
 See [architecture](docs/ARCHITECTURE.md) for the current implementation and
-[NOTICE](NOTICE) for VulcanBench attribution.
+[NOTICE](NOTICE) for licensing and attribution notices.
 
 ## 4. What makes a worthwhile hard task
 
@@ -236,7 +236,7 @@ fixtures or connected personal accounts.
 
 ### Phase 0: working foundation (implemented)
 
-- [x] Local Git repository and VulcanBench attribution.
+- [x] Local Git repository and Apache-2.0 licensing.
 - [x] Versioned task directories and content hashes.
 - [x] Shared tool-calling loop and local API adapter.
 - [x] Synthetic travel, contacts, calendar and source records.
