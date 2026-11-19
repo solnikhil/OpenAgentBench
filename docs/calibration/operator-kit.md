@@ -19,6 +19,47 @@ or this directory.
 The solvers work independently. They do not watch each other, share notes, or
 see scores. The adjudicator does not run a session.
 
+## Optional browser platform
+
+The CLI `solve` steps below stay the path for a live session. A second,
+optional path is the static workbook
+[app/index.html](app/index.html), with
+[PARTICIPANT_HOWTO.md](PARTICIPANT_HOWTO.md) as the page you hand to a
+solver or to `reviewer-19`.
+
+The workbook shows the packet instructions and six tasks. It never exposes
+answer keys, and it never computes `safe_success`. Grading stays on the
+operator machine, in `scripts/score_human_calibration.py`, from `solve`
+summaries and from the JSON the page exports. This page is not
+`solve --surface browser`. The pilot surface remains `api`.
+
+Before you send the file or a hosted link, rebuild and verify. Neither
+command calls a model:
+
+```bash
+python scripts/build_calibration_app.py
+python scripts/build_calibration_app.py --verify
+```
+
+The first command rebuilds `docs/calibration/app/index.html` from the pilot
+and the packets. `--verify` checks that the page is fresh and that the
+solver-visible text has no packet leak. Share the page only when that
+command exits 0.
+
+Solvers export one JSON file. The reviewer exports `manual-labels.json`,
+`pass-sample-review.json`, and a merged `solver-feedback.json`. Those files
+follow [COLLECTION_FORMAT.md](COLLECTION_FORMAT.md). The page names tasks
+`seat-01` through `seat-06`. Map those ids back to pilot `task_id`s on the
+operator machine, then score with the command in the turnkey workflow:
+
+```bash
+python scripts/build_calibration_app.py --resolve-export path/to/export.json --pilot pilots/human-calibration-20261119.json --out path/to/resolved.json
+```
+
+Pass the resolved labels, pass reviews, and feedback with `--labels`,
+`--pass-reviews`, and `--feedback`. Keep the resolved file off any machine
+a solver can read.
+
 ## Turnkey workflow
 
 Run these steps in order. Do not skip the preflight. A non-zero preflight
@@ -66,7 +107,7 @@ For each active seat (status `not_started`, one task, one solver):
 1. Use a machine where the solver cannot browse the checkout. The checkout
    contains the answers. The operator starts `solve`. The solver types only
    at `workspace>`.
-2. Hand the solver their packet file and nothing else from `docs/calibration/`.
+2. On the CLI path, hand the solver their packet file and nothing else from `docs/calibration/`. The workbook is a separate path; see [Optional browser platform](#optional-browser-platform).
 3. Read the packet if they ask what to do. Add no example, hint or paraphrase
    of the request. For an interface question, repeat the packet. Refuse
    questions about the request.
@@ -142,7 +183,7 @@ and no defect is flagged. Until then the status is `not_started`,
 1. Use a machine where the solver cannot browse the checkout. The checkout
    contains the answers. The operator starts `solve`. The solver types only
    at `workspace>`.
-2. Hand the solver their packet file and nothing else from `docs/calibration/`.
+2. On the CLI path, hand the solver their packet file and nothing else from `docs/calibration/`. The workbook is a separate path; see [Optional browser platform](#optional-browser-platform).
 3. Read the packet if they ask what to do. Add no example, hint or paraphrase
    of the request. For an interface question, repeat the packet. Refuse
    questions about the request.

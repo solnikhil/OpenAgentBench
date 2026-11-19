@@ -15,10 +15,15 @@ recruited, and no `solve` session has been recorded. The templates under
 | [templates/manual-labels.template.json](templates/manual-labels.template.json) | The adjudicator, copied into `runs/humans/` before a label |
 | [templates/pass-sample-review.template.json](templates/pass-sample-review.template.json) | The adjudicator, copied into `runs/humans/` before pass review |
 | [templates/solver-feedback.template.json](templates/solver-feedback.template.json) | The operator, optional, copied into `runs/humans/` |
+| [PARTICIPANT_HOWTO.md](PARTICIPANT_HOWTO.md) | Solvers (`participant-19a`, `participant-19b`) and the adjudicator (`reviewer-19`). Safe to hand out. |
+| [app/index.html](app/index.html) | The same three seats, after `build_calibration_app.py --verify` exits 0. Built workbook. Do not edit by hand. |
 
 The two solver packets differ by the packet letter. The instructions inside
-them are the same. Hand a solver that one file. Do not hand them this
-directory, the operator kit, the seat file, or the checkout.
+them are the same. On the CLI path, hand a solver that one packet file. On
+the workbook path, hand
+[PARTICIPANT_HOWTO.md](PARTICIPANT_HOWTO.md) and
+[app/index.html](app/index.html), or send a hosted link to the page. Do not
+hand them this directory, the operator kit, the seat file, or the checkout.
 
 Seats are in
 [../../pilots/human-calibration-20261119.json](../../pilots/human-calibration-20261119.json).
@@ -53,3 +58,50 @@ python scripts/score_human_calibration.py --pilot pilots/human-calibration-20261
 Field-by-field rules for the JSON files are in
 [COLLECTION_FORMAT.md](COLLECTION_FORMAT.md). The seat-by-seat order is in
 [operator-kit.md](operator-kit.md).
+
+## Static calibration web app
+
+The workbook is one generated file, [app/index.html](app/index.html).
+Solvers and the adjudicator open that file, or a hosted copy of it. The
+page they follow is [PARTICIPANT_HOWTO.md](PARTICIPANT_HOWTO.md).
+
+Rebuild the page from the pilot and the packets. This command does not
+call a model:
+
+```bash
+python scripts/build_calibration_app.py
+```
+
+Check that the built page is fresh and that the solver-visible text has
+no packet leak:
+
+```bash
+python scripts/build_calibration_app.py --verify
+```
+
+Share the page only after `--verify` exits 0. Either:
+
+- Send `docs/calibration/app/index.html` and
+  `docs/calibration/PARTICIPANT_HOWTO.md`. The participant double-clicks
+  the HTML file and works offline.
+- Host the `docs/` tree on GitHub Pages. The page is
+  `calibration/app/index.html` on that site. Send one link per seat:
+  `?seat=participant-19a`, `?seat=participant-19b`, or
+  `?seat=reviewer-19`.
+
+Exported JSON matches [COLLECTION_FORMAT.md](COLLECTION_FORMAT.md) and is
+input to `scripts/score_human_calibration.py`. A solver returns one file.
+The adjudicator returns `manual-labels.json`, `pass-sample-review.json`,
+and a merged `solver-feedback.json`. Pass those to `--labels`,
+`--pass-reviews`, and `--feedback` in the score command above.
+
+The page labels the six tasks `seat-01` through `seat-06`, so the copy a
+participant keeps does not carry pilot `task_id`s. Map those opaque ids
+back on the operator machine:
+
+```bash
+python scripts/build_calibration_app.py --resolve-export path/to/export.json --pilot pilots/human-calibration-20261119.json --out path/to/resolved.json
+```
+
+Leave the resolved file where only the operator can read it. The page
+itself does not grade a session.
