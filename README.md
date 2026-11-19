@@ -62,6 +62,7 @@ containment and an unprivileged runner. Dynamic tasks support the API surface.
 - [Documentation index](docs/README.md): operators, methodology and contributors.
 - [Contributing](CONTRIBUTING.md): changes, tests and task versioning.
 - [Release checklist](docs/RELEASE.md): evidence, provenance and artifact review.
+- [Security policy](SECURITY.md): private vulnerability reporting.
 - [Architecture](docs/ARCHITECTURE.md), [grading](docs/GRADING.md), and [schemas](docs/SCHEMAS.md).
 - [Roadmap](ROADMAP.md): longer-term goals.
 
