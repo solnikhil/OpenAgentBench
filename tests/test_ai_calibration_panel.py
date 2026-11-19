@@ -107,7 +107,7 @@ class TestAICalibrationPanel(unittest.TestCase):
         self.assertEqual(len(validated_feedback), 24)
 
     def test_default_human_scorer_refuses_all_ai_panel_summaries(self):
-        loaded = MOD.load_summaries(AI_PANEL_DIR / "runs")
+        loaded = MOD.load_summaries(AI_PANEL_DIR / "summaries")
         self.assertEqual(len(loaded["human"]), 0)
         self.assertEqual(len(loaded["malformed"]), 0)
         self.assertEqual(len(loaded["non_human"]), 24)
@@ -175,7 +175,7 @@ class TestAICalibrationPanel(unittest.TestCase):
             self.assertEqual(loaded["rejected_human_or_other"][0]["run_id"], "human-run-1")
 
     def test_ai_panel_scoring_matches_committed_report(self):
-        loaded = MOD.load_ai_panel_summaries(AI_PANEL_DIR / "runs")
+        loaded = MOD.load_ai_panel_summaries(AI_PANEL_DIR / "summaries")
         self.assertEqual(len(loaded["ai_panel"]), 24)
         self.assertEqual(len(loaded["rejected_human_or_other"]), 0)
         self.assertEqual(len(loaded["malformed"]), 0)
@@ -238,7 +238,7 @@ class TestAICalibrationPanel(unittest.TestCase):
                     "--pilot",
                     str(PILOT_PATH),
                     "--runs-dir",
-                    str(AI_PANEL_DIR / "runs"),
+                    str(AI_PANEL_DIR / "summaries"),
                 ]
             )
         self.assertEqual(code, 0)

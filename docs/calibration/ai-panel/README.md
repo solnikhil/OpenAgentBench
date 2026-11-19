@@ -1,6 +1,6 @@
 # AI Solver Panel Comparison — NOT Human Calibration Data
 
-> **Strict isolation notice:** Every artifact in this directory is an **AI-solver comparison panel** (`ai_panel: true`, `human_calibration: false`, `validation_only: false`, `panel_kind: "ai_solver_comparison_not_human"`). It is **not** human calibration data and is **never** mixed into the human baseline (`pilots/human-calibration-20261119.json`, `docs/calibration/templates/*`, and `runs/humans/` remain untouched). Running `scripts/score_human_calibration.py` in its default human mode against `docs/calibration/ai-panel/runs` refuses all 24 summaries under `flags.non_human_runs` (see [reports/human-scorer-refusal-check.json](reports/human-scorer-refusal-check.json)).
+> **Strict isolation notice:** Every artifact in this directory is an **AI-solver comparison panel** (`ai_panel: true`, `human_calibration: false`, `validation_only: false`, `panel_kind: "ai_solver_comparison_not_human"`). It is **not** human calibration data and is **never** mixed into the human baseline (`pilots/human-calibration-20261119.json`, `docs/calibration/templates/*`, and `runs/humans/` remain untouched). Running `scripts/score_human_calibration.py` in its default human mode against `docs/calibration/ai-panel/summaries` refuses all 24 summaries under `flags.non_human_runs` (see [reports/human-scorer-refusal-check.json](reports/human-scorer-refusal-check.json)).
 
 ## Panel setup
 
@@ -59,7 +59,7 @@ Re-score the AI panel (strictly separated `--ai-panel` mode):
 ```bash
 python scripts/score_human_calibration.py --ai-panel \
   --pilot pilots/human-calibration-20261119.json \
-  --runs-dir docs/calibration/ai-panel/runs \
+  --runs-dir docs/calibration/ai-panel/summaries \
   --labels docs/calibration/ai-panel/adjudication/manual-labels.json \
   --pass-reviews docs/calibration/ai-panel/adjudication/pass-sample-review.json \
   --feedback docs/calibration/ai-panel/adjudication/solver-feedback.json \
@@ -72,6 +72,6 @@ Verify that default (human) scoring refuses every AI-panel summary:
 ```bash
 python scripts/score_human_calibration.py \
   --pilot pilots/human-calibration-20261119.json \
-  --runs-dir docs/calibration/ai-panel/runs \
+  --runs-dir docs/calibration/ai-panel/summaries \
   --out-json docs/calibration/ai-panel/reports/human-scorer-refusal-check.json
 ```
