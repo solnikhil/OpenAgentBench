@@ -2,10 +2,9 @@
 
 Status: **rules for a future publication.** This file records no new measurements.
 The 19 November 2026 Luna/Terra ledger is a historical diagnostic cohort.
-`gauntlet-revoked-partial` and `gauntlet-authority-conflict` are on disk as
-version **1.1.0 drafts** (`tasks/gauntlet/`, seeds `s0`–`s3`; construction
-1.0.0). They are
-uncalibrated. Held-out access is the completed procedure in
+`gauntlet-revoked-partial` and `gauntlet-authority-conflict` are finalized at
+version **1.1.0** (`tasks/gauntlet/`, seeds `s0`–`s3`; construction 1.0.0) and
+enabled for operator-private novel-seed generation. They remain human-uncalibrated. Held-out access is the completed procedure in
 [HELD_OUT.md](HELD_OUT.md), with the public hash file
 [heldout/COMMITMENT.json](heldout/COMMITMENT.json). That commitment records
 `independent_holdout_instances: 0` for generators that sit in this repository.
@@ -197,7 +196,7 @@ novel seed when the label says so. Do not call it a concealed test, a secret
 split, or an independent holdout.
 
 `gauntlet-authority-conflict` draws one account world for seeds `2k` and
-`2k+1`. The private build keeps or drops that pair together. The public draft
+`2k+1`. The private build keeps or drops that pair together. The public
 seeds `s0`–`s3` are published-materialized development fixtures, not held-out.
 
 Publication uses **held-out** for a number only when the bundle cites the
@@ -248,8 +247,8 @@ contain neither the task ids nor clock, refund, or hold timing.
 
 A family with no such sessions is reported as not human-validated. The report
 does not call that family feasible for people or harder than another family.
-The version 1.1.0 authority drafts stay in that state until this pilot is
-actually run. Their public seeds are development fixtures, not held-out.
+The finalized version 1.1.0 authority families stay in that state until this
+pilot is actually run. Their public seeds are development fixtures, not held-out.
 
 The operator procedure, the two solver packets, and the seat file are under
 [calibration/](calibration/README.md) and

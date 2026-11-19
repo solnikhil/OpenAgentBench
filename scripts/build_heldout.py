@@ -44,12 +44,10 @@ NOVEL_START = 64
 MAX_GROUPS = 8
 COMMITMENT_RELATIVE = Path("docs") / "heldout" / "COMMITMENT.json"
 ACCOUNT_PAIR_FAMILIES = frozenset({"gauntlet-authority-conflict"})
-# Public fixtures exist, and the generator is still under review. A private
-# novel seed waits until the parent finalizes these builders.
-AWAITING_FINAL_GENERATORS = frozenset({
-    "gauntlet-revoked-partial",
-    "gauntlet-authority-conflict",
-})
+# Families held out of private generation while under review. Keep empty once
+# all registered builders are finalized (gauntlet-revoked-partial and
+# gauntlet-authority-conflict were finalized at 1.1.0 after review).
+AWAITING_FINAL_GENERATORS = frozenset()
 FORBIDDEN_PUBLIC_KEYS = frozenset({
     "seed", "seeds", "issue", "world", "checks", "reference", "controls",
     "canary", "id_seed", "user_policy", "task_id", "instance_id", "latent",

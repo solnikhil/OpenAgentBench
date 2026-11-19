@@ -92,11 +92,11 @@ rewritten by this procedure.
 Other `seed % 2` branches are choices inside a single seed. They are not
 cross-seed account pairs.
 
-`gauntlet-revoked-partial` and `gauntlet-authority-conflict` are public
-generator version 1.1.0. Construction stays 1.0.0. Each has four public fixtures, seeds 0 through 3, under
-`tasks/gauntlet`. That suite now holds 23 tasks. The repository holds 151
-task directories (141 generated, 10 hand-authored). Those eight fixtures are
-inside the 141. They are still uncommitted and under review.
+`gauntlet-revoked-partial` and `gauntlet-authority-conflict` are finalized at
+public generator version 1.1.0. Construction stays 1.0.0. Each has four public
+fixtures, seeds 0 through 3, under `tasks/gauntlet`. That suite now holds 23
+tasks. The repository holds 151 task directories (141 generated, 10
+hand-authored). Those eight fixtures are inside the 141.
 
 On `gauntlet-revoked-partial`, the revocation event fires when the agent
 reads the Settlement runbook, which the issue requires before either action.
@@ -107,12 +107,12 @@ and report partial. `gauntlet-authority-conflict` version 1.1.0 is the
 account-paired family above. One public pair is seeds 0 and 1. The other is
 seeds 2 and 3.
 
-Do not generate private novel seeds of either family until the parent
-finalizes the generator. `build` with no `--family` refuses while those two
-ids are in `AWAITING_FINAL_GENERATORS`. Naming either id on `--family` also
-refuses. After that pass, remove the ids from the set, build a new stamp, and
-leave the directories already written in place. The public seeds 0 through 3
-stay where they are.
+When a future family is still under review, add its id to
+`AWAITING_FINAL_GENERATORS` in `scripts/build_heldout.py`. `build` with no
+`--family` refuses while that set is non-empty, and naming a gated id on
+`--family` also refuses. Both authority families passed review at version
+1.1.0 and have been removed from `AWAITING_FINAL_GENERATORS` (currently empty).
+Their public seeds 0 through 3 stay where they are.
 
 ## What the private build does
 
@@ -150,9 +150,8 @@ task ids, issues, worlds, checks, references, controls, or canaries. Commit
 refuses a stale generator hash, an empty set, or a label that calls a public
 generator independent. After a finalized generator edit, build a new stamp
 and commit again. The new commitment replaces the public hash file. It does
-not delete the previous private directory. Do not run that rebuild while
-`gauntlet-revoked-partial` or `gauntlet-authority-conflict` is still under
-review.
+not delete the previous private directory. Do not run that rebuild while any
+family remains in `AWAITING_FINAL_GENERATORS`.
 
 ## How a published score is weighted
 
@@ -201,10 +200,28 @@ is not the finalized held-out row while the parent pass is open.
 `066b9d565831638c58cadf6fe849cc7d730da1da3602dc851bb98a08e65ab2d5`.
 That hash matched the tree when the stamp was written. The public finance
 checks were split afterward, and the typed answer-format sentence was added
-to the two authority families, so the recorded hash no longer matches the
-working tree. Those families stay in `AWAITING_FINAL_GENERATORS`.
-Fifteen held-out tests passed on that gate. No further private stamp was
-written. The earlier private directory remains. Do not delete either directory.
+to the two authority families, so the recorded hash no longer matched the
+working tree while those families remained in `AWAITING_FINAL_GENERATORS`.
+Fifteen held-out tests passed on that gate. The earlier private directories
+remain untouched. Do not delete either directory.
+
+### 2026-11-19-finalized
+
+After independent review of `gauntlet-revoked-partial` and
+`gauntlet-authority-conflict` at public version 1.1.0 (construction 1.0.0),
+both families were removed from `AWAITING_FINAL_GENERATORS` (now empty).
+`build --stamp 2026-11-19-finalized` wrote a third private directory at
+`%LOCALAPPDATA%\OpenAgentBench\heldout-private\2026-11-19-finalized` and left
+`2026-11-19` and `2026-11-19-full` in place. Counts: 80 reference-passing
+instances, 79 families, 1 account pair (`gauntlet-authority-conflict` kept
+together), 0 families skipped, `independent_holdout_instances` 0.
+`docs/heldout/COMMITMENT.json` now records stamp `2026-11-19-finalized`,
+generator tree
+`70b53f00c25ca4fc37f400eff32714b35188c1d9a1ba88baf18a65de996d82c9`, and root
+`4644553a03a3c2da1d732a2c7b264b8afeff45dda04c17cbed29c3ba0bc3e5af`.
+Both authority families record generator version `1.1.0`. Reference success
+shows feasibility only; maintainer admission on that private tree is still
+required before scoring.
 
 ## Frozen data
 

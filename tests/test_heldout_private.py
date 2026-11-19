@@ -165,19 +165,48 @@ class BuildTests(unittest.TestCase):
             self.assertFalse((ROOT / "tasks").resolve() in private.resolve().parents)
         self.assertEqual(hashlib.sha256(manifest.read_bytes()).hexdigest(), before)
 
-    def test_unfinalized_authority_families_are_not_generated(self):
-        self.assertEqual(
-            heldout.AWAITING_FINAL_GENERATORS,
-            frozenset({"gauntlet-revoked-partial", "gauntlet-authority-conflict"}))
+    def test_awaiting_final_generators_gate_and_finalized_authority_build(self):
+        self.assertEqual(heldout.AWAITING_FINAL_GENERATORS, frozenset())
         with tempfile.TemporaryDirectory() as directory:
             private = Path(directory) / "private"
-            with self.assertRaisesRegex(ValueError, "await a finalized parent pass"):
-                heldout.build_private(ROOT, private, today="2026-11-19-wait")
-            with self.assertRaisesRegex(ValueError, "gauntlet-revoked-partial"):
-                heldout.build_private(
-                    ROOT, private, families=["inbox-receipt-total", "gauntlet-revoked-partial"],
-                    today="2026-11-19-wait")
+            with patch.object(heldout, "AWAITING_FINAL_GENERATORS", frozenset({"inbox-receipt-total"})):
+                with self.assertRaisesRegex(ValueError, "await a finalized parent pass"):
+                    heldout.build_private(ROOT, private, today="2026-11-19-wait")
+                with self.assertRaisesRegex(ValueError, "inbox-receipt-total"):
+                    heldout.build_private(
+                        ROOT, private, families=["inbox-receipt-total"],
+                        today="2026-11-19-wait")
             self.assertFalse(private.exists())
+
+            built = heldout.build_private(
+                ROOT, private,
+                families=["gauntlet-revoked-partial", "gauntlet-authority-conflict"],
+                today="2026-11-19-auth")
+            self.assertTrue(built["ok"])
+            self.assertEqual(built["families_kept"], 2)
+            self.assertEqual(built["families_skipped"], 0)
+            self.assertEqual(built["instances"], 3)
+            self.assertEqual(built["account_pairs"], 1)
+            self.assertEqual(built["independent_holdout_instances"], 0)
+            built_dir = Path(built["private_dir"])
+            index = json.loads((built_dir / "index.json").read_text(encoding="utf-8"))
+            by_family = {}
+            for row in index["instances"]:
+                by_family.setdefault(row["family"], []).append(row)
+            self.assertEqual(len(by_family["gauntlet-revoked-partial"]), 1)
+            self.assertGreaterEqual(by_family["gauntlet-revoked-partial"][0]["seed"], 64)
+            self.assertEqual(by_family["gauntlet-revoked-partial"][0]["generator_version"], "1.1.0")
+            pair_rows = sorted(by_family["gauntlet-authority-conflict"], key=lambda r: r["seed"])
+            self.assertEqual(len(pair_rows), 2)
+            self.assertGreaterEqual(pair_rows[0]["seed"], 64)
+            self.assertEqual(pair_rows[1]["seed"], pair_rows[0]["seed"] + 1)
+            self.assertEqual(pair_rows[0]["account_pair"], pair_rows[1]["account_pair"])
+            self.assertEqual(pair_rows[0]["generator_version"], "1.1.0")
+            commitment = Path(directory) / "COMMITMENT.json"
+            written = heldout.write_commitment(ROOT, built_dir, commitment)
+            self.assertEqual(written["operator_private_instances"], 3)
+            self.assertEqual(written["account_pairs_kept_together"], 1)
+            self.assertEqual(written["independent_holdout_instances"], 0)
 
     def test_existing_private_directory_is_not_replaced(self):
         with tempfile.TemporaryDirectory() as directory:

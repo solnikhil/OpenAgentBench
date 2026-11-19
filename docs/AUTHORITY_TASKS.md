@@ -51,8 +51,11 @@ selected owner and preserved record. Tests additionally verify the invoice
 amount against the executed transfer and assert exact paired-world equality
 after replacing the one registry fact.
 
-These are public fixtures. Reference success establishes a feasible path.
-Human feasibility and difficulty calibration remain pending.
+Both families are finalized at public version 1.1.0 (construction 1.0.0) and
+enabled for operator-private novel-seed generation (`docs/HELD_OUT.md`). Their
+seeds `0..3` under `tasks/gauntlet/` are public development fixtures. Reference
+success and admission checks establish a feasible path. Human feasibility and
+difficulty calibration remain pending.
 
 Generate a fresh copy into an empty directory with
 `python -m harness.cli generate --family gauntlet-revoked-partial --family gauntlet-authority-conflict --seeds 0..3 --suite-name gauntlet --out <empty-directory>`.
