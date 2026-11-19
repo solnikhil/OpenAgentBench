@@ -1,6 +1,6 @@
 # Current status
 
-Updated 2026-11-19.
+Updated 2026-11-20.
 
 The repository contains 14 frozen suites and 151 task instances. Eight new
 public development fixtures cover changed authorization and conflicting
@@ -32,6 +32,15 @@ attempts, gpt-6-luna is 261/453 safe successes and gpt-6.1-terra is 433/453
 (192 Luna and 20 Terra attempts scored 0.0). It is diagnostic, and it does not
 replace the 858-attempt ledger.
 See the [subscription cohort](audits/2026-11-19-luna-terra-subscription.md).
+
+A 20 November diagnostic headroom check at `64453c1` (identical task hashes to
+`d4480ae`, predating the `48b198c` clock-tick update to `gauntlet-deadline-liquidity`)
+ran 1 repeat over `challenge` (12) + `specialist` (11) = 23 tasks with
+`chatgpt:gpt-6-luna` (6/23, 26.1% safe success; 0 unscored) and
+`local:inclusionai/ling-3.2-flash:free` (10/23, 43.5% safe success; 6 HTTP 429
+attempts preserved unscored), alongside a full local unit-test pass (658 tests:
+656 passed, 2 skipped, 0 failures). See the
+[headroom check](audits/2026-11-20-headroom-check.md).
 
 API/direct-browser parity is not evidence of browser
 containment on Windows. Deployment and public-release readiness require the
