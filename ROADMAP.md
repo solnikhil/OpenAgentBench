@@ -1,11 +1,11 @@
 # OpenAgentBench: vision and development roadmap
 
 Status: current status lives in [docs/STATUS.md](docs/STATUS.md). The
-repository holds 14 frozen suites with 143 task instances. Earlier model pilots
+repository holds 14 frozen suites with 151 task instances. Earlier model pilots
 apply to earlier task hashes and have not been rerun against the 0.3.0 US
 manifests; no human calibration is recorded and task difficulty is not yet
 calibrated.
-Created: 2026-10-28. Last status update: 2026-11-13. This document records the
+Created: 2026-10-28. Last status update: 2026-11-19. This document records the
 direction discussed so far. Milestones and suite sizes below are proposals, not
 claims of implemented features, except where a checklist item is marked done.
 

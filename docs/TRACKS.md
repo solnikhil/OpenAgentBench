@@ -28,8 +28,8 @@ python -m harness.cli selection --file selections/experimental.json
 
 The default is core. This offline command rejects missing tasks, duplicate
 entries, definition errors, task drift and manifest drift. Manifest pins use
-SHA-256 of UTF-8 canonical JSON (`sort_keys=True`, separators `,` and `:`), so
-checkout line endings do not affect them. Task pins use the existing task digest.
+SHA-256 of the CRLF-normalized UTF-8 bytes of `MANIFEST.json`, so checkout line
+endings do not affect them. Task pins use the existing task digest.
 The published `selection` schema describes format version 1.
 
 Output groups contain `suite`, `tasks`, `repeats` and `tool_profile`. Use each

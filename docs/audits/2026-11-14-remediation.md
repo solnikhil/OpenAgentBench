@@ -16,7 +16,7 @@ The `inclusionai/ling-3.2-flash:free` continuation (`runs/ling-flash-all-2026111
 was stopped before any harness or task file was changed:
 
 - WSL Ubuntu pid 327 was verified by its exact command line
-  (`python3 /mnt/c/Users/Nikhil/Documents/OpenAgentBench/runs/ling-flash-all-20261114/continue_run.py`)
+  (`python3 <repo>/runs/ling-flash-all-20261114/continue_run.py`)
   and working directory, had no child processes (no worker was running), and was sleeping in
   its quota wait (next check 2026-11-15T00:01Z). It received SIGTERM and exited. Its Windows
   wrappers (`powershell` 25172 -> `wsl.exe` 9704 -> `wsl.exe` 12260, all bound to that same
