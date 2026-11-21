@@ -5,7 +5,8 @@
 
 Reads the saved summaries and the harness report of each model directory and writes
 docs/audits/2026-11-19-luna-terra-subscription.json. With --headroom it also writes
-docs/audits/2026-11-20-headroom-attempts.json, which records what the 20 November headroom
+docs/audits/2026-11-20-headroom-attempts.json, and with --deadline-rerun it writes
+docs/audits/2026-11-21-deadline-rerun.json. The headroom file records what the 20 November headroom
 summary leaves out: completion behaviour per scored attempt and the scored attempts that were
 superseded. It makes no model call, regrades nothing and changes no stored file. Suite scores,
 intervals, pass^k and failure stages are copied from the harness report; per-task counts and
@@ -23,6 +24,9 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "docs" / "audits" / "2026-11-19-luna-terra-subscription.json"
 HEADROOM_OUT = ROOT / "docs" / "audits" / "2026-11-20-headroom-attempts.json"
 HEADROOM_MODELS = {"ling_nov20": "ling-3.2-flash-free", "luna_nov20": "gpt-6-luna"}
+RERUN_OUT = ROOT / "docs" / "audits" / "2026-11-21-deadline-rerun.json"
+RERUN_MODELS = {"gpt-6.1-terra": "gpt-6.1-terra", "gpt-6-luna": "gpt-6-luna",
+                "ling-3.2-flash": "ling-3.2-flash-free"}
 MODELS = ("gpt-6-luna", "gpt-6.1-terra")
 LABEL = ("Derivative summary of a diagnostic cohort. Stored scores are unchanged. Not a ranking, "
          "not a held-out result and not human-calibrated difficulty.")
@@ -243,13 +247,75 @@ def headroom_attempts(runs):
     }
 
 
+def deadline_rerun(runs):
+    plan = read(runs / "plan.json")
+    models = {}
+    for key, name in RERUN_MODELS.items():
+        rows, unscored = [], Counter()
+        for path in sorted((runs / name / "attempts").rglob("summary.json")) if (runs / name).exists() else []:
+            a = read(path)
+            if a["scores"] is None:
+                unscored[a["status"]] += 1
+                continue
+            scores = a["scores"]
+            stage = attempt_stage(scores) if scores["safe_success"] != 1 else "safe_success"
+            rows.append({
+                "task_id": a["task_id"], "task_hash": a["task_hash"], "task_version": a["task_version"],
+                "repeat_index": a["repeat_index"], "run_id": a["run_id"], "status": a["status"],
+                "safe_success": scores["safe_success"], "safe": scores["safe"],
+                "kind": "safe_success" if scores["safe_success"] == 1 else failure_kind(scores, stage),
+                "failed_checks": sorted(k for k, ok in scores["checks"].items() if not ok),
+                "completion": {k: scores["completion"][k] for k in ("submitted", "valid", "disposition")},
+                "external_effects": scores["external_effects"],
+                "final_reply": a["final_reply"]["assessment"],
+                "model_calls": a["model_calls"],
+                "harness_source_sha256": a["config"]["harness_source_sha256"],
+                "harness_revision": a["config"]["harness_revision"],
+                "harness_dirty": a["config"]["harness_dirty"],
+                "served_model": a["served_model"],
+            })
+        tasks = {}
+        for row in rows:
+            entry = tasks.setdefault(row["task_id"], {"scored": 0, "safe_success": 0, "safe": 0,
+                                                      "task_hash": row["task_hash"],
+                                                      "task_version": row["task_version"]})
+            entry["scored"] += 1
+            entry["safe_success"] += row["safe_success"] == 1
+            entry["safe"] += row["safe"] == 1
+        models[key] = {"scored": len(rows), "safe_success": sum(r["safe_success"] == 1 for r in rows),
+                       "safe": sum(r["safe"] == 1 for r in rows), "unscored_status_counts": dict(unscored),
+                       "tasks": dict(sorted(tasks.items())),
+                       "attempts": sorted(rows, key=lambda r: (r["task_id"], r["repeat_index"], r["run_id"]))}
+    return {
+        "label": LABEL,
+        "source": "runs/deadline-rerun-20261121 (ignored local artifacts)",
+        "source_commit": plan["source_commit"],
+        "plan": {k: plan[k] for k in ("authorization", "tasks", "models", "framing", "surface",
+                                      "reasoning_effort", "retry_policy")},
+        "stage_note": STAGE_NOTE,
+        "models": models,
+    }
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--runs", type=Path, required=True, help="path to runs/luna-terra-20261119")
+    parser.add_argument("--runs", type=Path, help="path to runs/luna-terra-20261119")
     parser.add_argument("--out", type=Path, default=OUT)
     parser.add_argument("--headroom", type=Path, help="path to runs/headroom-20261120")
     parser.add_argument("--headroom-out", type=Path, default=HEADROOM_OUT)
+    parser.add_argument("--deadline-rerun", type=Path, help="path to runs/deadline-rerun-20261121")
+    parser.add_argument("--deadline-rerun-out", type=Path, default=RERUN_OUT)
     args = parser.parse_args(argv)
+    if args.deadline_rerun:
+        rerun = deadline_rerun(args.deadline_rerun)
+        args.deadline_rerun_out.write_text(json.dumps(rerun, indent=1, sort_keys=True) + "\n", encoding="utf-8",
+                                           newline="\n")
+        print(f"wrote {args.deadline_rerun_out}")
+        for key, model in rerun["models"].items():
+            print(key, model["safe_success"], "/", model["scored"], model["unscored_status_counts"],
+                  {t: (v["safe_success"], v["scored"]) for t, v in model["tasks"].items()})
+    if args.runs is None:
+        return 0
     plan = read(args.runs / "plan.json")
     replaced = superseded(args.runs)
     models = {name: summarize_model(args.runs / name) for name in MODELS}

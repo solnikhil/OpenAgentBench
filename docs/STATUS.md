@@ -42,6 +42,12 @@ attempts preserved unscored), alongside a full local unit-test pass (658 tests:
 656 passed, 2 skipped, 0 failures). See the
 [headroom check](audits/2026-11-20-headroom-check.md).
 
+A 21 November rerun of the two challenge `gauntlet-deadline-liquidity` tasks on the clarified
+1.3.0 wording at `1dd22e8` (3 repeats; 12 scored, 2 Ling attempts unscored on HTTP 429) gave
+gpt-6.1-terra 4/6 (s0 3/3, s1 1/3; 0/6 before) and gpt-6-luna 0/6. See the
+[deadline rerun](audits/2026-11-21-deadline-rerun.md). The operator-private novel-seed set was
+rebuilt and re-committed as stamp `2026-11-21`; admission on it is still outstanding.
+
 API/direct-browser parity is not evidence of browser
 containment on Windows. Deployment and public-release readiness require the
 checks in [RELEASE.md](RELEASE.md).
