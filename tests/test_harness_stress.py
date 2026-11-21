@@ -857,6 +857,20 @@ class MalformedReplyTests(_HttpCase):
 
 
 class UsageAccountingTests(_HttpCase):
+    def test_usage_in_a_stream_chunk_and_in_the_terminal_event_is_counted_once(self):
+        from harness.agent.chatgpt import ChatGPTProvider
+        text = {"type": "message", "role": "assistant", "status": "completed",
+                "content": [{"type": "output_text", "text": "Done."}]}
+        usage = {"input_tokens": 10, "output_tokens": 5, "total_tokens": 15}
+        events = [{"type": "response.in_progress", "response": {"usage": usage}},
+                  {"type": "response.output_item.done", "output_index": 0, "item": text, "usage": usage},
+                  {"type": "response.completed", "response": {"output": [text], "usage": usage}}]
+        wire = "".join("data: " + json.dumps(event) + "\n\n" for event in events).encode()
+        event = ChatGPTProvider._read_stream(io.BytesIO(wire), time.monotonic() + 10)
+        message, tokens = ChatGPTProvider("test-model", None).from_response(event["response"])
+        self.assertEqual(message["content"], "Done.")
+        self.assertEqual((tokens["prompt_tokens"], tokens["completion_tokens"], tokens["total_tokens"]), (10, 5, 15))
+
     def test_negative_token_counts_are_unknown_usage_not_a_total(self):
         for usage in ({"prompt_tokens": -5, "completion_tokens": 10},
                       {"prompt_tokens": 50, "completion_tokens": -1},
