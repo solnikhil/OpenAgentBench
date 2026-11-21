@@ -484,6 +484,7 @@ def main(argv=None):
                 parser.error(f"browser track refused: {exc}")
         ledger = None
         batch_id = None
+        open_ledger = None
         if args.budget is not None or args.pricing is not None:
             from harness.budget import BudgetDefinitionError, ledger_for
             if args.budget is None:
@@ -495,11 +496,20 @@ def main(argv=None):
             else:
                 batch_id = batches.new_batch_id()
                 ledger_path = args.output_dir / batch_id / "budget.json"
-            try:
-                ledger = ledger_for(args.budget, args.pricing, args.model, ledger_path,
-                                    resume=args.resume is not None)
-            except (BudgetDefinitionError, OSError, ValueError) as exc:
-                parser.error(f"budget refused: {exc}")
+
+            def open_ledger():
+                nonlocal ledger
+                try:
+                    ledger = ledger_for(args.budget, args.pricing, args.model, ledger_path,
+                                        resume=args.resume is not None)
+                except (BudgetDefinitionError, OSError, ValueError) as exc:
+                    raise ValueError(f"budget refused: {exc}") from None
+
+            if args.resume is None:
+                try:
+                    open_ledger()
+                except ValueError as exc:
+                    parser.error(str(exc))
         elif args.resume is not None and (args.resume.parent / "budget.json").exists():
             parser.error("this batch ran under a budget; resume it with the same --budget and --pricing")
 
@@ -566,6 +576,7 @@ def main(argv=None):
             batch = batches.run_batch(tasks, args.model, args.output_dir, args.suite, args.repeat,
                                       attempt, on_result=on_result, batch_id=batch_id,
                                       resume=args.resume,
+                                      on_locked=open_ledger if args.resume is not None else None,
                                       extra={"budgeted": ledger is not None,
                                              "pricing_version": ledger.pricing_version if ledger else None,
                                              "provider_retries": args.provider_retries,

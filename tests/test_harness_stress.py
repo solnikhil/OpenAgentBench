@@ -269,6 +269,81 @@ class InterruptResumeTests(_Case):
         self.assertEqual(len(_Stub.calls), 3)
 
 
+class LiveBatchLedgerTests(_Case):
+    def _interrupted_batch(self):
+        """A one-task, two-repeat budgeted batch stopped mid-request on its second attempt."""
+        task = _task()
+        budget = {"schema_version": "1", "max_output_tokens_per_call": 64, "spending_limit_usd": 5,
+                  "max_total_tokens_per_attempt": 500000, "authorized_by": "stress-test"}
+        pricing = {"schema_version": "1", "pricing_version": "stress", "currency": "USD", "source": "test",
+                   "effective_date": "2026-11-21", "models": {"m": PRICE}}
+        (self.root / "budget.json").write_text(json.dumps(budget), encoding="utf-8")
+        (self.root / "pricing.json").write_text(json.dumps(pricing), encoding="utf-8")
+        batch_id = batches.new_batch_id()
+        ledger = BudgetLedger(budget, PRICE, "stress", self.root / "out" / batch_id / "budget.json")
+
+        def interrupt(count):
+            if count == 2:
+                raise KeyboardInterrupt
+        _Stub.hook = interrupt
+        with self.assertRaises(KeyboardInterrupt):
+            batches.run_batch([task], "local:m", self.root / "out", "v0", 2,
+                              lambda t, model, out, **kw: run(t, model, out, provider=_Stub("m"), budget=ledger, **kw),
+                              batch_id=batch_id, extra={"budgeted": True})
+        _Stub.hook = None
+        return self.root / "out" / batch_id
+
+    def _resume(self, batch_dir, url):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            try:
+                code = cli.main(["run", "--suite", "v0", "--task", "travel-draft-only", "--model", "local:m",
+                                 "--base-url", url, "--budget", str(self.root / "budget.json"),
+                                 "--pricing", str(self.root / "pricing.json"), "--repeat", "2",
+                                 "--resume", str(batch_dir / "batch.json")])
+            except SystemExit as exc:
+                code = exc.code
+        return code, err.getvalue()
+
+    def test_resume_of_a_live_batch_is_refused_before_its_ledger_is_touched(self):
+        batch_dir = self._interrupted_batch()
+        ledger_file = batch_dir / "budget.json"
+        before = ledger_file.read_bytes()
+        self.assertIsNotNone(json.loads(before)["ledger"]["pending"])
+        with exclusive_lock(batch_dir):
+            code, err = self._resume(batch_dir, "http://127.0.0.1:9/v1")
+        self.assertEqual(code, 2)
+        self.assertIn("another process is running", err)
+        self.assertEqual(ledger_file.read_bytes(), before)
+
+    def test_resume_after_the_owner_died_charges_the_in_flight_request_once(self):
+        batch_dir = self._interrupted_batch()
+        pending = json.loads((batch_dir / "budget.json").read_text(encoding="utf-8"))["ledger"]["pending"]
+        server = _Server()
+        self.addCleanup(server.close)
+        for _ in range(2):
+            code, err = self._resume(batch_dir, server.url)
+            self.assertEqual(code, 2, err)
+        self.assertEqual(server.requests, [])
+        (batch,) = _batches(self.root / "out")
+        self.assertEqual([a["status"] for a in batch["attempts"]], ["finished", "interrupted"])
+        ledger = batch["_ledger"]["ledger"]
+        self.assertEqual([e["kind"] for e in ledger["events"]], ["interrupted_request"])
+        self.assertEqual(ledger["unverified_usd"], pending["worst_usd"])
+        self.assertIsNone(ledger["pending"])
+
+    def test_resume_with_a_changed_budget_is_refused(self):
+        batch_dir = self._interrupted_batch()
+        changed = json.loads((self.root / "budget.json").read_text(encoding="utf-8"))
+        changed["spending_limit_usd"] = 500
+        (self.root / "budget.json").write_text(json.dumps(changed), encoding="utf-8")
+        before = (batch_dir / "budget.json").read_bytes()
+        code, err = self._resume(batch_dir, "http://127.0.0.1:9/v1")
+        self.assertEqual(code, 2)
+        self.assertIn("budget refused: resumed budget differs", err)
+        self.assertEqual((batch_dir / "budget.json").read_bytes(), before)
+
+
 class SelectionBudgetTests(_Case):
     def _failing(self, count):
         raise ProviderError("Provider request failed (HTTP 400)", http_status=400)

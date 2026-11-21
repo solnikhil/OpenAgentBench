@@ -124,8 +124,13 @@ def plan(tasks, repeats):
 
 
 def run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run_kwargs=None,
-              batch_id=None, on_result=None, manifest_root=ROOT, resume=None, extra=None):
-    """Run a batch while holding an exclusive lock on its directory (see harness/locking.py)."""
+              batch_id=None, on_result=None, manifest_root=ROOT, resume=None, extra=None, on_locked=None):
+    """Run a batch while holding an exclusive lock on its directory (see harness/locking.py).
+
+    ``on_locked`` runs once the lock is held and before anything is read or
+    written: the place to open state, such as a resumed ledger, that must not
+    be touched while another process owns the batch.
+    """
     from harness.locking import exclusive_lock
     if resume is not None:
         directory = Path(resume).parent
@@ -133,6 +138,8 @@ def run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run
         batch_id = batch_id or new_batch_id()
         directory = Path(output_dir) / batch_id
     with exclusive_lock(directory):
+        if on_locked is not None:
+            on_locked()
         return _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args, run_kwargs, batch_id,
                           on_result, manifest_root, resume, extra)
 
