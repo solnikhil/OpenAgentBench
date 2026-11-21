@@ -1,8 +1,12 @@
-.PHONY: test validate validate-v0 validate-v1 validate-v2 verify-generated coverage demo smoke check
+.PHONY: paper test validate validate-v0 validate-v1 validate-v2 verify-generated coverage demo smoke check
 
 # Override with e.g. `make PYTHON=python3.11 check`. CI calls the same
 # `python -m` commands directly so Windows needs no make.
 PYTHON ?= python
+
+paper:
+	$(PYTHON) paper/scripts/make_tables.py
+	$(PYTHON) paper/scripts/build_pdf.py
 
 test:
 	$(PYTHON) -m unittest discover -s tests -v

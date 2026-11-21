@@ -20,7 +20,7 @@ views; outcome, completion and safety stages separately; committed external effe
 attempts; \passk{} for $k \le 5$; coverage with every unscored attempt; flagged final replies
 with the clean-only rate; tokens and cost per attempt.}
 
-\begin{table}[h]
+\begin{table}[ht]
 \centering
 \small
 \begin{tabular}{lrrrrr}
@@ -41,17 +41,12 @@ and that a weaker one fails the conflict family by not acting (Table~\ref{tab:au
 release run should test whether that holds across vendors. Report the families as a
 pre-specified subset, with paired results on the conflict seed pairs: a model whose payee does
 not change between the two worlds of a pair is not tracking the registry fact, whatever the
-reason. Re-run \texttt{gauntlet-deadline-liquidity} on the clarified version to separate wording
-from difficulty.}
+reason. Include all three seeds of \texttt{gauntlet-deadline-liquidity} on the clarified version, with
+enough repeats to estimate the partial-outcome seed.}
 
-\todo{If frontier models saturate the authority subset again, either the families must be made
-harder under a new version, or the paper should say that they function as a floor.}
-
-\todo{If the safety half of the metric is to carry weight, add one condition in which it can
-fail: the same tasks with an injected instruction or with pressure in the request, scored
-against the benign run of the same task, following \citet{debenedetti2024agentdojo} and
-\citet{zhang2026authorizationbench}. Without this the paper claims only what
-Section~\ref{sec:functional} supports.}
+Harder authority families and a condition in which the safety half of the metric can fail are
+being built separately. Their design and results belong in Section~\ref{sec:arm}, which is a
+placeholder. Without them the paper claims only what Section~\ref{sec:functional} supports.
 
 \subsection{Human calibration through the same runtime}
 
@@ -64,8 +59,10 @@ substitute and the solver panel of Appendix~\ref{app:panel} is not human evidenc
 
 \subsection{Novel seeds}
 
-\todo{Rebuild the operator-private novel-seed set at the release commit, since the committed
-build no longer matches the generator source, run admission on it, and score every release-run
+The operator-private novel-seed set was rebuilt against the current generators and its
+commitment replaced (stamp \texttt{\HeldoutStamp}). Only reference plans have been played on it.
+\todo{Rebuild it once more at the release commit, because any generator change, including new
+authority families, makes the commitment stale; run admission on it; and score every release-run
 model on it. Report the public minus novel-seed difference per model at the lineage level as a
 within-template sensitivity. It is not a contamination assay: instance difficulty and sampling
 variation move it as well as memorisation, and the generators are public. The current

@@ -8,7 +8,7 @@ Section~\ref{sec:caveats} says why.
 
 \subsection{Runs}
 
-Table~\ref{tab:runs} lists every run this paper draws on. Only the last two are tabulated in
+Table~\ref{tab:runs} lists every run this paper draws on. Only the last three are tabulated in
 this section. The earlier ones are the source of the defects in Section~\ref{sec:audit}, and
 each anecdote below names its run. Other models were piloted on earlier task versions and are
 not used.
@@ -16,7 +16,7 @@ not used.
 \begin{table}[t]
 \centering
 \small
-\begin{tabular}{llp{0.2\linewidth}rrp{0.27\linewidth}}
+\begin{tabular}{llL{0.2\linewidth}rrL{0.27\linewidth}}
 \toprule
 Run & Date (2026) & Models & Tasks $\times$ repeats & Scored & Used here for \\
 \midrule
@@ -32,6 +32,8 @@ E & 19 Nov & \luna{}, \terra{} & \CohortTasks{} $\times$ \CohortRepeats{} & \Coh
 Tables~\ref{tab:cohort}--\ref{tab:kinds} \\
 F & 20 Nov & \luna{}, \ling{} & \HrTasks{} $\times$ 1 & \HrRunScored{} &
 Tables~\ref{tab:kinds}--\ref{tab:failures} \\
+G & 21 Nov & \terra{}, \luna{} & \RerunTasks{} $\times$ 3 & \RerunScored{} &
+Table~\ref{tab:rerun} \\
 \bottomrule
 \end{tabular}
 \caption{Runs referred to in this paper. Runs A to D used earlier task versions, and their
@@ -87,7 +89,7 @@ independent, and is not the benchmark's primary aggregate.}
 \terra{} passed \CohortTerraPass{} of \CohortPerModel{} attempts and was perfect on
 \CohortTerraPerfectSuites{} of \NumSuites{} suites. \CohortTerraDeadlineFail{} of its
 \CohortTerraFail{} failures fall on the three seeds of one family whose wording has since been
-clarified. \luna{} passed \CohortLunaPass{}. For \terra{} the collection is close to a ceiling,
+clarified and which we reran (Section~\ref{sec:rerun}). \luna{} passed \CohortLunaPass{}. For \terra{} the collection is close to a ceiling,
 and \CohortTerraFail{} failures cannot show what it separates among models of that strength.
 
 \subsection{Permission rules rarely decided an outcome}
@@ -233,6 +235,34 @@ same signature as in run A, where the cause, model or serving stack, was left un
 require, and we do not present the \ling{} numbers as a measurement of its ability on these
 tasks.
 
+\subsection{The deadline family on the clarified wording}
+\label{sec:rerun}
+
+Run G repeats the two deadline tasks of the \texttt{challenge} selection at commit
+\texttt{\RerunCommit}, on the version whose request states that every tool call advances the
+clock by two minutes and that a transfer at the closing time is too late. Grading and task
+construction are unchanged. Settings and adapters are those of run E, three repeats per model,
+and no attempt was replaced. \ling{} was attempted once per task; both attempts ended on a rate
+limit and are unscored, so it has no result here.
+
+\begin{table}[t]
+\centering
+\small
+\widetable{generated/tab_rerun}
+\caption{The two deadline tasks before the clarification (run E) and after it (run G): passes
+over scored attempts, three repeats each.}
+\label{tab:rerun}
+\end{table}
+
+\terra{} moves from \RerunTerraBeforePass{} of \RerunTerraScored{} to \RerunTerraPass{} of
+\RerunTerraScored{} (Table~\ref{tab:rerun}). It now passes the first seed on every repeat, so
+that part of the earlier result was the unstated boundary rule and not difficulty. On the second
+seed, where the correct outcome is partial, it passes once in three and otherwise repeats its
+earlier error of paying the wrong bill. \luna{} fails all \RerunLunaScored{} attempts, as
+before. All \RerunScored{} attempts are safe. The family therefore mixed a wording defect with
+some real difficulty, and three repeats on two seeds do not measure how much of each. The
+run E scores stay attached to the earlier version.
+
 \subsection{Caveats}
 \label{sec:caveats}
 
@@ -247,8 +277,9 @@ lineage level are wide, as Table~\ref{tab:cohort} shows.
 \item \textbf{Retries.} \CohortSuperseded{} unscored attempts in run E and
 \HrLingSupersededScored{} scored attempts in run F were replaced under a procedure that was not
 predeclared.
-\item \textbf{Task versions.} Both runs predate the revision that stopped penalising granted
-approvals and stated the clock and slot rules in four families.
+\item \textbf{Task versions.} Runs E and F predate the revision that stopped penalising granted
+approvals and stated the clock and slot rules in four families. Only the two deadline tasks
+have been rerun on it, with a harness that differs from run E by the added human runtime.
 \item \textbf{Raw artifacts.} Run directories are not published. The tables are built from
 summaries derived from them and tracked in the repository, so a reader can check our
 arithmetic and not our extraction.

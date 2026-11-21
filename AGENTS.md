@@ -41,6 +41,9 @@ The paper draft under `paper/` takes every table, figure and number macro from
 tracked files via `python paper/scripts/make_tables.py`. After changing a task,
 a selection, the held-out commitment or an audit evidence file it reads, rerun
 it and commit `paper/generated/`; `tests/test_paper_tables.py` fails otherwise.
+`python paper/scripts/build_pdf.py` (or `make paper`) compiles the PDF with Tectonic and
+fails on BibTeX errors, undefined references and overfull boxes; run it after editing
+`paper/`.
 Never type a result into the paper by hand and never fill a `\todo{}` result
 placeholder without the run behind it.
 

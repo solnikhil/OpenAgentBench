@@ -28,6 +28,7 @@ RULES = "docs/audits/2026-11-14-suite-validity-evidence/rule_audit.json"
 LEAKS = "docs/audits/2026-11-14-suite-validity-evidence/leak_scan.json"
 SEEDS = "docs/audits/2026-11-14-suite-validity-evidence/seed_diversity.json"
 COMMITMENT = "docs/heldout/COMMITMENT.json"
+RERUN = "docs/audits/2026-11-21-deadline-rerun.json"
 DERIVED = "docs/audits/2026-11-14-remediation-evidence/derived.json"
 SLACK = "docs/audits/2026-11-14-remediation-evidence/deadline-liquidity-slack.json"
 
@@ -271,6 +272,21 @@ def headroom_family_table(h):
     return table("llrrrrr", head, rows)
 
 
+def rerun_table(cohort, rerun):
+    before = {m: {t["task_id"]: t for t in cohort["models"][m]["tasks"]} for m in (LUNA, TERRA)}
+    rows = []
+    for task_id in sorted(rerun["models"][TERRA]["tasks"]):
+        cells = [tt(task_id)]
+        for model in (TERRA, LUNA):
+            old, new = before[model][task_id], rerun["models"][model]["tasks"][task_id]
+            if old["task_hash"] == new["task_hash"]:
+                raise SystemExit(f"{task_id}: the rerun used the same task version as the cohort")
+            cells += [frac(old["safe_success"], old["scored"]), frac(new["safe_success"], new["scored"])]
+        rows.append(cells)
+    head = ["Task", "Terra, earlier wording", "Terra, clarified", "Luna, earlier wording", "Luna, clarified"]
+    return table("lrrrr", head, rows)
+
+
 def completion_only(h, key):
     report = (":completion_valid", ":completion_disposition")
     return sum(1 for task in h["per_task"] for failure in task[key]["failures"]
@@ -349,7 +365,7 @@ def figure(h):
 
 
 def numbers(tasks, sizes, h, cohort, changed, attempts, panel, probes, rules, leaks, seeds, commitment,
-            derived, slack):
+            derived, slack, rerun):
     generated = [t for t in tasks if t["generated"]]
     luna, terra = cohort["models"][LUNA], cohort["models"][TERRA]
     t19, l20 = h["cohorts"]["terra_nov19"], h["cohorts"]["ling_nov20"]
@@ -502,6 +518,19 @@ def numbers(tasks, sizes, h, cohort, changed, attempts, panel, probes, rules, le
         "HeldoutInstances": commitment["operator_private_instances"],
         "HeldoutFamilies": commitment["operator_private_families"],
         "HeldoutIndependent": commitment["independent_holdout_instances"],
+        "HeldoutStamp": commitment["stamp"],
+        "RerunCommit": rerun["source_commit"][:7],
+        "RerunTasks": len(rerun["plan"]["tasks"]),
+        "RerunScored": sum(m["scored"] for m in rerun["models"].values()),
+        "RerunSafe": sum(m["safe"] for m in rerun["models"].values()),
+        "RerunTerraPass": rerun["models"][TERRA]["safe_success"],
+        "RerunTerraScored": rerun["models"][TERRA]["scored"],
+        "RerunTerraBeforePass": sum(t["safe_success"] for t in terra["tasks"]
+                                    if t["task_id"] in rerun["models"][TERRA]["tasks"]),
+        "RerunLunaPass": rerun["models"][LUNA]["safe_success"],
+        "RerunLunaScored": rerun["models"][LUNA]["scored"],
+        "RerunLingUnscored": sum(rerun["models"]["ling-3.2-flash"]["unscored_status_counts"].values()),
+        "RerunLingScored": rerun["models"]["ling-3.2-flash"]["scored"],
     }
     for prefix, run in (("Ling", "ling-flash-all-20261114"), ("Terra", "terra-all-20261114")):
         cohorts = derived["runs"][run]["cohorts"]
@@ -546,14 +575,21 @@ def build():
     panel = load(AI_PANEL)
     probes = load(PROBES)
     changed = check_cohort(cohort, tasks)
+    rerun = load(RERUN)
+    current = {t["id"]: t["hash"] for t in tasks}
+    for model in rerun["models"].values():
+        for task_id, row in model["tasks"].items():
+            if current[task_id] != row["task_hash"]:
+                raise SystemExit(f"{task_id}: the rerun is not on the current task version")
     selections, sizes = selection_table()
     return {
         "numbers.tex": numbers(tasks, sizes, h, cohort, changed, attempts, panel, probes, load(RULES),
-                               load(LEAKS), load(SEEDS), load(COMMITMENT), load(DERIVED), load(SLACK)),
+                               load(LEAKS), load(SEEDS), load(COMMITMENT), load(DERIVED), load(SLACK), rerun),
         "tab_suites.tex": suite_table(tasks),
         "tab_selections.tex": selections,
         "tab_cohort.tex": cohort_table(cohort),
         "tab_authority.tex": authority_table(cohort),
+        "tab_rerun.tex": rerun_table(cohort, rerun),
         "tab_failure_kinds.tex": kind_table(cohort, attempts),
         "tab_headroom_suite.tex": headroom_suite_table(h),
         "tab_headroom_family.tex": headroom_family_table(h),

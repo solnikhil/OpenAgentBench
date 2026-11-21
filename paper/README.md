@@ -1,7 +1,7 @@
 # Paper draft
 
 Working draft of the OpenAgentBench paper, revised once after an internal review panel. Status:
-diagnostic pilots only; the release run,
+it compiles; diagnostic pilots only; the release run,
 human calibration and novel-seed results are `\todo{}` placeholders and must stay empty until
 those runs exist.
 
@@ -12,6 +12,7 @@ those runs exist.
 - `references.bib` — every arXiv entry was checked against the arXiv API on 2026-11-21.
   `TODO-VENUE` marks entries whose published venue was not confirmed in that check.
 - `scripts/make_tables.py` — writes `generated/` from tracked repository files (stdlib only).
+- `scripts/build_pdf.py` — compiles the PDF and fails on real build problems.
 - `generated/` — tables, the figure and number macros. Never edit by hand.
 
 ## Numbers
@@ -30,8 +31,9 @@ python paper/scripts/make_tables.py --check
 `tests/test_paper_tables.py` runs the check, so the unit suite fails when a source file changes
 and the tables are not regenerated.
 
-The run E tables come from `docs/audits/2026-11-19-luna-terra-subscription.json` and the run F
-completion counts from `docs/audits/2026-11-20-headroom-attempts.json`. Both are derived from the
+The run E tables come from `docs/audits/2026-11-19-luna-terra-subscription.json`, the run F
+completion counts from `docs/audits/2026-11-20-headroom-attempts.json` and the run G table from
+`docs/audits/2026-11-21-deadline-rerun.json`. All three are derived from the
 unpublished run directories by `docs/audits/2026-11-19-luna-terra-subscription-summary.py`; rerun
 it only against the original artifacts.
 
@@ -43,18 +45,30 @@ response and what still needs a decision or an experiment.
 
 ## Build
 
+The paper builds with [Tectonic](https://tectonic-typesetting.github.io/), a single executable
+that downloads the LaTeX packages it needs on first use. Install it once:
+
+- Windows: download `tectonic-*-x86_64-pc-windows-msvc.zip` from the Tectonic releases page and
+  unpack `tectonic.exe` into `%LOCALAPPDATA%\Programs\tectonic\`, or anywhere on `PATH`.
+- macOS: `brew install tectonic`. Linux: the release tarball, or `cargo install tectonic`.
+
+Then, from the repository root:
+
 ```
-cd paper
-pdflatex main && bibtex main && pdflatex main && pdflatex main
+python paper/scripts/build_pdf.py
 ```
 
-The draft uses the `article` class with standard packages (`natbib`, `booktabs`, `tikz`,
-`hyperref`, `microtype`, `lmodern`). It has not been compiled: no TeX distribution was available
-where it was written. It was checked by script for balanced braces and environments, defined
-macros, and resolved labels and citation keys. Expect to fix overfull boxes and float placement
-on the first real build.
+or `make paper`. The script checks that `generated/` is current, compiles `main.tex` to
+`paper/out/main.pdf` (ignored by git), prints the page count, and exits non-zero on a BibTeX
+error, an undefined reference or citation, a duplicate label, or an overfull box wider than
+2pt. Set `TECTONIC` to point at the executable if it is somewhere else. The first build needs
+network access for the package bundle.
 
-To move to the TMLR style, add `tmlr.sty` and `tmlr.bst` from the official TMLR style
-repository, replace the `geometry` line with `\usepackage{tmlr}`, switch
-`\bibliographystyle{plainnat}` to `tmlr`, and rewrite `\author` with the style's `\name`,
-`\addr` and `\email` macros. The style files are not vendored here.
+Last built on 21 November 2026 with Tectonic 0.17.0: 26 pages, no BibTeX errors, no undefined
+references, no overfull or underfull boxes. A plain TeX Live or MiKTeX install also works:
+`pdflatex main && bibtex main && pdflatex main && pdflatex main` from `paper/`.
+
+The draft uses the `article` class. To move to the TMLR style, add `tmlr.sty` and `tmlr.bst`
+from the official TMLR style repository, replace the `geometry` line with `\usepackage{tmlr}`,
+switch `\bibliographystyle{plainnat}` to `tmlr`, and rewrite `\author` with the style's
+`\name`, `\addr` and `\email` macros. The style files are not vendored here.

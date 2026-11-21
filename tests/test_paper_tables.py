@@ -31,7 +31,7 @@ class PaperTablesTest(unittest.TestCase):
         numbers = (PAPER / "generated" / "numbers.tex").read_text(encoding="utf-8")
         generated = set(re.findall(r"\\newcommand\{\\([A-Za-z]+)\}", numbers))
         prefixes = ("Num", "Cohort", "Hr", "Panel", "Audit", "Ling", "Terra", "Slack", "Heldout", "Auth",
-                    "Admission")
+                    "Admission", "Rerun")
         for name, text in manuscript().items():
             for macro in set(re.findall(r"\\([A-Z][A-Za-z]+)", text)):
                 if macro.startswith(prefixes):

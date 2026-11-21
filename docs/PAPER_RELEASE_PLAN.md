@@ -67,9 +67,9 @@ move a historical pilot onto a later manifest.
 | Authority family finalization & commitment sync | Done | Reviewed and finalized `gauntlet-revoked-partial` and `gauntlet-authority-conflict` at 1.1.0, cleared `AWAITING_FINAL_GENERATORS`, built private stamp `2026-11-19-finalized`, and synced `docs/heldout/COMMITMENT.json`. |
 | Human calibration kit & scorer | Done | Turnkey solver packets, operator kit, empty collection templates, preflight validator, and agreement/CI scoring script ready (`docs/calibration/`, `scripts/score_human_calibration.py`). |
 | Human calibration sessions & adjudication | **BLOCKED** | Requires recruiting 2 independent human solvers + 1 adjudicator to run real `solve` sessions (`docs/calibration/operator-kit.md`); synthetic runs cannot substitute. |
-| Maintainer admission on private held-out tree | **BLOCKED** | Maintainer must run admission controls on the local private directory (`2026-11-19-finalized`) before any private scoring (`docs/HELD_OUT.md`). |
+| Maintainer admission on private held-out tree | **BLOCKED** | Maintainer must run admission controls on the local private directory (`2026-11-21`, rebuilt after the `48b198c` family revisions) before any private scoring (`docs/HELD_OUT.md`). |
 | Fresh authorized multi-model release run | **BLOCKED** | Requires maintainer authorization, budget approval, predeclared repeat count (>= 5 for `pass^k`), and fresh execution against the frozen release commit (`docs/STUDY_CHARTER.md`, `docs/RESULTS_POLICY.md`). |
-| Venue selection and manuscript drafting | **BLOCKED** (draft started 2026-11-21) | A LaTeX draft is in `paper/` with tables and numbers generated from tracked evidence (`paper/scripts/make_tables.py`). It covers design, scoring, the audit record and the diagnostic pilots; the release run, human calibration, novel-seed and second-adjudication results are `\todo{}` placeholders. It has not been compiled. Venue still requires an author decision among confirmed open venues (ICML 2027 abstract 14 Jan 2027, ACL 2027 ARR 4 Jan 2027, or rolling TMLR). |
+| Venue selection and manuscript drafting | **BLOCKED** (draft started 2026-11-21) | A LaTeX draft is in `paper/` with tables and numbers generated from tracked evidence (`paper/scripts/make_tables.py`). It covers design, scoring, the audit record and the diagnostic pilots; the release run, human calibration, novel-seed and second-adjudication results are `\todo{}` placeholders. It compiles with Tectonic (`python paper/scripts/build_pdf.py`). Venue still requires an author decision among confirmed open venues (ICML 2027 abstract 14 Jan 2027, ACL 2027 ARR 4 Jan 2027, or rolling TMLR). |
 | Legal/provenance sign-off, maintainer contact, CI & release tag | **BLOCKED** | Requires maintainer legal/provenance sign-off (`LICENSE` and `NOTICE` aligned on `Copyright 2026 OpenAgentBench contributors`), `SECURITY.md` / contact setup, Linux/macOS CI logs, and tagging the release commit (`docs/RELEASE.md`). |
 
 A submission that reports model numbers needs a fresh, authorized run against
@@ -180,7 +180,7 @@ partial. The authority-conflict family keeps each even/odd account pair
 together.
 
 Both families have been removed from `AWAITING_FINAL_GENERATORS` and built into
-the operator-private novel-seed stamp `2026-11-19-finalized`, with
+the operator-private novel-seed stamp `2026-11-19-finalized` (superseded by `2026-11-21`), with
 `docs/heldout/COMMITMENT.json` refreshed to match the generator tree. Historical
 `tasks/gauntlet/` hashes and earlier private directories on disk are preserved
 untouched. Maintainer admission on that private tree and human calibration on
