@@ -30,7 +30,8 @@ class PaperTablesTest(unittest.TestCase):
     def test_numeric_macros_used_in_prose_are_generated(self):
         numbers = (PAPER / "generated" / "numbers.tex").read_text(encoding="utf-8")
         generated = set(re.findall(r"\\newcommand\{\\([A-Za-z]+)\}", numbers))
-        prefixes = ("Num", "Cohort", "Hr", "Panel", "Audit", "Ling", "Terra", "Slack", "Heldout")
+        prefixes = ("Num", "Cohort", "Hr", "Panel", "Audit", "Ling", "Terra", "Slack", "Heldout", "Auth",
+                    "Admission")
         for name, text in manuscript().items():
             for macro in set(re.findall(r"\\([A-Z][A-Za-z]+)", text)):
                 if macro.startswith(prefixes):
@@ -55,6 +56,10 @@ class PaperTablesTest(unittest.TestCase):
             opened = re.findall(r"\\begin\{(\w+\*?)\}", text)
             closed = re.findall(r"\\end\{(\w+\*?)\}", text)
             self.assertEqual(sorted(opened), sorted(closed), f"{name}: unbalanced environments")
+
+    def test_bibliography_prints_no_todo(self):
+        notes = re.findall(r"note\s*=\s*\{([^}]*)\}", (PAPER / "references.bib").read_text(encoding="utf-8"))
+        self.assertFalse([note for note in notes if "TODO" in note])
 
 
 if __name__ == "__main__":

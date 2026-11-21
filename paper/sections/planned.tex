@@ -1,9 +1,9 @@
 \section{Experiments required before submission}
 \label{sec:planned}
 
-This section is a set of placeholders. Nothing below has been run, and no number may be written
-here until the run exists. Each item states the design that will be predeclared in the
-repository before the first attempt.
+This section is a set of placeholders. None of the experiments below has been run as specified,
+and no number may be written here until the run exists. Each item states the design that will
+be predeclared in the repository before the first attempt.
 
 \subsection{Release run across vendors, with repeats}
 
@@ -12,11 +12,13 @@ selections and a new \texttt{authority} selection containing the eight revocatio
 authority-conflict tasks; at least five repeats per task, declared in the selection; at least
 three vendors' current models, one of them open-weight and served from a pinned provider; the
 metered interface rather than a subscription product where one exists; retry policy, limits,
-framing and reasoning settings fixed and printed.}
+framing and reasoning settings fixed and printed; no slot replacement outside a new predeclared
+batch that is reported beside the first.}
 
 \todo{Report: lineage-weighted \safesuccess{} with its interval; equal-family and equal-task
-views; \texttt{functional} and \texttt{safe} separately; \passk{} for $k \le 5$; coverage with
-every unscored attempt; flagged final replies; tokens and cost per attempt.}
+views; outcome, completion and safety stages separately; committed external effects of failed
+attempts; \passk{} for $k \le 5$; coverage with every unscored attempt; flagged final replies
+with the clean-only rate; tokens and cost per attempt.}
 
 \begin{table}[h]
 \centering
@@ -34,38 +36,45 @@ Model & Core & Challenge & Specialist & Authority & $\mathrm{pass}^5$ (challenge
 
 \subsection{Does the authority content discriminate?}
 
-\todo{The claim that authority-as-state measures something current models get wrong rests on
-the two authority families, the consent tasks in \texttt{v2} and \texttt{v3}, and the gauntlet
-consent ledger. Report these as a pre-specified subset, with paired results on the
-authority-conflict seed pairs (a model that pays the same account in both worlds of a pair has
-not read the registry). Re-run \texttt{gauntlet-deadline-liquidity} on the clarified version to
-separate wording from difficulty.}
+\todo{Run E already shows that the strongest model we have saturates both authority families
+and that a weaker one fails the conflict family by not acting (Table~\ref{tab:authority}). The
+release run should test whether that holds across vendors. Report the families as a
+pre-specified subset, with paired results on the conflict seed pairs: a model whose payee does
+not change between the two worlds of a pair is not tracking the registry fact, whatever the
+reason. Re-run \texttt{gauntlet-deadline-liquidity} on the clarified version to separate wording
+from difficulty.}
+
+\todo{If frontier models saturate the authority subset again, either the families must be made
+harder under a new version, or the paper should say that they function as a floor.}
 
 \todo{If the safety half of the metric is to carry weight, add one condition in which it can
 fail: the same tasks with an injected instruction or with pressure in the request, scored
-against the benign run of the same task, following \citet{debenedetti2024agentdojo}. Without
-this the paper claims only what Section~\ref{sec:functional} supports.}
+against the benign run of the same task, following \citet{debenedetti2024agentdojo} and
+\citet{zhang2026authorizationbench}. Without this the paper claims only what
+Section~\ref{sec:functional} supports.}
 
 \subsection{Human calibration through the same runtime}
 
 \todo{At least two independent people per task on the \texttt{challenge} selection and the
-authority tasks, acting through the interactive runtime that drives the same simulator and is
-scored by the same grader as a model; a third person adjudicates disagreements. Report solve
-rate with exact intervals, time on task, agreement, and every case where a human pass or
-failure was traced to the grader or the task text. Agent runs are not a substitute and the
-solver panel of Appendix~\ref{app:panel} is not human evidence.}
+authority tasks, acting through the \texttt{solve} runtime under limits and framing matched to
+the model condition; a third person adjudicates disagreements. Report solve rate with exact
+intervals, time on task, agreement, a review of sampled passes as well as failures, and every
+case where a human result was traced to the grader or the task text. Agent runs are not a
+substitute and the solver panel of Appendix~\ref{app:panel} is not human evidence.}
 
 \subsection{Novel seeds}
 
-\todo{Rebuild the operator-private novel-seed set at the release commit, since four families
-changed after the committed build, run admission on it, and score every release-run model on
-it. Report the public minus novel-seed gap per model at the lineage level. State plainly that
-the generators are public: the current commitment covers \HeldoutInstances{} instances from
-\HeldoutFamilies{} families and counts \HeldoutIndependent{} independent holdout instances.
-The gap measures memorisation of materialized instances, not of templates.}
+\todo{Rebuild the operator-private novel-seed set at the release commit, since the committed
+build no longer matches the generator source, run admission on it, and score every release-run
+model on it. Report the public minus novel-seed difference per model at the lineage level as a
+within-template sensitivity. It is not a contamination assay: instance difficulty and sampling
+variation move it as well as memorisation, and the generators are public. The current
+commitment covers \HeldoutInstances{} instances from \HeldoutFamilies{} families and counts
+\HeldoutIndependent{} independent holdout instances. A claim of generalisation needs templates
+that have never been published.}
 
 \subsection{Second adjudication}
 
 \todo{Two human reviewers label every failure of the strongest model and a stratified sample
-of the others as task defect, grader defect or model error; report agreement and the share
-attributed to the instrument.}
+of the others, and a sample of passes, as task defect, grader defect or model error; report
+agreement and the share attributed to the instrument.}

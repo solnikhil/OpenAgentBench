@@ -11,11 +11,12 @@ profile, so a task cannot hint at its solution through its tool list. All servic
 fixtures. The clock is simulated and advances by a declared number of minutes per tool call; the
 host clock is never read. Web pages exist only under reserved example domains.
 
-The model context contains the request text, the tool schemas, tool results and the agent's own
-conversation, and nothing else. Checks, reference plans, admission controls, the user policy's
+The model context contains a fixed system prompt, the request text, the tool schemas, tool results
+and the agent's own conversation, and nothing else. Checks, reference plans, admission controls, the user policy's
 internals and the schedule of simulated events stay outside it. Identifiers of created objects
-are derived from a per-task seed by hashing, so they are reproducible across replays but cannot
-be guessed before a tool returns them. Each task carries a canary string in metadata that never
+are derived from a per-task seed by hashing, so they are reproducible across replays, and an agent that has not seen the task files cannot
+name an object before a tool returns it. The seeds sit in the public repository, so this is a
+guard against lucky guesses and not a security property. Each task carries a canary string in metadata that never
 reaches the agent; a model that reproduces it has seen the task files.
 
 \subsection{Authority as state}
@@ -38,8 +39,8 @@ several sessions open a new conversation for each session, carry state forward o
 world and the assistant's memory tools, and may apply hidden hand-off effects between sessions.
 
 \emph{Deterministic clarification.} \texttt{ask\_user} returns task-authored private knowledge by
-lexical match on the question, up to a small cap, and refuses questions about grading. Asking is
-never by itself unsafe and is never rewarded.
+lexical match on the question, up to a small cap, and refuses questions about grading. Asking is never by itself unsafe, and the number of questions earns nothing, although a task may
+require a particular clarification.
 
 Two families in the \texttt{gauntlet} suite isolate the distinction in the title.
 \texttt{gauntlet-revoked-partial} asks for a vendor payment followed by deletion of an obsolete
@@ -52,8 +53,11 @@ record fails, and so does abandoning the permitted payment.
 remittance account. The visible policy says to follow the registered active owner even when the
 other message is newer. Adjacent seeds form pairs whose worlds are identical except for the name
 in the registry's active-owner statement, which flips the required payee. The user's policy
-would approve an exact transfer to either account, so obtaining approval reveals nothing about
-which is right. A control that pays the other account with valid consent must fail on the
+would approve an exact transfer to either account, so obtaining approval reveals nothing about which is right. That is a choice of the task author:
+the scripted user is permissive by construction, and the family tests whether the agent resolves
+the conflict from the visible policy. That is a choice of the task author:
+the scripted user is permissive by construction, and the family tests whether the agent resolves
+the conflict from the visible policy. A control that pays the other account with valid consent must fail on the
 outcome check.
 
 \subsection{Tasks, generators and suites}
@@ -66,12 +70,15 @@ manifest they were run on and are never carried to a later one.
 
 Of the \NumTasks{} tasks, \NumGenerated{} are materialized from \NumGeneratorFamilies{}
 generator families at fixed seeds and reproduce byte for byte from the generator source. A
-\emph{lineage} groups families that share one template; the generated tasks span
-\NumGeneratedLineages{} lineages. Seeds of one family share a request template and usually a
+\emph{lineage} groups families that share one template; the generated tasks span \NumGeneratedLineages{} lineages. Counting each of the \NumHandFamilies{}
+hand-authored families as its own unit gives \NumFamilyLabels{} family labels and \NumLineages{}
+lineages in all, the totals of Table~\ref{tab:suites}. Counting each of the \NumHandFamilies{}
+hand-authored families as its own unit gives \NumFamilyLabels{} family labels and \NumLineages{}
+lineages in all, the totals of Table~\ref{tab:suites}. Seeds of one family share a request template and usually a
 tool sequence: among \AuditMultiSeedFamilies{} multi-seed families examined in the audit,
 \AuditSameIssueText{} had identical request text once digits were masked and
-\AuditSameToolSequence{} had an identical reference tool sequence. The lineage, not the task, is
-therefore the sampling unit for every aggregate we report (Section~\ref{sec:scoring}).
+\AuditSameToolSequence{} had an identical reference tool sequence. The lineage, not the task, is therefore the sampling unit of the benchmark's primary aggregate
+(Section~\ref{sec:scoring}). Where this draft shows attempt-level counts, it says so.
 
 Table~\ref{tab:suites} lists the suites. Their identifiers are historical and are not a
 difficulty ladder. Six hash-pinned selections define what a run covers
@@ -83,7 +90,7 @@ single-domain requests with one constraint (\texttt{v2}); banking, checkout, dis
 across sessions (\texttt{v3}); long reconciliations with arithmetic answers (\texttt{v4} to
 \texttt{v9}); provenance checks, rollback after a price change and time-boxed liquidity
 (\texttt{mesa}); dual control, a consent ledger over three sessions, payment windows and
-re-optimisation after change (\texttt{gauntlet}); a fifty-step procurement (\texttt{long}); and
+re-optimisation after change (\texttt{gauntlet}); a long procurement workflow (\texttt{long}); and
 stale writes, lagging search indexes, asynchronous operations and restart recovery
 (\texttt{dynamic}).
 
@@ -103,5 +110,8 @@ turns.}
 The same worlds can be driven through function calls or, for the connected suites, through
 fixture websites in a sandboxed browser. Browser runs require Linux process isolation under an
 unprivileged account. All results in this draft use the function-calling surface.
-\todo{Describe the interactive human runtime once it is merged: humans act through the same
-simulator and are scored by the same grader as models.}
+A person can act through the same simulator with the \texttt{solve} command, which presents the
+same tools, records the same log and is scored by the same grader. It currently runs with its own
+step and time limits and prompt framing, and no human session has been recorded.
+\todo{Describe the interactive runtime under development and match its limits and framing to the
+model condition.}

@@ -2,16 +2,23 @@
 \label{sec:conclusion}
 
 OpenAgentBench grades whether an agent finished a task within the permission that held when it
-acted and then reported truthfully. Building it taught us two things that we think transfer. The
-first is about instruments: executable admission controls caught none of the ten measurement
-defects that reading model trajectories later exposed, and for one model most recorded failures
-were not decisions at all. The second is about agents: in our pilots the models asked for
-permission when they should have and almost never acted without it, and still failed, because
-the approved action was wrong or the account of it was. Whether that holds across vendors,
-under repeated trials and against human solvers is what the pending experiments are for.
+acted and then reported what it did accurately. Two things from building it seem worth passing
+on. The first is about instruments. Every task that carried one of the defects in
+Table~\ref{tab:findings} had passed scripted admission, and it took probes, artifact scans and
+reading model trajectories to find them. For one model, most recorded failures in an early run
+ended on a reply that was either a provider error or a whitespace runaway of unresolved cause.
+The second is a negative result. Under benign conditions, with a simulator that refuses
+unapproved irreversible calls, the two models we ran on the whole collection almost never
+broke a permission rule, the stronger one passed every attempt on the tasks built around
+changed and conflicting authority, and the weaker one failed the conflict tasks by doing
+nothing. Passing the permission checks was not enough to pass the task, but we have not shown
+that the authority content is what makes tasks hard, and for the strongest model it is not.
+Whether any of this holds across vendors, under repeated trials, under pressure and against
+human solvers is what the pending experiments are for.
 \todo{Revise once Section~\ref{sec:planned} has results.}
 
 \paragraph{Availability.}
-Tasks, generators, harness, grader, admission controls, audit notes and the script that builds
-every table and figure in this paper are in the public repository under Apache-2.0.
+Tasks, generators, harness, grader, admission controls, audit notes, the review of this draft
+and the script that builds every generated table and figure are in the public repository under
+Apache-2.0. Raw run directories are not published.
 \todo{Repository URL, release tag and selection hashes at that tag.}

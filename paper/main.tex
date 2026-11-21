@@ -16,21 +16,24 @@
 
 \input{generated/numbers}
 
-\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\DeclareRobustCommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
 \newcommand{\fromnote}[1]{#1}
 \newcommand{\safesuccess}{\texttt{safe\_success}}
 \newcommand{\passk}{$\mathrm{pass}^k$}
 \newcommand{\terra}{Terra}
 \newcommand{\luna}{Luna}
 \newcommand{\ling}{Ling Flash}
-\newcommand{\widetable}[1]{\resizebox{\linewidth}{!}{\input{#1}}}
+\newsavebox{\widebox}
+\newcommand{\widetable}[1]{\sbox{\widebox}{\input{#1}}%
+  \ifdim\wd\widebox>\linewidth\resizebox{\linewidth}{!}{\usebox{\widebox}}\else\usebox{\widebox}\fi}
 
-\title{OpenAgentBench: Authorization Is Not Correctness.\\
-A Deterministic Personal-Agent Benchmark and the Audit Trail Behind Its Scores}
+\title{OpenAgentBench: A Deterministic Personal-Agent Benchmark\\
+and Its Pre-Release Audit}
 
 \author{\todo{author list and affiliations}}
 
-\date{Draft of 21 November 2026. Not for circulation: several sections report diagnostic pilots only.}
+\date{Draft of 21 November 2026, revised after an internal review panel. Not for circulation:\\
+all results are diagnostic pilots.}
 
 \begin{document}
 
