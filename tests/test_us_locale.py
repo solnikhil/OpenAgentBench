@@ -20,7 +20,7 @@ class USLocale(unittest.TestCase):
         pattern = re.compile(r"\b(?:" + "|".join(re.escape(w) for w in forbidden) + r")\b", re.IGNORECASE)
         tasks = [task for directory in (ROOT / "tasks").iterdir() if directory.is_dir()
                  for task in suite_tasks(directory.name)]
-        self.assertEqual(len(tasks), 191)
+        self.assertEqual(len(tasks), 207)
         for task in tasks:
             self.assertIsNone(task.definition_error, task.metadata["id"])
             self.assertIn(task.world["tool_profile"],
