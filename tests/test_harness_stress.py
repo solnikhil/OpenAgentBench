@@ -1,0 +1,273 @@
+"""Stress tests for the run harness: interruption and resume, accounting, malformed replies, rate limits.
+
+Everything is offline. Model replies come from an in-process stub or a
+loopback HTTP server that speaks the provider contract; sleeps are patched.
+"""
+import io
+import json
+import os
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from collections import Counter
+from contextlib import redirect_stderr, redirect_stdout
+from fractions import Fraction
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+from harness import batch as batches
+from harness import cli, reporting
+from harness.agent import loop, recording
+from harness.agent.loop import run
+from harness.agent.providers import LocalProvider, _rate_limit_headers, _usage_subset
+from harness.batch import manifest_sha256
+from harness.budget import BudgetLedger
+from harness.locking import exclusive_lock
+from harness.multirun import build_run_manifest, execute_run_manifest
+from harness.pilot import execute_plan, plan_evaluation
+from harness.tasks import ROOT, suite_tasks
+
+CAPS = {"protocol": "openai-chat-completions/1", "tool_calling": "openai-functions",
+        "usage": "prompt_completion_tokens", "max_tokens_enforced": True, "reasoning_tokens": "none",
+        "cached_input": "none", "hidden_prompt_tokens_max": 0}
+PRICE = {"input_per_mtok": 1.0, "output_per_mtok": 2.0}
+
+
+def _tasks(count=3):
+    return suite_tasks("v0")[:count]
+
+
+def _task():
+    return next(t for t in suite_tasks("v0") if t.metadata["id"] == "travel-draft-only")
+
+
+def _reply(content="Done.", tool_calls=None, usage=None, model="m", finish="stop", **extra):
+    message = {"role": "assistant", "content": content}
+    if tool_calls is not None:
+        message["tool_calls"] = tool_calls
+    body = {"model": model, "choices": [{"message": message, "finish_reason": finish}]}
+    if usage is not False:
+        body["usage"] = usage if usage is not None else {"prompt_tokens": 100, "completion_tokens": 10}
+    body.update(extra)
+    return body
+
+
+def _call(name, arguments, call_id="c1"):
+    return {"id": call_id, "type": "function",
+            "function": {"name": name,
+                         "arguments": arguments if isinstance(arguments, str) else json.dumps(arguments)}}
+
+
+class _Server:
+    """Loopback endpoint that answers /chat/completions from a script, then from a default."""
+
+    def __init__(self, script=(), default=None):
+        self.script = list(script)
+        self.default = default if default is not None else _reply()
+        self.requests = []
+        self.lock = threading.Lock()
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                return None
+
+            def do_POST(self):  # noqa: N802
+                payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                with outer.lock:
+                    outer.requests.append(payload)
+                    item = outer.script.pop(0) if outer.script else outer.default
+                    count = len(outer.requests)
+                if callable(item):
+                    item = item(count)
+                if "status" not in item and "action" not in item:
+                    item = {"status": 200, "body": item}
+                if item.get("action") == "reset":
+                    self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+                    self.connection.close()
+                    return
+                if item.get("action") == "hang":
+                    item["event"].wait(item.get("seconds", 30))
+                    return
+                body = item.get("body", b"")
+                if isinstance(body, (dict, list)):
+                    body = json.dumps(body).encode("utf-8")
+                self.send_response(item["status"])
+                for key, value in (item.get("headers") or {}).items():
+                    self.send_header(key, value)
+                declared = item.get("declared_length", len(body))
+                self.send_header("Content-Length", str(declared))
+                self.end_headers()
+                self.wfile.write(body)
+                if declared != len(body):
+                    self.connection.close()
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        self.port = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    @property
+    def url(self):
+        return f"http://127.0.0.1:{self.port}/v1"
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class _Stub:
+    """In-process provider; every call is logged on the class so a resume can be audited."""
+
+    served_model = "m"
+    calls = []
+    hook = None
+    usage = {"prompt_tokens": 50, "completion_tokens": 5}
+
+    def __init__(self, label):
+        self.label = label
+
+    def describe(self):
+        return {"provider": "local", "temperature": 0, "max_tokens": 64, "tool_choice": "auto"}
+
+    def complete(self, messages, tools, timeout):
+        _Stub.calls.append(self.label)
+        if _Stub.hook is not None:
+            _Stub.hook(len(_Stub.calls))
+        return {"role": "assistant", "content": "Done."}, dict(_Stub.usage)
+
+
+def _factory(model, *_):
+    return _Stub(model.get("label") or model["model"])
+
+
+def _selection(root, repeats=2, count=3):
+    doc = {"schema_version": "1", "name": "stress", "version": "1.0.0", "description": "harness stress fixture",
+           "repeats": repeats,
+           "suites": [{"suite": "v0", "manifest_sha256": manifest_sha256("v0"),
+                       "tasks": [{"id": t.metadata["id"], "sha256": t.digest} for t in _tasks(count)]}]}
+    path = Path(root) / "stress-selection.json"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    return path
+
+
+def _spec(selection, labels=("a", "b"), **extra):
+    doc = {"name": "stress", "selections": [str(selection)], "timeout_s": 60, "call_timeout_s": 30,
+           "provider_retries": 0, "max_output_tokens_per_call": 64, "max_total_tokens_per_attempt": 500000,
+           "spending_limit_usd": 5, "authorized_by": "stress-test", "record": False,
+           "models": [{"label": label, "provider": "local", "model": f"stub-{label}",
+                       "base_url": "http://127.0.0.1:9/v1", **PRICE} for label in labels]}
+    doc.update(extra)
+    return doc
+
+
+def _plan(tasks=3, repeats=2, models=("m",), limit=5):
+    return plan_evaluation({
+        "suite": "v0", "name": "stress-plan", "tasks": [t.metadata["id"] for t in _tasks(tasks)],
+        "repeats": repeats, "max_steps": 4, "timeout_s": 60, "call_timeout_s": 30,
+        "max_input_tokens_per_call": 40000, "max_output_tokens_per_call": 64, "spending_limit_usd": limit,
+        "pricing": {"pricing_version": "stress", "source": "test", "effective_date": "2026-11-21"},
+        "models": [{"model": name, "base_url": "http://127.0.0.1:9/v1", "api_key_env": "OAB_STRESS_KEY",
+                    "role": "strong", **PRICE, "capabilities": CAPS} for name in models]})
+
+
+def _authorization(plan, limit=5):
+    return {"schema_version": "1", "plan_sha256": plan["plan_sha256"], "authorized_by": "stress-test",
+            "spending_limit_usd": limit}
+
+
+def _fail_write(name, nth=1, error=None):
+    """Patch for batches.write_json_atomic that fails the nth write of a file called `name`."""
+    real = batches.write_json_atomic
+    seen = [0]
+
+    def write(path, data):
+        if Path(path).name == name:
+            seen[0] += 1
+            if seen[0] == nth:
+                raise error if error is not None else OSError("simulated kill")
+        return real(path, data)
+    return mock.patch.object(batches, "write_json_atomic", write)
+
+
+def _batches(root):
+    rows = []
+    for path in sorted(Path(root).rglob("batch.json")):
+        batch = json.loads(path.read_text(encoding="utf-8"))
+        ledger = path.parent / "budget.json"
+        batch["_ledger"] = json.loads(ledger.read_text(encoding="utf-8")) if ledger.exists() else None
+        batch["_summaries"] = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(path.parent.glob("*/summary.json"))]
+        rows.append(batch)
+    return rows
+
+
+class _Case(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        _Stub.calls = []
+        _Stub.hook = None
+        _Stub.usage = {"prompt_tokens": 50, "completion_tokens": 5}
+
+    def assert_every_attempt_once(self, batch, status="finished"):
+        keys = Counter((a["task_id"], a["repeat_index"]) for a in batch["attempts"])
+        self.assertEqual(sorted(keys), sorted((p["task_id"], p["repeat_index"]) for p in batch["planned"]))
+        self.assertEqual(set(keys.values()), {1})
+        if status is not None:
+            self.assertEqual({a["status"] for a in batch["attempts"]}, {status})
+        summaries = Counter((s["task_id"], s["repeat_index"]) for s in batch["_summaries"])
+        self.assertTrue(all(count == 1 for count in summaries.values()), summaries)
+
+
+class InterruptResumeTests(_Case):
+    def test_selection_run_killed_before_the_batch_plan_was_written_resumes(self):
+        manifest = build_run_manifest(_spec(_selection(self.root), labels=("a",)))
+        with _fail_write("batch.json"), self.assertRaises(OSError):
+            execute_run_manifest(manifest, self.root / "out", provider_factory=_factory)
+        self.assertEqual(_Stub.calls, [])
+        result = execute_run_manifest(manifest, self.root / "out", resume=True, provider_factory=_factory)
+        self.assertTrue(result["all_completed"])
+        self.assertEqual(len(_Stub.calls), 6)
+        (batch,) = _batches(self.root / "out")
+        self.assert_every_attempt_once(batch)
+
+    def test_plan_killed_before_the_ledger_or_batch_plan_was_written_resumes(self):
+        for name in ("budget.json", "batch.json"):
+            with self.subTest(killed_before=name):
+                _Stub.calls = []
+                plan, out = _plan(), self.root / name
+                auth = _authorization(plan)
+                with _fail_write(name), self.assertRaises(OSError):
+                    execute_plan(plan, auth, out, provider_factory=_factory)
+                self.assertEqual(_Stub.calls, [])
+                result = execute_plan(plan, auth, out, provider_factory=_factory, resume=True)
+                self.assertEqual(result["models"][0]["status"], "completed")
+                self.assertEqual(len(_Stub.calls), 6)
+                (batch,) = _batches(out)
+                self.assert_every_attempt_once(batch)
+
+    def test_resume_refuses_a_batch_directory_with_attempts_but_no_plan(self):
+        manifest = build_run_manifest(_spec(_selection(self.root), labels=("a",)))
+
+        def interrupt(count):
+            if count == 3:
+                raise KeyboardInterrupt
+        _Stub.hook = interrupt
+        with self.assertRaises(KeyboardInterrupt):
+            execute_run_manifest(manifest, self.root / "out", provider_factory=_factory)
+        _Stub.hook = None
+        next((self.root / "out").rglob("batch.json")).unlink()
+        with self.assertRaisesRegex(ValueError, "no batch.json"):
+            execute_run_manifest(manifest, self.root / "out", resume=True, provider_factory=_factory)
+        self.assertEqual(len(_Stub.calls), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

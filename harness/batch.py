@@ -137,6 +137,23 @@ def run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run
                           on_result, manifest_root, resume, extra)
 
 
+def batch_file_for_resume(batch_dir):
+    """batch.json of a batch to continue, or None when the batch never started.
+
+    A runner checkpoints the batch id before run_batch writes batch.json. A
+    process killed in between leaves an id without a plan: no attempt can have
+    run, so the batch starts under that id. Attempt directories without a plan
+    are refused, because starting again would re-run them.
+    """
+    batch_dir = Path(batch_dir)
+    path = batch_dir / "batch.json"
+    if path.is_file():
+        return path
+    if batch_dir.is_dir() and any(p.is_dir() for p in batch_dir.iterdir()):
+        raise ValueError(f"cannot resume: {batch_dir} holds attempts but no batch.json")
+    return None
+
+
 def retry_policy_text(provider_retries=0):
     if provider_retries and provider_retries > 0:
         return (f"Up to {provider_retries} transient provider retries per model call with backoff; "

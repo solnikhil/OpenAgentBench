@@ -421,7 +421,9 @@ def execute_plan(plan_doc, auth, output_dir, record_dir=None, provider_factory=N
             if "cached_input_per_mtok" in model:
                 price["cached_input_per_mtok"] = model["cached_input_per_mtok"]
             caps = capabilities[model["model"]]
-            continuing = entry["status"] in ("running", "interrupted") and entry["batch_id"]
+            checkpointed = entry["status"] in ("running", "interrupted") and entry["batch_id"]
+            batch_file = batches.batch_file_for_resume(output_dir / entry["batch_id"]) if checkpointed else None
+            continuing = batch_file is not None
             if continuing:
                 batch_id = entry["batch_id"]
                 ledger_path = output_dir / batch_id / "budget.json"
@@ -429,8 +431,8 @@ def execute_plan(plan_doc, auth, output_dir, record_dir=None, provider_factory=N
                 ledger = BudgetLedger.resume(ledger_path, stored["budget"], price,
                                              plan_doc["pricing"]["pricing_version"], caps)
             else:
-                batch_id = batches.new_batch_id()
-                entry.update(batch_id=batch_id, status="running", started_at=_now())
+                batch_id = entry["batch_id"] if checkpointed else batches.new_batch_id()
+                entry.update(batch_id=batch_id, status="running", started_at=entry.get("started_at") or _now())
                 _write_state(path, state)
                 remaining = limit - committed_total()
                 if remaining < 0 or (limit > 0 and remaining <= 0):
@@ -480,7 +482,7 @@ def execute_plan(plan_doc, auth, output_dir, record_dir=None, provider_factory=N
             try:
                 batch = batches.run_batch(
                     tasks, name, output_dir, plan_doc["suite"], plan_doc["repeats"], attempt, batch_id=batch_id,
-                    resume=(output_dir / batch_id / "batch.json") if continuing else None,
+                    resume=batch_file,
                     extra={"plan_sha256": plan_doc["plan_sha256"], "authorized_by": auth["authorized_by"],
                            "budgeted": True, "pricing_version": plan_doc["pricing"]["pricing_version"],
                            "provider_retries": provider_retries, "call_timeout_s": call_timeout,

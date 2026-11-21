@@ -554,8 +554,10 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
             catalog = {t.metadata["id"]: t for t in suite_tasks(suite)}
             tasks = [catalog[item["id"]] for item in group["tasks"]]
             model_attempts_dir = attempts_root / model_cfg["slug"] / group["selection"] / suite
-            continuing = slot["status"] in ("running", "interrupted", "incomplete") and bool(slot["batch_id"])
-            batch_id = slot["batch_id"] if continuing else batches.new_batch_id()
+            checkpointed = slot["status"] in ("running", "interrupted", "incomplete") and bool(slot["batch_id"])
+            batch_id = slot["batch_id"] if checkpointed else batches.new_batch_id()
+            batch_file = batches.batch_file_for_resume(model_attempts_dir / batch_id) if checkpointed else None
+            continuing = batch_file is not None
 
             ledger = None
             has_cap = any(manifest.get(k) is not None for k in (
@@ -651,7 +653,7 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
                 batch = batches.run_batch(
                     tasks, model_cli_label, model_attempts_dir, suite, group["repeats"],
                     attempt_fn, batch_id=batch_id, on_result=on_result,
-                    resume=(model_attempts_dir / batch_id / "batch.json") if continuing else None,
+                    resume=batch_file,
                     extra={
                         "run_manifest_sha256": manifest["manifest_sha256"],
                         "selection": group["selection"],
