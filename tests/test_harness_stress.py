@@ -71,12 +71,21 @@ class _Server:
         self.script = list(script)
         self.default = default if default is not None else _reply()
         self.requests = []
+        self.listed_price = "0"
         self.lock = threading.Lock()
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *args):
                 return None
+
+            def do_GET(self):  # noqa: N802
+                data = json.dumps({"data": [{"id": "m", "pricing": {"prompt": outer.listed_price,
+                                                                    "completion": outer.listed_price}}]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
 
             def do_POST(self):  # noqa: N802
                 payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -474,7 +483,7 @@ class PlanCheckpointTests(_Case):
 
 
 class LiveBatchLedgerTests(_Case):
-    def _interrupted_batch(self):
+    def _interrupted_batch(self, repeats=2):
         """A one-task, two-repeat budgeted batch stopped mid-request on its second attempt."""
         task = _task()
         budget = {"schema_version": "1", "max_output_tokens_per_call": 64, "spending_limit_usd": 5,
@@ -491,19 +500,19 @@ class LiveBatchLedgerTests(_Case):
                 raise KeyboardInterrupt
         _Stub.hook = interrupt
         with self.assertRaises(KeyboardInterrupt):
-            batches.run_batch([task], "local:m", self.root / "out", "v0", 2,
+            batches.run_batch([task], "local:m", self.root / "out", "v0", repeats,
                               lambda t, model, out, **kw: run(t, model, out, provider=_Stub("m"), budget=ledger, **kw),
                               batch_id=batch_id, extra={"budgeted": True})
         _Stub.hook = None
         return self.root / "out" / batch_id
 
-    def _resume(self, batch_dir, url):
+    def _resume(self, batch_dir, url, repeat="2"):
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
             try:
                 code = cli.main(["run", "--suite", "v0", "--task", "travel-draft-only", "--model", "local:m",
                                  "--base-url", url, "--budget", str(self.root / "budget.json"),
-                                 "--pricing", str(self.root / "pricing.json"), "--repeat", "2",
+                                 "--pricing", str(self.root / "pricing.json"), "--repeat", repeat,
                                  "--resume", str(batch_dir / "batch.json")])
             except SystemExit as exc:
                 code = exc.code
@@ -535,6 +544,37 @@ class LiveBatchLedgerTests(_Case):
         self.assertEqual([e["kind"] for e in ledger["events"]], ["interrupted_request"])
         self.assertEqual(ledger["unverified_usd"], pending["worst_usd"])
         self.assertIsNone(ledger["pending"])
+
+    def test_resume_with_a_changed_task_hash_or_repeat_plan_is_refused(self):
+        batch_dir = self._interrupted_batch()
+        code, err = self._resume(batch_dir, "http://127.0.0.1:9/v1", repeat="3")
+        self.assertEqual(code, 2)
+        self.assertIn("cannot resume: the plan, model, suite or manifest changed", err)
+        batch_file = batch_dir / "batch.json"
+        batch = json.loads(batch_file.read_text(encoding="utf-8"))
+        for planned in batch["planned"]:
+            planned["task_hash"] = "0" * 64
+        batch_file.write_text(json.dumps(batch), encoding="utf-8")
+        before = (batch_dir / "budget.json").read_bytes()
+        code, err = self._resume(batch_dir, "http://127.0.0.1:9/v1")
+        self.assertEqual(code, 2)
+        self.assertIn("cannot resume: the plan, model, suite or manifest changed", err)
+        self.assertEqual((batch_dir / "budget.json").read_bytes(), before)
+
+    def test_attempts_resumed_under_changed_harness_source_form_a_separate_cohort(self):
+        batch_dir = self._interrupted_batch(repeats=3)
+        server = _Server()
+        self.addCleanup(server.close)
+        with mock.patch("harness.agent.loop.harness_source_sha256", return_value="f" * 64):
+            code, err = self._resume(batch_dir, server.url, repeat="3")
+        self.assertEqual(code, 2, err)
+        self.assertEqual(len(server.requests), 1)
+        report = reporting.build_report(self.root / "out")
+        self.assertEqual(len(report["cohorts"]), 2)
+        self.assertEqual(sorted(c["attempts"]["scored"] for c in report["cohorts"]), [1, 1])
+        self.assertEqual(sorted(c["provenance"]["harness_source_sha256"][0] == "f" * 64 for c in report["cohorts"]),
+                         [False, True])
+        self.assertTrue(any("never pooled" in w for w in report["warnings"]))
 
     def test_resume_with_a_changed_budget_is_refused(self):
         batch_dir = self._interrupted_batch()
@@ -1058,6 +1098,152 @@ class ReportLedgerAgreementTests(_Case):
         self.assertEqual(again["cost"], cohort["cost"])
         self.assertEqual(again["efficiency"], cohort["efficiency"])
         self.assertEqual(again["attempts"], cohort["attempts"])
+
+
+def _cli(args, cwd, **env):
+    """Run the CLI in a child process from `cwd`, with output in files so a kill cannot block on a pipe."""
+    out = tempfile.TemporaryFile(mode="w+", encoding="utf-8")
+    err = tempfile.TemporaryFile(mode="w+", encoding="utf-8")
+    process = subprocess.Popen([sys.executable, "-m", "harness.cli", *map(str, args)], cwd=cwd, stdout=out,
+                               stderr=err, env=dict(os.environ, PYTHONPATH=str(ROOT), **env))
+    process.streams = (out, err)
+    return process
+
+
+def _finish(process, timeout=180):
+    try:
+        process.wait(timeout=timeout)
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+    texts = []
+    for stream in process.streams:
+        stream.seek(0)
+        texts.append(stream.read())
+        stream.close()
+    return process.returncode, texts[0], texts[1]
+
+
+class HardKillTests(_Case):
+    def test_killed_selection_run_refuses_a_second_runner_and_resumes_exactly_once(self):
+        release = threading.Event()
+        self.addCleanup(release.set)
+
+        def answer(count):
+            return {"action": "hang", "event": release, "seconds": 120} if count == 3 else _reply()
+        server = _Server(default=answer)
+        self.addCleanup(server.close)
+        spec = _spec(_selection(self.root), labels=("a",), call_timeout_s=100, timeout_s=120,
+                     record=True, verify_replays=True)
+        spec["models"][0].update(model="m", base_url=server.url)
+        (self.root / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
+        out = self.root / "out with space"
+        command = ["run-selection", "--manifest", self.root / "spec.json", "--output-dir", out]
+        first = _cli(command, self.root)
+        self.addCleanup(lambda: first.poll() is None and first.kill())
+        deadline = time.monotonic() + 90
+        while len(server.requests) < 3 and first.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertEqual(len(server.requests), 3, _finish(first, 1) if first.poll() is not None else "no third request")
+
+        code, _, err = _finish(_cli(command + ["--resume"], self.root))
+        self.assertEqual(code, 2)
+        self.assertIn("another process is running", err)
+        self.assertEqual(len(server.requests), 3)
+
+        first.kill()
+        _finish(first)
+        release.set()
+        server.default = _reply()
+        (batch,) = _batches(out)
+        self.assertEqual(batch["status"], "running")
+        self.assertIsNotNone(batch["_ledger"]["ledger"]["pending"])
+        self.assertEqual(len(batch["attempts"]), 2)
+
+        code, _, err = _finish(_cli(command, self.root))
+        self.assertEqual(code, 2)
+        self.assertIn("pass --resume", err)
+        code, stdout, err = _finish(_cli(command + ["--resume"], self.root))
+        self.assertEqual(code, 0, err)
+        result = json.loads(stdout)
+        self.assertEqual(len(server.requests), 7)
+        (batch,) = _batches(out)
+        self.assert_every_attempt_once(batch)
+        ledger = batch["_ledger"]["ledger"]
+        self.assertEqual([e["kind"] for e in ledger["events"]], ["interrupted_request"])
+        self.assertGreater(ledger["unverified_usd"], 0)
+        self.assertEqual(ledger["requests"], 7)
+        self.assertEqual((result["slots"][0]["status"], result["slots"][0]["scored"]), ("completed", 6))
+        self.assertEqual((result["all_completed"], result["all_scored"], result["replays_ok"]), (True, True, True))
+        self.assertEqual(len(result["replays"]), 6)
+        code, _, _ = _finish(_cli(command + ["--resume"], self.root))
+        self.assertEqual((code, len(server.requests)), (0, 7))
+
+
+class ReproduceTests(_Case):
+    def test_reproduce_from_another_directory_into_a_path_with_spaces_twice_and_resumed(self):
+        elsewhere = self.root / "some where else"
+        elsewhere.mkdir()
+        (elsewhere / "sel.json").write_text(_selection(self.root, repeats=1).read_text(encoding="utf-8"),
+                                            encoding="utf-8")
+        command = ["reproduce", "--selection", "sel.json", "--output-dir", "repro out"]
+        code, stdout, err = _finish(_cli(command, elsewhere))
+        self.assertEqual(code, 0, err)
+        first = json.loads(stdout)
+        self.assertTrue(first["ok"])
+        self.assertEqual((first["mode"], len(first["execution"]["replays"])), ("offline_reference", 3))
+        run_dir = elsewhere / first["execution"]["run_dir"]
+        for name in ("run-manifest.json", "run-state.json", "summary-report.json", "summary-report.md",
+                     "reproduction-report.json"):
+            self.assertTrue((run_dir / name).is_file(), name)
+        self.assertEqual(json.loads((run_dir / "reproduction-report.json").read_text(encoding="utf-8"))["ok"], True)
+
+        code, _, err = _finish(_cli(command, elsewhere))
+        self.assertEqual(code, 2)
+        self.assertIn("pass --resume", err)
+        code, stdout, err = _finish(_cli(command + ["--resume"], elsewhere))
+        self.assertEqual(code, 0, err)
+        again = json.loads(stdout)
+        self.assertEqual(again["execution"]["manifest_sha256"], first["execution"]["manifest_sha256"])
+        self.assertEqual([s["batch_id"] for s in again["execution"]["slots"]],
+                         [s["batch_id"] for s in first["execution"]["slots"]])
+        self.assertEqual(len(list(run_dir.rglob("summary.json"))), 3)
+
+        code, stdout, err = _finish(_cli(["reproduce", "--selection", "sel.json", "--output-dir", "second"],
+                                         elsewhere))
+        self.assertEqual(code, 0, err)
+        second = elsewhere / json.loads(stdout)["execution"]["run_dir"]
+        self.assertEqual(second.name, run_dir.name)
+        self.assertEqual((second / "summary-report.md").read_bytes(), (run_dir / "summary-report.md").read_bytes())
+        states = [sorted(p.read_bytes() for p in d.rglob("final_state.json")) for d in (run_dir, second)]
+        self.assertEqual(states[0], states[1])
+
+    def test_manifest_driven_reproduce_against_a_zero_price_endpoint(self):
+        server = _Server()
+        self.addCleanup(server.close)
+        spec = _spec(_selection(self.root, repeats=1), labels=("free",), spending_limit_usd=0,
+                     record=True, verify_replays=True)
+        spec["models"][0].update(model="m", base_url=server.url, input_per_mtok=0.0, output_per_mtok=0.0,
+                                 verify_zero_price=True)
+        (self.root / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = cli.main(["reproduce", "--manifest", str(self.root / "spec.json"),
+                             "--output-dir", str(self.root / "live out")])
+        result = json.loads(out.getvalue())
+        self.assertEqual(code, 0, result)
+        self.assertEqual((result["mode"], result["ok"], len(result["execution"]["replays"])), ("manifest", True, 3))
+        self.assertEqual(len(server.requests), 3)
+        (batch,) = _batches(self.root / "live out")
+        self.assertEqual(batch["_ledger"]["committed_usd"], 0)
+
+        server.listed_price = "0.000001"
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+            cli.main(["reproduce", "--manifest", str(self.root / "spec.json"),
+                      "--output-dir", str(self.root / "paid out")])
+        self.assertIn("zero-price guard", err.getvalue())
+        self.assertEqual(len(server.requests), 3)
 
 
 class SelectionBudgetTests(_Case):
