@@ -20,7 +20,7 @@ from harness.agent.providers import ProviderError
 from harness.batch import write_json_atomic, manifest_sha256
 
 SCHEMA_VERSION = "1"
-SAMPLING_KEYS = ("temperature", "max_tokens", "tool_choice")
+SAMPLING_KEYS = ("temperature", "max_tokens", "tool_choice", "reasoning_effort", "seed")
 
 
 class ReplayError(ProviderError):
@@ -88,6 +88,14 @@ class RecordingProvider:
     @property
     def served_model(self):
         return getattr(self.inner, "served_model", None)
+
+    @property
+    def reasoning_effort(self):
+        return getattr(self.inner, "reasoning_effort", None)
+
+    @property
+    def seed(self):
+        return getattr(self.inner, "seed", None)
 
     def describe(self):
         describe = getattr(self.inner, "describe", None)
@@ -184,6 +192,14 @@ class ReplayProvider:
 
     def describe(self):
         return copy.deepcopy(self.recording["header"].get("config") or {})
+
+    @property
+    def reasoning_effort(self):
+        return (self.recording["header"].get("config") or {}).get("reasoning_effort")
+
+    @property
+    def seed(self):
+        return (self.recording["header"].get("config") or {}).get("seed")
 
     def complete(self, messages, tools, timeout):
         index = self.position + 1
@@ -286,6 +302,10 @@ def record_attempt(task, model, output_dir, record_dir, repeat_index, base_url=N
     recorder.data["header"]["suite_manifest_sha256"] = suite_manifest_sha256
     recorder.data["header"]["surface"] = surface
     recorder.data["header"]["framing"] = framing
+    recorder.data["header"]["call_timeout_s"] = call_timeout
+    recorder.data["header"]["provider_retries"] = provider_retries
+    recorder.data["header"]["config"]["call_timeout_s"] = call_timeout
+    recorder.data["header"]["config"]["provider_retries"] = provider_retries
     summary = run(task, model, output_dir, base_url, max_steps, timeout, provider=recorder,
                   batch_id=batch_id, repeat_index=repeat_index, planned_repeats=planned_repeats,
                   suite_manifest_sha256=suite_manifest_sha256, budget=budget, surface=surface,
@@ -332,6 +352,14 @@ def rerun(path, suite=None, output_dir=None, allow_incomplete=False, browser_mod
         kwargs["max_steps"] = header["max_steps"]
     if header.get("timeout_s") is not None:
         kwargs["timeout"] = header["timeout_s"]
+    if header.get("call_timeout_s") is not None:
+        kwargs["call_timeout"] = header["call_timeout_s"]
+    recorded_retries = header.get("provider_retries")
+    transient_steps = sum(1 for s in data["steps"] if s.get("provider_error") and s.get("transient"))
+    if isinstance(recorded_retries, int) and recorded_retries >= 0:
+        kwargs["provider_retries"] = recorded_retries
+    elif transient_steps:
+        kwargs["provider_retries"] = transient_steps
     model = header.get("model") or "mock:reference"
     kwargs["surface"] = header.get("surface") or "api"
     kwargs["framing"] = header.get("framing") or "legacy-v1"

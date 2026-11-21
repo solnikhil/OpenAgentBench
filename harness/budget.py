@@ -35,9 +35,11 @@ Accounting
   (the request may have been billed) as ``unverified_usd``.
 - The reservation for an in-flight request is persisted before the request.
   If the process dies mid-request, resuming converts it into unverified spend.
-- The harness makes exactly one HTTP request per model call and never
-  retries automatically, so no hidden retry is uncharged. A provider SDK or
-  proxy that retries internally violates this and must not be used.
+- The harness makes one HTTP request per model call attempt. Declared
+  transient retries (``provider_retries``) are each reserved before sending,
+  logged as ``provider_retry``, and charged to the ledger at worst case on
+  failure. A provider SDK or proxy that retries internally violates this and
+  must not be used.
 
 Pricing and usage semantics
 ---------------------------
@@ -149,7 +151,10 @@ def validate_budget(data):
         if data.get(key) is not None:
             _number(data[key], key, integer=True)
     if data.get("spending_limit_usd") is not None:
-        _number(data["spending_limit_usd"], "spending_limit_usd")
+        _number(data["spending_limit_usd"], "spending_limit_usd", positive=False)
+        if data["spending_limit_usd"] == 0 and not any(
+                data.get(k) is not None for k in ("max_total_tokens_per_batch", "max_total_tokens_per_attempt")):
+            raise BudgetDefinitionError("spending_limit_usd of 0 requires a token ceiling")
     if "input_overhead_tokens_per_call" in data:
         _number(data["input_overhead_tokens_per_call"], "input_overhead_tokens_per_call",
                 integer=True, positive=False)
@@ -345,7 +350,7 @@ class BudgetLedger:
             self._persist()
 
 
-def ledger_for(budget_path, pricing_path, model, ledger_path, resume=False):
+def ledger_for(budget_path, pricing_path, model, ledger_path, resume=False, capabilities=None):
     """Construct a ledger from files: the price for ``model`` must be listed explicitly."""
     try:
         budget = json.loads(Path(budget_path).read_text(encoding="utf-8"))
@@ -359,5 +364,5 @@ def ledger_for(budget_path, pricing_path, model, ledger_path, resume=False):
             raise BudgetDefinitionError(f"pricing file lists no price for {name!r}")
         price, version = pricing["models"][name], pricing["pricing_version"]
     if resume:
-        return BudgetLedger.resume(ledger_path, budget, price, version)
-    return BudgetLedger(budget, price, version, ledger_path)
+        return BudgetLedger.resume(ledger_path, budget, price, version, capabilities=capabilities)
+    return BudgetLedger(budget, price, version, ledger_path, capabilities=capabilities)

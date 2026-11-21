@@ -102,7 +102,8 @@ def prompts_sha256(framing, profiles):
 SCORED_STATUSES = ("finished", "step_limit", "timeout", "token_limit")
 BUDGET_STATUSES = ("budget_stopped", "budget_unverifiable")
 
-CONFIG_KEYS = ("provider", "model", "base_url_host", "temperature", "max_tokens", "tool_choice",
+CONFIG_KEYS = ("provider", "model", "base_url_host", "base_url_port", "temperature", "max_tokens",
+               "tool_choice", "reasoning_effort", "seed", "call_timeout_s", "provider_retries",
                "system_prompt_sha256", "tools_sha256", "max_steps", "timeout_s",
                "python_version", "harness_revision", "harness_source_sha256", "harness_dirty",
                "completion_schema_version", "tool_profile", "surface", "browser_contract", "framing")
@@ -176,7 +177,7 @@ def attempt_schemas(profile=CORE_PROFILE, surface="api"):
 
 
 def run_config(provider, model=None, max_steps=None, timeout=None, profile=CORE_PROFILE, surface="api",
-               framing="legacy-v1"):
+               framing="legacy-v1", call_timeout=120, provider_retries=0):
     """Everything needed to reproduce a run, with no secrets (keys, headers, URL paths)."""
     described = {}
     describe = getattr(provider, "describe", None)
@@ -188,6 +189,10 @@ def run_config(provider, model=None, max_steps=None, timeout=None, profile=CORE_
     config.update({k: v for k, v in described.items() if k in CONFIG_KEYS})
     config.update({
         "model": model,
+        "reasoning_effort": getattr(provider, "reasoning_effort", config.get("reasoning_effort")),
+        "seed": getattr(provider, "seed", config.get("seed")),
+        "call_timeout_s": call_timeout,
+        "provider_retries": provider_retries,
         "system_prompt_sha256": _sha256(system_prompt(framing, profile)),
         "tools_sha256": _sha256(json.dumps(attempt_schemas(profile, surface), sort_keys=True)),
         "max_steps": max_steps,
@@ -212,10 +217,23 @@ def config_fingerprint(config):
     return _sha256(json.dumps(stable, sort_keys=True, separators=(",", ":")))
 
 
+def _call_total_tokens(entry):
+    if not isinstance(entry, dict):
+        return None
+    total = entry.get("total_tokens")
+    if isinstance(total, int) and not isinstance(total, bool) and total >= 0:
+        return total
+    tokens_in = entry.get("prompt_tokens", entry.get("input_tokens"))
+    tokens_out = entry.get("completion_tokens", entry.get("output_tokens"))
+    if all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in (tokens_in, tokens_out)):
+        return tokens_in + tokens_out
+    return None
+
+
 def _usage_tokens(usage):
-    known = all(isinstance(u, dict) and isinstance(u.get("total_tokens"), int)
-                and not isinstance(u.get("total_tokens"), bool) for u in usage)
-    return known, (sum(u["total_tokens"] for u in usage) if known else None)
+    totals = [_call_total_tokens(u) for u in usage]
+    known = all(t is not None for t in totals)
+    return known, (sum(totals) if known else None)
 
 
 def _final_cut_off(usage, status, final):
@@ -383,12 +401,8 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
         raise ValueError(f"surface must be one of {SURFACES}")
     profile = task_profile(task)
     prompt = system_prompt(framing, profile)
-    config = run_config(provider, model, steps, timeout, profile, surface, framing)
-    if getattr(provider, "reasoning_effort", None) is not None:
-        config["reasoning_effort"] = provider.reasoning_effort
-    if call_timeout != 120:
-        # Only a non-default cap enters the config, so existing cohorts keep their fingerprint.
-        config["call_timeout_s"] = call_timeout
+    config = run_config(provider, model, steps, timeout, profile, surface, framing,
+                        call_timeout=call_timeout, provider_retries=provider_retries)
     if budget is not None:
         # Caps that can change model behaviour belong to the cohort; the
         # spending limit and who authorized it only decide whether an attempt
@@ -406,12 +420,14 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
                                 "batch_id": batch_id, "repeat_index": repeat_index,
                                 "validation_only": validation_only})
     start = time.monotonic()
+    retry_sleep_s = 0.0
     sim = None
     final = ""
     status = "step_limit"
     usage = []
     calls = 0
     retries = 0
+    retry_events = []
     rejected_replies = []
     error = None
     scores = None
@@ -441,7 +457,7 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
             else:
                 interface = ApiInterface(sim)
             for step in range(1, steps + 1):
-                remaining = timeout - (time.monotonic() - start)
+                remaining = timeout - ((time.monotonic() - start) - retry_sleep_s)
                 if remaining <= 0:
                     status = "timeout"
                     break
@@ -470,20 +486,42 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
                                 "message": exc.reply, "usage": exc.usage})
                         if budget is not None:
                             budget.on_provider_error()
-                        remaining = timeout - (time.monotonic() - start)
-                        wait = min(60, 5 * 2 ** attempt)
+                        remaining = timeout - ((time.monotonic() - start) - retry_sleep_s)
+                        exp_backoff = min(60, 5 * 2 ** attempt)
+                        retry_after_s = getattr(exc, "retry_after_s", None)
+                        rate_reset_s = getattr(exc, "rate_limit_reset_s", None)
+                        header_wait = retry_after_s if retry_after_s is not None else rate_reset_s
+                        wait = min(60, max(exp_backoff, header_wait)) if (
+                            isinstance(header_wait, (int, float)) and header_wait > 0) else exp_backoff
                         if not getattr(exc, "transient", False) or attempt >= provider_retries \
-                                or remaining <= wait + 1:
+                                or (not replay and remaining <= 1):
                             raise
                         attempt += 1
                         retries += 1
-                        trace.record("provider_retry", {"attempt": attempt, "detail": str(exc), "wait_s": wait})
-                        time.sleep(wait)
-                        remaining = timeout - (time.monotonic() - start)
+                        event = {"step": step, "attempt": attempt, "detail": str(exc),
+                                 "http_status": getattr(exc, "http_status", None),
+                                 "retry_after_s": retry_after_s,
+                                 "rate_limit_reset_s": rate_reset_s,
+                                 "backoff_s": exp_backoff, "wait_s": 0 if replay else wait}
+                        retry_events.append(event)
+                        trace.record("provider_retry", event)
+                        if not replay:
+                            sleep_started = time.monotonic()
+                            time.sleep(wait)
+                            retry_sleep_s += time.monotonic() - sleep_started
+                        remaining = timeout - ((time.monotonic() - start) - retry_sleep_s)
                         if budget is not None:
                             try:
                                 budget.before_call(messages, tools)
                             except BudgetStop as stop:
+                                if stop.status == "token_limit":
+                                    # A transient error whose worst-case retry reservation hits the
+                                    # per-attempt token cap must stay an unscored provider_error,
+                                    # never leaking into scored model failures.
+                                    raise ProviderError(
+                                        f"Provider retry stopped at attempt token cap after transient failure: {exc}",
+                                        transient=False, http_status=getattr(exc, "http_status", None),
+                                        retry_after_s=retry_after_s, rate_limit_reset_s=rate_reset_s) from None
                                 retry_stop = stop
                                 break
                 if retry_stop is not None:
@@ -599,6 +637,7 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
         "replay": replay, "replay_of": getattr(provider, "replay_of", None) if replay else None,
         "status": status, "error": error,
         "scores": scores, "model_calls": calls, "provider_retries": retries,
+        "retry_events": retry_events,
         "final_cut_off": _final_cut_off(usage, status, final),
         "final_reply": assess_final_reply(final, usage, status),
         "rejected_replies": rejected_replies,

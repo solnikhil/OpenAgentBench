@@ -139,6 +139,9 @@ def main(argv=None):
             p.add_argument("--reasoning-effort", choices=["low", "medium", "high"],
                            help="Ask the endpoint for model reasoning (OpenRouter 'reasoning' field; "
                                 "Responses reasoning.effort for chatgpt: models); recorded in the run config.")
+            p.add_argument("--seed", type=int,
+                           help="Optional integer sampling seed sent to OpenAI-compatible local: endpoints "
+                                "and recorded in the run config.")
             p.add_argument("--show", action="store_true",
                            help="Print the prompt, model reasoning and replies, tool calls, tool results "
                                 "and the grade live on stderr (display only; the run is unchanged).")
@@ -450,6 +453,8 @@ def main(argv=None):
 
         if args.reasoning_effort is not None and args.model == "mock:reference":
             parser.error("--reasoning-effort applies to model endpoints, not mock:reference")
+        if args.seed is not None and not args.model.startswith("local:"):
+            parser.error("--seed applies only to local: OpenAI-compatible endpoints")
 
         chatgpt_session = None
 
@@ -458,12 +463,12 @@ def main(argv=None):
                 from harness.agent.chatgpt import ChatGPTProvider
                 return ChatGPTProvider(args.model.removeprefix("chatgpt:"), chatgpt_session,
                                        reasoning_effort=args.reasoning_effort)
-            if ledger is None and args.reasoning_effort is None:
+            if ledger is None and args.reasoning_effort is None and args.seed is None:
                 return None
             from harness.agent.providers import MAX_TOKENS, LocalProvider
             return LocalProvider(args.model.removeprefix("local:"), args.base_url,
                                  max_tokens=ledger.max_output_tokens if ledger else MAX_TOKENS,
-                                 reasoning_effort=args.reasoning_effort)
+                                 reasoning_effort=args.reasoning_effort, seed=args.seed)
 
         observer = None
         if args.show:
@@ -510,7 +515,11 @@ def main(argv=None):
                                       attempt, on_result=on_result, batch_id=batch_id,
                                       resume=args.resume,
                                       extra={"budgeted": ledger is not None,
-                                             "pricing_version": ledger.pricing_version if ledger else None})
+                                             "pricing_version": ledger.pricing_version if ledger else None,
+                                             "provider_retries": args.provider_retries,
+                                             "call_timeout_s": args.call_timeout,
+                                             "reasoning_effort": args.reasoning_effort,
+                                             "seed": args.seed})
         except (ValueError, LockHeld) as exc:
             parser.error(str(exc))
         except KeyboardInterrupt:

@@ -85,7 +85,7 @@ def run_readiness(surface="api", plan_path=None, artifact_root="runs", min_free_
 
     def regenerated():
         from harness.generation.operations import verify_generated
-        rows = {s: verify_generated(ROOT / "tasks" / s) for s in suites if s in ("v2", "v3")}
+        rows = {s: verify_generated(ROOT / "tasks" / s) for s in suites if s not in ("v0", "v1")}
         ok = all(r["ok"] for r in rows.values())
         return ("pass" if ok else "fail", {s: {"checked": r["checked"], "mismatches": len(r["mismatches"])}
                                            for s, r in rows.items()})

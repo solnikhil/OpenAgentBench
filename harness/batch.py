@@ -65,6 +65,22 @@ def replace_with_retry(source, target, attempts=20, delay=0.05):
             time.sleep(delay)
 
 
+def _fsync_dir(directory):
+    """Best-effort fsync of the parent directory on POSIX after atomic replace."""
+    if os.name == "nt" or not hasattr(os, "O_DIRECTORY"):
+        return
+    try:
+        dfd = os.open(str(directory), os.O_RDONLY | os.O_DIRECTORY)
+    except OSError:
+        return
+    try:
+        os.fsync(dfd)
+    except OSError:
+        pass
+    finally:
+        os.close(dfd)
+
+
 def write_json_atomic(path, data):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -76,6 +92,7 @@ def write_json_atomic(path, data):
             stream.flush()
             os.fsync(stream.fileno())
         replace_with_retry(temp, path)
+        _fsync_dir(path.parent)
     finally:
         try:
             os.unlink(temp)
@@ -120,6 +137,39 @@ def run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run
                           on_result, manifest_root, resume, extra)
 
 
+def retry_policy_text(provider_retries=0):
+    if provider_retries and provider_retries > 0:
+        return (f"Up to {provider_retries} transient provider retries per model call with backoff; "
+                "each retry is logged and charged to the budget. Scored, crashed, interrupted, "
+                "provider-quota and budget-stopped attempts are retained and never re-run by --resume.")
+    return ("No automatic retries. Scored, crashed, interrupted, provider-quota and budget-stopped "
+            "attempts are retained and are never re-run by --resume.")
+
+
+def _recover_orphaned_summaries(batch_dir, batch):
+    """Adopt any summary.json written before a crash between attempt finish and batch.json update."""
+    recorded = {(a["task_id"], a["repeat_index"]) for a in batch["attempts"]}
+    planned_keys = {(p["task_id"], p["repeat_index"]): p["task_hash"] for p in batch["planned"]}
+    recovered = 0
+    for summary_path in sorted(Path(batch_dir).glob("*/summary.json")):
+        try:
+            data = json.loads(summary_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or data.get("batch_id") != batch["batch_id"]:
+            continue
+        key = (data.get("task_id"), data.get("repeat_index"))
+        if key in recorded or key not in planned_keys:
+            continue
+        if data.get("task_hash") and data["task_hash"] != planned_keys[key]:
+            continue
+        batch["attempts"].append({"task_id": key[0], "repeat_index": key[1],
+                                  "run_id": data.get("run_id"), "status": data.get("status")})
+        recorded.add(key)
+        recovered += 1
+    return recovered
+
+
 def _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run_kwargs=None,
                batch_id=None, on_result=None, manifest_root=ROOT, resume=None, extra=None):
     """Run every planned attempt into ``output_dir/<batch_id>/``.
@@ -130,10 +180,11 @@ def _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), ru
     batch ``interrupted`` and is re-raised. An exception escaping ``run_fn``
     is recorded on that attempt and makes the batch ``incomplete``.
     """
+    extra_meta = dict(extra or {})
     if resume is not None:
         # Continue a batch from its own batch.json. The plan, suite manifest
-        # and task hashes must be unchanged; completed, crashed and
-        # interrupted attempts are kept as they were and never re-run.
+        # and task hashes must be unchanged; completed, crashed, interrupted
+        # and provider_quota attempts are kept as they were and never re-run.
         batch = json.loads(Path(resume).read_text(encoding="utf-8"))
         batch_id = batch["batch_id"]
         batch_dir = Path(resume).parent
@@ -143,21 +194,28 @@ def _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), ru
                 or batch["suite_manifest_sha256"] != manifest_sha256(suite, manifest_root):
             raise ValueError("cannot resume: the plan, model, suite or manifest changed")
         batch.setdefault("resumed_at", []).append(_now())
-        batch["attempts"] = [a for a in batch["attempts"] if a.get("status") != "not_run"]
+        # Keep provider_quota and budget-stopped not_run rows intact; only
+        # reopen slots that never started or paused on disk_pressure.
+        batch["attempts"] = [
+            a for a in batch["attempts"]
+            if a.get("status") != "not_run" or a.get("reason") == "provider_quota"
+        ]
+        _recover_orphaned_summaries(batch_dir, batch)
         batch["status"] = "running"
     else:
         batch_id = batch_id or new_batch_id()
         batch_dir = Path(output_dir) / batch_id
         path = batch_dir / "batch.json"
         planned = plan(tasks, repeats)
+        retries_cap = extra_meta.get("provider_retries", 0)
         batch = {"schema_version": BATCH_SCHEMA_VERSION, "batch_id": batch_id,
                  "created_at": _now(), "suite": suite,
                  "suite_manifest_sha256": manifest_sha256(suite, manifest_root),
                  "model": model, "repeats": repeats, "planned": planned,
                  "status": "running", "attempts": [],
-                 "retry_policy": "No automatic retries. Crashed, interrupted and budget-stopped "
-                                 "attempts are retained and are never re-run by --resume."}
-        batch.update(extra or {})
+                 "provider_retries": retries_cap,
+                 "retry_policy": retry_policy_text(retries_cap)}
+        batch.update(extra_meta)
     write_json_atomic(path, batch)
     by_id = {t.metadata["id"]: t for t in tasks}
     done = {(a["task_id"], a["repeat_index"]) for a in batch["attempts"]}
@@ -223,8 +281,12 @@ def _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), ru
                      stop_reason=stopped, finished_at=_now())
         write_json_atomic(path, batch)
         return batch
+    if any(a.get("status") == "not_run" and a.get("reason") == "provider_quota" for a in batch["attempts"]):
+        batch.update(status="provider_quota", stop_reason="provider_quota", finished_at=_now())
+        write_json_atomic(path, batch)
+        return batch
     complete = (len(batch["attempts"]) == len(planned)
-                and all(a["status"] not in ("crashed", "interrupted") for a in batch["attempts"]))
+                and all(a["status"] not in ("crashed", "interrupted", "not_run") for a in batch["attempts"]))
     batch.update(status="completed" if complete else "incomplete", finished_at=_now())
     write_json_atomic(path, batch)
     return batch

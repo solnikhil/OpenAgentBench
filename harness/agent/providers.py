@@ -1,3 +1,4 @@
+import email.utils
 import http.client
 import json
 import os
@@ -12,9 +13,13 @@ from harness.agent.provider_contract import MAX_RESPONSE_BYTES, PROTOCOL, served
 class ProviderError(RuntimeError):
     """A failed model request. transient: the same request may succeed if retried
     (rate limit, server overload, dropped connection), never a model output."""
-    def __init__(self, message="", transient=False):
+    def __init__(self, message="", transient=False, http_status=None,
+                 retry_after_s=None, rate_limit_reset_s=None):
         super().__init__(message)
         self.transient = transient
+        self.http_status = http_status
+        self.retry_after_s = retry_after_s
+        self.rate_limit_reset_s = rate_limit_reset_s
 
 
 class ProviderReplyError(ProviderError):
@@ -63,21 +68,48 @@ TRANSIENT_HTTP = frozenset({408, 409, 425, 429, 500, 502, 503, 504})
 QUOTA_WAIT_S = 600
 
 
-def _limit_reset_seconds(headers, now=None):
-    """Seconds until a rate limit resets, from Retry-After or X-RateLimit-Reset; None if absent."""
+def _parse_retry_after(value, now):
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if not text:
+        return None
+    if text.isdigit():
+        return int(text)
+    try:
+        dt = email.utils.parsedate_to_datetime(text)
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return None
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        from datetime import timezone
+        dt = dt.replace(tzinfo=timezone.utc)
+    return max(0, int(dt.timestamp() - now))
+
+
+def _rate_limit_headers(headers, now=None):
+    """Return (retry_after_s, rate_limit_reset_s) parsed from HTTP headers."""
     import time
     if headers is None:
-        return None
+        return None, None
     now = time.time() if now is None else now
-    retry = headers.get("Retry-After")
-    if isinstance(retry, str) and retry.strip().isdigit():
-        return int(retry.strip())
+    retry_after = _parse_retry_after(headers.get("Retry-After"), now)
+    reset_s = None
     reset = headers.get("X-RateLimit-Reset")
     if isinstance(reset, str) and reset.strip().isdigit():
         value = int(reset.strip())
         value = value / 1000 if value > 10 ** 11 else value  # milliseconds or seconds since the epoch
-        return max(0, int(value - now))
-    return None
+        reset_s = max(0, int(value - now))
+    return retry_after, reset_s
+
+
+def _limit_reset_seconds(headers, now=None):
+    """Seconds until a rate limit resets, from Retry-After (delta or HTTP-date) or X-RateLimit-Reset; None if absent."""
+    retry_after, reset_s = _rate_limit_headers(headers, now=now)
+    if retry_after is not None:
+        return retry_after
+    return reset_s
 
 
 TEMPERATURE = 0
@@ -133,12 +165,15 @@ class LocalProvider:
     """Chat Completions adapter (provider_contract.PROTOCOL). No task files or verifier data enter this class."""
     def __init__(self, model, base_url=None, max_tokens=MAX_TOKENS, api_key_env="OPENAGENTBENCH_API_KEY",
                  served_model_rule="exact-or-dated", accepted_served_models=(), require_served_model=False,
-                 reasoning_effort=None):
+                 reasoning_effort=None, seed=None):
         self.model = model
         if reasoning_effort not in (None, "low", "medium", "high"):
             raise ValueError("reasoning_effort must be low, medium or high")
+        if seed is not None and (isinstance(seed, bool) or not isinstance(seed, int)):
+            raise ValueError("seed must be an integer or None")
         # Sent as the OpenRouter-style "reasoning" request field when set.
         self.reasoning_effort = reasoning_effort
+        self.seed = seed
         self.served_model_rule = served_model_rule
         self.accepted_served_models = tuple(accepted_served_models)
         self.require_served_model = require_served_model
@@ -162,16 +197,24 @@ class LocalProvider:
         self.served_model = None
 
     def describe(self):
-        # Only the host of base_url is recorded, never the API key or headers.
-        return {"provider": "local", "protocol": PROTOCOL, "base_url_host": urlsplit(self.base_url).hostname,
-                "temperature": TEMPERATURE, "max_tokens": self.max_tokens,
-                "tool_choice": TOOL_CHOICE}
+        # Only host and port of base_url are recorded, never paths, API keys or headers.
+        parts = urlsplit(self.base_url)
+        try:
+            port = parts.port
+        except ValueError:
+            port = None
+        return {"provider": "local", "protocol": PROTOCOL, "base_url_host": parts.hostname,
+                "base_url_port": port, "temperature": TEMPERATURE, "max_tokens": self.max_tokens,
+                "tool_choice": TOOL_CHOICE, "reasoning_effort": self.reasoning_effort,
+                "seed": self.seed}
 
     def complete(self, messages, tools, timeout):
         payload = {"model": self.model, "messages": messages, "tools": tools,
                    "tool_choice": TOOL_CHOICE, "temperature": TEMPERATURE, "max_tokens": self.max_tokens}
         if self.reasoning_effort is not None:
             payload["reasoning"] = {"effort": self.reasoning_effort}
+        if self.seed is not None:
+            payload["seed"] = self.seed
         # ensure_ascii (the default) escapes any lone surrogate a model wrote
         # earlier in the conversation, so encoding the request cannot fail.
         key = os.environ.get(self.api_key_env, "local")
@@ -191,13 +234,16 @@ class LocalProvider:
             body = json.loads(raw.decode("utf-8"), parse_constant=_reject_nonfinite)
         except urllib.error.HTTPError as exc:
             # Status code only: provider error bodies may echo request data.
-            wait = _limit_reset_seconds(getattr(exc, "headers", None))
+            retry_after, reset_s = _rate_limit_headers(getattr(exc, "headers", None))
+            wait = retry_after if retry_after is not None else reset_s
             if exc.code == 429 and wait is not None and wait > QUOTA_WAIT_S:
                 # A quota that resets far in the future (e.g. a daily cap) is not worth retrying.
                 raise ProviderError(f"Provider request failed (HTTP 429, quota resets in {wait // 60} min)",
-                                    transient=False) from None
+                                    transient=False, http_status=exc.code,
+                                    retry_after_s=retry_after, rate_limit_reset_s=reset_s) from None
             raise ProviderError(f"Provider request failed (HTTP {exc.code})",
-                                transient=exc.code in TRANSIENT_HTTP) from None
+                                transient=exc.code in TRANSIENT_HTTP, http_status=exc.code,
+                                retry_after_s=retry_after, rate_limit_reset_s=reset_s) from None
         except _TRANSPORT_ERRORS as exc:
             # Do not persist headers, keys or provider response bodies. A broken
             # connection or timeout is transient; a body that is not JSON is not.
@@ -244,6 +290,11 @@ def _usage_subset(usage):
     for key in ("input_tokens", "output_tokens"):
         if isinstance(usage.get(key), int) and not isinstance(usage.get(key), bool):
             keep[key] = usage[key]
+    if "total_tokens" not in keep:
+        tokens_in = keep.get("prompt_tokens", keep.get("input_tokens"))
+        tokens_out = keep.get("completion_tokens", keep.get("output_tokens"))
+        if tokens_in is not None and tokens_out is not None:
+            keep["total_tokens"] = tokens_in + tokens_out
     return keep
 
 

@@ -26,8 +26,8 @@ import urllib.request
 
 from harness.agent.chatgpt_auth import RESOURCE, USER_AGENT, AuthError, safe_code
 from harness.agent.provider_contract import MAX_RESPONSE_BYTES, served_model_ok
-from harness.agent.providers import (QUOTA_WAIT_S, TRANSIENT_HTTP, ProviderError, _limit_reset_seconds,
-                                     _usage_subset)
+from harness.agent.providers import (QUOTA_WAIT_S, TRANSIENT_HTTP, ProviderError, ProviderReplyError,
+                                     _rate_limit_headers, _usage_subset, classify_finish)
 
 PROTOCOL = "chatgpt-plan-responses/1"
 RESPONSES_URL = RESOURCE + "/responses"
@@ -46,17 +46,21 @@ def _reject_nonfinite(value):
     raise ValueError("Provider JSON contains a non-finite number")
 
 
-def _failure(code, status=None, wait=None):
+def _failure(code, status=None, retry_after=None, reset_s=None):
     """ProviderError for a server-reported failure; transient only when a retry can help."""
+    wait = retry_after if retry_after is not None else reset_s
     where = f"HTTP {status}, " if status is not None else ""
     if code == USAGE_LIMIT:
         return ProviderError(f"ChatGPT plan usage limit reached ({where}{code}); "
-                             "see ChatGPT Settings > Usage", transient=False)
+                             "see ChatGPT Settings > Usage", transient=False, http_status=status,
+                             retry_after_s=retry_after, rate_limit_reset_s=reset_s)
     if status == 429 and wait is not None and wait > QUOTA_WAIT_S:
         return ProviderError(f"ChatGPT request failed ({where}{code or 'no code'}, "
-                             f"quota resets in {wait // 60} min)", transient=False)
+                             f"quota resets in {wait // 60} min)", transient=False, http_status=status,
+                             retry_after_s=retry_after, rate_limit_reset_s=reset_s)
     transient = code in TRANSIENT_CODES or (code is None and status in TRANSIENT_HTTP)
-    return ProviderError(f"ChatGPT request failed ({where}{code or 'no code'})", transient=transient)
+    return ProviderError(f"ChatGPT request failed ({where}{code or 'no code'})", transient=transient,
+                         http_status=status, retry_after_s=retry_after, rate_limit_reset_s=reset_s)
 
 
 def _text(content):
@@ -125,7 +129,8 @@ class ChatGPTProvider:
     def describe(self):
         # Nothing account-specific: no token, client id, host id or account.
         return {"provider": "chatgpt", "protocol": PROTOCOL, "base_url_host": "api.openai.com",
-                "temperature": None, "max_tokens": None, "tool_choice": TOOL_CHOICE}
+                "base_url_port": None, "temperature": None, "max_tokens": None,
+                "tool_choice": TOOL_CHOICE, "reasoning_effort": self.reasoning_effort, "seed": None}
 
     # ------------------------------------------------------------------ #
     # Chat Completions history -> Responses request
@@ -241,8 +246,11 @@ class ChatGPTProvider:
         request = urllib.request.Request(RESPONSES_URL, data=json.dumps(payload).encode("ascii"), headers={
             "Content-Type": "application/json", "Accept": "text/event-stream", "User-Agent": USER_AGENT,
             "Authorization": "Bearer " + token})
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise ProviderError("Provider call deadline expired before sending request", transient=True)
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+            with urllib.request.urlopen(request, timeout=remaining) as response:
                 event = self._read_stream(response, deadline)
         except urllib.error.HTTPError as exc:
             try:
@@ -252,7 +260,8 @@ class ChatGPTProvider:
                 body = None
             error = body.get("error") if isinstance(body, dict) else None
             code = safe_code(error.get("code")) if isinstance(error, dict) else None
-            raise _failure(code, exc.code, _limit_reset_seconds(getattr(exc, "headers", None))) from None
+            retry_after, reset_s = _rate_limit_headers(getattr(exc, "headers", None))
+            raise _failure(code, exc.code, retry_after, reset_s) from None
         except (OSError, http.client.HTTPException) as exc:
             raise ProviderError(f"Provider request failed ({type(exc).__name__})", transient=True) from None
         except (ValueError, RecursionError) as exc:
@@ -280,7 +289,12 @@ class ChatGPTProvider:
         if served is not None and not served_model_ok(self.model, served, self.served_model_rule,
                                                       self.accepted_served_models):
             raise ProviderError("Provider served a different model than the one selected")
-        return self.from_response(body, finish)
+        message, tokens = self.from_response(body, finish)
+        rejected = classify_finish(finish, body)
+        if rejected is not None:
+            raise ProviderReplyError(rejected[0], message, tokens, finish if isinstance(finish, str) else None,
+                                     rejected[1])
+        return message, tokens
 
     @staticmethod
     def _read_stream(response, deadline):
@@ -316,7 +330,7 @@ class ChatGPTProvider:
                 body = event.get("response")
                 if kind == "response.completed" and isinstance(body, dict):
                     output = body.get("output")
-                    if output == [] and started:
+                    if (output == [] or output is None) and started:
                         if started != set(completed) or sorted(completed) != list(range(len(completed))):
                             raise ProviderError("Provider stream has unfinished or missing output items", transient=True)
                         body["output"] = [completed[i] for i in range(len(completed))]
