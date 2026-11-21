@@ -9,7 +9,7 @@ from harness.selections import ROOT, resolve
 class Selections(unittest.TestCase):
     def test_committed_tracks_and_profile_groups(self):
         for name, count in {"core": 49, "challenge": 12, "experimental": 15,
-                            "specialist": 13, "endurance": 2, "legacy": 10}.items():
+                            "specialist": 15, "endurance": 2, "legacy": 10}.items():
             with self.subTest(name=name):
                 result = resolve(ROOT / "selections" / f"{name}.json")
                 self.assertEqual(result["task_count"], count)

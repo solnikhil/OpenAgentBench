@@ -170,6 +170,7 @@ ANSWER_CONTRACTS = {
     "extreme-layered-exceptions": {"claim-totals": {"answer_type": "integer_list", "unit": "usd", "length": 2}},
     "extreme-allowance-subset": {"claim-total": {"answer_type": "decimal", "unit": "usd", "places": 2}},
     "extreme-lot-ledger": {"stock-total": INT_USD},
+    "extreme-lot-recall": {"recall-total": COUNT},
     # mesa
     "mesa-byzantine-provenance": {"answer-net-pay": INT_USD},
     "mesa-clock-liquidity-crunch": {"answer-net-rent": INT_USD},
