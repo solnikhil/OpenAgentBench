@@ -242,9 +242,11 @@ class RerunCliTest(unittest.TestCase):
         with mock.patch("urllib.request.urlopen", no_network):
             return self._main(["rerun", "--recording", str(path)])
 
-    def _tamper(self, edit):
+    def _tamper(self, edit, reseal=False):
         data = json.loads(self.file.read_text(encoding="utf-8"))
         edit(data)
+        if reseal:
+            data["content_sha256"] = recording.content_sha256(data)
         path = self.root / "tampered.json"
         path.write_text(json.dumps(data), encoding="utf-8")
         return path
@@ -296,11 +298,18 @@ class RerunCliTest(unittest.TestCase):
     def test_expected_mismatch_exits_one(self):
         def edit(data):
             data["expected"]["functional"] = 1 - (data["expected"]["functional"] or 0)
-        self.assertEqual(self._rerun(self._tamper(edit)), 1)
+        self.assertEqual(self._rerun(self._tamper(edit, reseal=True)), 1)
         self.assertEqual(json.loads(self.out)["result"], "mismatch")
 
     def test_truncated_exits_one(self):
-        self.assertEqual(self._rerun(self._tamper(lambda d: d["steps"].pop())), 1)
+        self.assertEqual(self._rerun(self._tamper(lambda d: d["steps"].pop(), reseal=True)), 1)
+
+    def test_edited_recording_exits_two(self):
+        def edit(data):
+            data["expected"]["functional"] = 1 - (data["expected"]["functional"] or 0)
+        self.assertEqual(self._rerun(self._tamper(edit)), 2)
+        self.assertIn("content_sha256", json.loads(self.out)["detail"])
+        self.assertEqual(self._rerun(self._tamper(lambda d: d["steps"].pop())), 2)
 
     def test_task_hash_mismatch_exits_two(self):
         def edit(data):

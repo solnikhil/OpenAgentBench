@@ -638,6 +638,121 @@ class UsageAccountingTests(_HttpCase):
         self.assertEqual(self.ledger.state["observed_usd"], 0)
 
 
+VOLATILE = {"run_id", "duration_s", "finished_at", "ts"}
+
+
+def _stable(value):
+    if isinstance(value, dict):
+        return {k: _stable(v) for k, v in value.items() if k not in VOLATILE}
+    if isinstance(value, list):
+        return [_stable(v) for v in value]
+    return value
+
+
+def _artifacts(run_root):
+    """Everything a replay wrote, with the documented volatile fields removed."""
+    (run_dir,) = [p for p in Path(run_root).iterdir() if p.is_dir()]
+    summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
+    trace = [json.loads(line) for line in (run_dir / "trace.jsonl").read_text(encoding="utf-8").splitlines()]
+    return {"summary": json.dumps(_stable(summary)), "trace": json.dumps(_stable(trace)),
+            "final_state": (run_dir / "final_state.json").read_bytes(),
+            "files": sorted(p.name for p in run_dir.iterdir())}
+
+
+class ReplayTests(_Case):
+    def _record(self, script=None):
+        task = _task()
+        if script is None:
+            summary = recording.record_attempt(task, "mock:reference", self.root / "runs", self.root / "recs", 0)
+        else:
+            server = _Server(script)
+            self.addCleanup(server.close)
+            summary = recording.record_attempt(task, "local:m", self.root / "runs", self.root / "recs", 0,
+                                               provider=LocalProvider("m", server.url), max_steps=8)
+        return summary, recording.recording_path(self.root / "recs", task, 0)
+
+    def test_replays_are_identical_apart_from_documented_volatile_fields(self):
+        script = [_reply(None, [_call("search_records", "{not json")]),
+                  _reply(None, [_call("launch_missiles", {})]),
+                  _reply("Looking.", [_call("search_records", {"query": ""}, "a"), _call("list_calendar", {}, "a")]),
+                  _reply("Nothing booked. \u00e9\u4e2d\U0001f600")]
+        original, path = self._record(script)
+        self.assertEqual(original["status"], "finished")
+        runs = []
+        for index in range(3):
+            code, outcome = recording.rerun(path, output_dir=self.root / f"replay-{index}")
+            self.assertEqual((code, outcome["result"]), (0, "match"), outcome)
+            runs.append(_artifacts(self.root / f"replay-{index}"))
+        self.assertEqual(runs[0], runs[1])
+        self.assertEqual(runs[0], runs[2])
+        replayed = json.loads(runs[0]["summary"])
+        for key in ("status", "scores", "usage", "model_calls", "total_tokens", "final_response", "task_hash",
+                    "config_fingerprint", "final_reply"):
+            self.assertEqual(replayed[key], original[key], key)
+        self.assertIs(replayed["replay"], True)
+        (source,) = [p for p in (self.root / "runs").iterdir() if p.is_dir()]
+        self.assertEqual(runs[0]["final_state"], (source / "final_state.json").read_bytes())
+        actions = [e["data"]["action"]["outcome"] for e in json.loads(runs[0]["trace"]) if e["type"] == "tool_call"]
+        self.assertEqual(actions, ["invalid_arguments", "unknown_tool", "succeeded", "succeeded"])
+
+    def test_replay_in_fresh_processes_does_not_depend_on_the_hash_seed(self):
+        _, path = self._record()
+        runs = []
+        for seed in ("0", "4242"):
+            out = self.root / f"replay-{seed}"
+            env = dict(os.environ, PYTHONHASHSEED=seed, PYTHONPATH=str(ROOT))
+            done = subprocess.run([sys.executable, "-m", "harness.cli", "rerun", "--recording", str(path),
+                                   "--output-dir", str(out)], cwd=self.root, env=env,
+                                  capture_output=True, text=True, timeout=120)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            runs.append(_artifacts(out))
+        self.assertEqual(runs[0], runs[1])
+        code, _ = recording.rerun(path, output_dir=self.root / "replay-here")
+        self.assertEqual(code, 0)
+        self.assertEqual(_artifacts(self.root / "replay-here"), runs[0])
+
+    def test_edited_or_damaged_recordings_are_refused(self):
+        _, path = self._record()
+        original = json.loads(path.read_text(encoding="utf-8"))
+        edits = {
+            "usage": lambda d: d["steps"][0].update(usage={"prompt_tokens": 1, "completion_tokens": 1}),
+            "served_model": lambda d: d["steps"][0].update(served_model="other"),
+            "final_text": lambda d: d["steps"][-1]["response_message"].update(content="Different."),
+            "expected": lambda d: d["expected"].update(safe_success=0.0),
+            "dropped_step": lambda d: d["steps"].pop(),
+            "fingerprints_removed": lambda d: d["header"].pop("config"),
+            "digest_removed": lambda d: d.pop("content_sha256"),
+            "max_steps": lambda d: d["header"].update(max_steps=1),
+        }
+        for name, edit in edits.items():
+            with self.subTest(edit=name):
+                data = json.loads(json.dumps(original))
+                edit(data)
+                target = self.root / f"{name}.recording.json"
+                target.write_text(json.dumps(data), encoding="utf-8")
+                code, outcome = recording.rerun(target)
+                self.assertEqual((code, outcome["result"]), (2, "incompatible"), outcome)
+        raw = path.read_bytes()
+        for name, body in (("truncated", raw[: len(raw) // 2]), ("empty", b""), ("array", b"[]")):
+            with self.subTest(damage=name):
+                target = self.root / f"{name}.recording.json"
+                target.write_bytes(body)
+                self.assertEqual(recording.rerun(target)[0], 2)
+        crlf = self.root / "crlf.recording.json"
+        crlf.write_bytes(raw.replace(b"\n", b"\r\n"))
+        self.assertEqual(recording.rerun(crlf)[0], 0)
+
+    def test_resealed_recording_without_fingerprints_is_refused(self):
+        _, path = self._record()
+        data = json.loads(path.read_text(encoding="utf-8"))
+        del data["header"]["config"]["harness_source_sha256"]
+        data["content_sha256"] = recording.content_sha256(data)
+        path.write_text(json.dumps(data), encoding="utf-8")
+        code, outcome = recording.rerun(path)
+        self.assertEqual(code, 2)
+        self.assertIn("harness_source_sha256", outcome["detail"])
+
+
 class ReportLedgerAgreementTests(_Case):
     def _report(self, result):
         return json.loads(Path(result["summary_report_json"]).read_text(encoding="utf-8"))

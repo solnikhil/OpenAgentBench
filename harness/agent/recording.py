@@ -137,6 +137,7 @@ class RecordingProvider:
 
     def finalize(self):
         self.data["complete"] = True
+        self.data["content_sha256"] = content_sha256(self.data)
         self._write()
 
 
@@ -164,6 +165,32 @@ def validate_recording(data):
             raise IncompatibleRecording(f"invalid recording step {index}")
     if data.get("complete") and not isinstance(data.get("expected"), dict):
         raise IncompatibleRecording("completed recording needs expected verdict")
+
+
+FINGERPRINT_KEYS = ("system_prompt_sha256", "tools_sha256", "harness_source_sha256")
+
+
+def content_sha256(recording):
+    """Digest a finished recording carries over its header, steps and expected verdict."""
+    return _sha256(canonical({k: recording.get(k) for k in ("schema_version", "header", "steps", "expected")}))
+
+
+def verify_integrity(recording):
+    """Raise IncompatibleRecording unless a finished recording is exactly what was written.
+
+    rerun replays a recording only after this check. An edit that leaves the
+    verdict unchanged (usage, served model, a removed fingerprint) would
+    otherwise replay as a match. The digest detects damage and edits; it is not
+    a signature and does not authenticate who wrote the file.
+    """
+    if not recording.get("complete"):
+        return
+    if recording.get("content_sha256") != content_sha256(recording):
+        raise IncompatibleRecording("recording content does not match its content_sha256")
+    config = recording["header"].get("config") or {}
+    missing = [key for key in FINGERPRINT_KEYS if recording["steps"] and not isinstance(config.get(key), str)]
+    if missing:
+        raise IncompatibleRecording(f"recording has no {missing[0]} fingerprint")
 
 
 def recording_sha256(recording):
@@ -336,6 +363,7 @@ def rerun(path, suite=None, output_dir=None, allow_incomplete=False, browser_mod
     from harness.agent.loop import run
     try:
         data = load_recording(path)
+        verify_integrity(data)
         header = data["header"]
         task = find_task(header.get("task_id"), suite)
         if task is None:
