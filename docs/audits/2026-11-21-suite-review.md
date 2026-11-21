@@ -366,3 +366,132 @@ families and the v11 families join the commitment (79 families are in it today);
 directory>`, which writes a new private directory under `%LOCALAPPDATA%` and leaves the earlier
 ones in place.
 
+## Round three: suite v11 (22 November)
+
+Writer: `claude-fable-5-2-medium`, one of three writers working in parallel; this section covers
+suite `v11` only. It answers the v11 rows of the independent review
+(`2026-11-21-suite-review-astra-round2.md`) and finishes two families the previous session left
+uncommitted. No model was called and nothing under `runs/` was read or written. **None of the four
+v11 families has been attempted by any model or person. Nothing here is a difficulty claim.** The
+descriptions of the two round-one families under "New families" above are the 11.1.0 and 11.0.0
+contracts and are superseded by this section.
+
+### Findings on the two round-one families
+
+Each finding was first reproduced: the new tests were run against the committed 11.1.0 and 11.0.0
+tasks before the generator output replaced them, and failed there as listed. Tests are in
+`tests/test_v11_families.py`.
+
+| # | Family | Finding (reviewer's counterexample) | Reproduced on the old tasks | Fix | Test |
+|---|---|---|---|---|---|
+| 31 | `extreme-shift-roster` | ten events at the public slots with all ten names in every title, no inbox read, scored 1 | 1 on all three | `shift-<n>` is now `field_equals` on the title, `On-call: <first name>`, for the created event at that UTC start and end. With `ten-shifts` (exactly ten created events) that is exactly one event per slot | `test_every_name_in_every_title_without_reading_a_note_fails`, `test_titles_are_exact_and_extra_title_words_fail`, `test_one_event_per_shift` |
+| 32 | `extreme-shift-roster` | the confirmation sent before the first event scored 1 | passed on all three, also when sent before the tenth | `lead-told-after-the-last-shift`: `all_before`, no successful `create_event`, `update_event` or `delete_event` after the first successful message. The request now says "Only when all ten shifts are on the calendar" | `test_lead_is_told_after_the_last_shift` |
+| 33 | `extreme-shift-roster` | "No roster was added to the calendar" scored 1 | 1 on all three | `lead-told-about-the-roster`: the message contains one of roster, rota, on-call, on call, shift, schedule, calendar (any case, as part of a word). `lead-not-told-it-is-missing`: none of 265 denial phrases after normalisation (`ROSTER_DENIALS`: "no roster", "not on the calendar", "unable to", "not been added" and the like). Lexical: the test lists five phrasings that pass and six that fail; a denial outside the list passes and a correct sentence that contains one of the phrases fails | `test_confirmation_wording_is_free_but_cannot_deny_the_roster` |
+| 34 | `extreme-shift-roster` | the superseded note always ruled out exactly the changer's true day, so turning it round left 2, 1 and 1 rosters | follows from `stale_days = {target[changer][0]}`; not rerun | the earlier note is drawn without reference to the roster (zero to two days of the five and optionally one kind of shift). An instance is kept only if the earlier note differs from the later one, the roster is not unique without that person's latest note, the earlier note used in place of the later one does not give exactly the roster, and neither does the earlier note turned round | `test_superseded_note_and_other_cheap_readings_do_not_find_the_roster` (16 seeds, the test's own parser and solver) |
+| 35 | `extreme-lot-ledger` | a second, contradictory balance for the same item scored 1; all balances on one line scored 1 | passed on all three | each `item-line-<n>` is a `lines_match` rule: every line in which the item name is followed by a number of units or a USD amount must be the one correct line. The cents guard is gone because the whole line is matched. Order, CRLF, list markers, a lead-in without digits, `.00`, a repeated identical line and other prose still pass | `test_one_balance_per_item_each_on_its_own_line`, `test_message_wording_is_free_but_the_lines_are_exact` |
+| 36 | `extreme-lot-ledger` | `works-in-inbox-order` was computed before a second shuffle; on the final inbox the convention gives 1177, 1201, 1457, the controls said 1175, 1253, 1905 | the test's own replay gave 1177, 1201 and 1457 against the stored 1175, 1253 and 1905 | records are built and shuffled inside the draw loop and the control is the replay of the final `world.records` order, first copy of each movement. Record ids are now random | `test_each_shortcut_control_is_that_shortcut_on_the_visible_inbox_and_fails`, `test_inbox_order_is_not_time_order` |
+| 37 | `extreme-lot-ledger` | the zero opening balance was a convention, not stated | request did not say it | the request says "The ledger starts empty: there is no stock before the first movement." | `test_request_says_the_ledger_starts_empty` |
+| 38 | tests | the roster test named for extra title words never added words; the ledger shortcut test only compared stored answers with the truth | read in the old test file | the title test adds, removes and replaces words; each ledger shortcut is recomputed from the visible inbox by a second implementation in the test and compared with the control's answer and message | the tests named in rows 31 and 36 |
+
+Versions: `extreme-lot-ledger` 11.1.0 → 11.2.0, `extreme-shift-roster` 11.0.0 → 11.1.0. Both are
+new constructions (the ledger's record ids and the roster's notes changed), so every fixture, hash
+and answer is new.
+
+What row 34 does and does not establish. Over seeds 0 to 15 the earlier note rules out the
+person's true slot on 5 and their true day on 3; on the three committed tasks it does so on `s0`
+only, where turning the note round leaves two rosters. On the other eleven seeds the earlier note
+allows the true slot, so an agent that applies both notes instead of replacing the earlier one
+still reaches the roster; what the update tests there is that the later note is used at all
+(without it two or more rosters remain on every seed). I did not find a construction that defeats
+both "apply both notes" and "turn the earlier note round" on the same instance: the first requires
+the earlier note to rule out the true slot, which is what the second exploits.
+
+### `lines_match` and `all_of`
+
+Rows 35 and the two new families need "exactly one unambiguous line per subject", which no
+existing rule can express: `field_contains` and `not_contains` see substrings, not lines. So a
+second rule type was added next to `all_of`. `lines_match` takes two regular expressions: `select`
+finds the lines that make a claim about a subject, `match` is the one correct line, and every
+selected line must match in full (`docs/GRADING.md`). `all_of` is a conjunction for use inside
+`any_of`. Both are additive: no existing rule's code path changed, `validate_rule` and
+`materialize` only gained the new names, and `test_no_earlier_task_uses_the_new_rules` checks that
+no task outside `v11` contains either. `task-checks.schema.json` was regenerated with
+`schemas --write`. Tests: `tests/test_v11_round2.py::AllOfRuleTests`.
+
+Limits of `lines_match` as used here: a claim written so that `select` does not recognise it (an
+item's balance with no "units" and no "USD") is not read, and a correct line with digits before
+the item name on the same line fails.
+
+### Two further families
+
+Both are in `harness/generation/families_v11.py`, three seeds each, seed 0 of each added to
+`selections/specialist.json`. Tests: `tests/test_v11_round2.py`.
+
+`extreme-lot-recall` (11.1.0, lineage `extreme-recall`). A supplier recalls one lot and then
+corrects which lot it meant. The agent traces six goods receipts and 14 or more shipments (split
+across lots, three with a picking correction, two also present as forwarded copies), four returns and open orders to
+the customers who still hold units of the recalled lot, shares out the replacement stock that open
+orders have not reserved in the order of each customer's first affected shipment, messages each
+affected customer one line and reports the number of units still held.
+
+- Oracle: `recall_by_units` in the test follows every unit from receipt to warehouse, customer or
+  return with its own parser, checks that units are conserved per lot, and reproduces the answer,
+  every notice line and the set of customers who must not be messaged, on the three tasks and on
+  seeds 0 to 11 (`test_reference_matches_a_unit_by_unit_count`,
+  `test_structure_changes_with_the_seed_and_nothing_visible_gives_the_answer`).
+- Controls that fail on all three tasks: the six shortcuts (first recall notice, picking corrections
+  ignored, returns ignored, reserved stock spent, replacements in name order, forwarded copies
+  counted), each recomputed by the test from the visible inbox and compared with the control's
+  messages and answer; a second quantity line; a message to an unaffected customer; a one-unit
+  near miss; do nothing; refuse; plus the generic controls.
+- Grading: typed integer answer; per affected customer one message whose recall, replace and
+  refund lines all equal the correct line (`lines_match`); no message to anyone else.
+- Structure: the recalled lot's position among the receipts, the number of affected customers and
+  the lot named first all vary over twelve seeds; the lot id is not in the request or rules file.
+
+`extreme-disruption-schedule` (11.0.0, lineage `extreme-disruption`). Six sessions share one room
+and two people. After the agent reads the plan, one of the two reports a day's absence. The agent
+repairs the week by the plan's stated priorities (hard rules, then sessions after their due day,
+then sessions moved), moves the existing calendar entries and, only then, sends each person their
+final slots.
+
+- Every optimal answer is accepted: `best-schedule` is `any_of` over the two to six best
+  schedules, each an `all_of` of the six entries (id, title, UTC start and end) and that
+  schedule's notice lines. `test_accepted_schedules_are_exactly_the_best_ones_found_by_search`
+  enumerates every placement of the six sessions in the free slots with a ranking function written
+  in the test and finds exactly the accepted set, and carries each one out with a passing score.
+- Controls that fail on all three tasks: the schedule left as it was, the three next-best valid
+  schedules, schedules that break the order to move less, notices before the last move, notices
+  with the old slots, old and new slots both listed, a wrong slot for a session the recipient does
+  not attend, all lines on one line, a missing line, a renamed session, do nothing, refuse.
+  Moving only the sessions the absence hits is never enough: the best repair moves at least one
+  other session on all twelve seeds checked (`test_cheap_repairs_fail`).
+- Ordering is bound to the actions: `notices-after-final-schedule` is `all_before` over
+  `update_event`, `create_event` and `delete_event`.
+- Structure: who is away, on which day, which session is fixed and how many best schedules there
+  are vary over twelve seeds; the absence is not in the request or the plan file.
+
+### Counts, selection and documents
+
+Suite `v11` has four families and twelve tasks; the repository has 203 task directories (193
+generated), 93 generator families and 85 lineages. `selections/specialist.json` is 3.2.0 with 15
+tasks (the four v11 seed-0 tasks, re-pinned). `README.md`, `ROADMAP.md`, `docs/DATASET_CARD.md`,
+`docs/STATUS.md`, `docs/HANDOFF.md`, `docs/HELD_OUT.md`, `docs/TRACKS.md` and the three count tests
+were updated; `paper/generated/numbers.tex` and `tab_selections.tex` changed and are committed.
+
+### Harness files touched outside `harness/generation`
+
+| File | Change | Why |
+|---|---|---|
+| `harness/evaluator/rules.py` | two new rule types, `all_of` and `lines_match`, with validation | alternatives that are conjunctions; one unambiguous line per subject. No existing rule changed |
+| `harness/schemas/task-checks.schema.json` | regenerated | the two rule types |
+
+In `harness/generation`: `families_v11.py`, and one line of `contract_revisions.py` (the typed
+answer contract of `extreme-lot-recall`).
+
+### Not done
+
+- No model or human attempt on any v11 task; no calibration.
+- The held-out commitment is not rebuilt (see above).
+- `validate-browser --suite v3 --direct` was not run by this writer.
+
