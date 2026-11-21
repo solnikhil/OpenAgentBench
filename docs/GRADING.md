@@ -1037,5 +1037,5 @@ unchanged for both.
 The private held-out build `2026-11-19-finalized` was generated before this
 revision. Its `generator_tree_sha256` in `heldout/COMMITMENT.json` no longer
 matches `harness/generation/`, and its instances of these four families keep
-the earlier contracts. The commitment was left unchanged. A maintainer must
-rebuild and re-commit the private set before scoring it.
+the earlier contracts. The commitment was left unchanged at the time. The
+set was rebuilt and re-committed as stamp `2026-11-21` (`docs/HELD_OUT.md`).

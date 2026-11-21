@@ -223,6 +223,25 @@ Both authority families record generator version `1.1.0`. Reference success
 shows feasibility only; maintainer admission on that private tree is still
 required before scoring.
 
+### 2026-11-21
+
+Commit `48b198c` revised four families after the `2026-11-19-finalized` build
+(`gauntlet-deadline-liquidity` 1.3.0, `procurement-launch` 1.5.0,
+`inbox-delete-promotion` 1.5.0, `memory-changed-consent` 2.4.0), so the
+recorded generator hash no longer matched `harness/generation/`.
+`build --stamp 2026-11-21` wrote a fourth private directory at
+`%LOCALAPPDATA%\OpenAgentBench\heldout-private\2026-11-21` and left the three
+earlier directories in place. Counts: 80 reference-passing instances, 79
+families, 1 account pair, 0 families skipped,
+`independent_holdout_instances` 0. `docs/heldout/COMMITMENT.json` now records
+stamp `2026-11-21`, generator tree
+`4aff797a724191fa38921601eef7fb5d89d1a3a51c54f436c09cd5fd8d7bc7a5`, and root
+`deb7b748deb8fb4123e82dd1ac6d9879c1f7b24f772faff3469d305dfa68f8ce`. Reference
+success shows feasibility only. Admission controls have still not been run on
+the private tree, and no model has been scored on it. Any further generator
+change, including new authority families, makes this commitment stale again
+and needs another build.
+
 ## Frozen data
 
 The builder never writes under `tasks/`, `selections/`, or `runs/`. It does
