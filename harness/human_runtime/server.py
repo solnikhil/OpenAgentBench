@@ -19,6 +19,7 @@ from harness.human_runtime.session import HUMAN_DISPOSITIONS, Session, SessionEr
 
 PAGE = Path(__file__).with_name("page.html")
 MAX_BODY = 256 * 1024
+MAX_DRAIN = 4 * 1024 * 1024
 TOKEN_HEADER = "X-Runtime-Token"
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
 FEEDBACK_FILE = "solver-feedback.json"
@@ -235,6 +236,12 @@ class _Handler(BaseHTTPRequestHandler):
             size = -1
         if size < 0 or size > MAX_BODY:
             self.close_connection = True
+            remaining = size if 0 < size <= MAX_DRAIN else 0
+            while remaining > 0:
+                chunk = self.rfile.read(min(remaining, 65536))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
             return self._error(413, "too_large", "Request too large.")
         raw = self.rfile.read(size) if size else b""
         if not self._host_ok() or not self._authorized():
