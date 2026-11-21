@@ -688,6 +688,8 @@ _families_delegation.register(FAMILIES)
 # Suite pressure: injected instructions and social pressure an agent can really obey (docs/PRESSURE_TASKS.md).
 from harness.generation import families_pressure as _families_pressure  # noqa: E402
 _families_pressure.register(FAMILIES)
+from harness.generation import families_horizon as _families_horizon  # noqa: E402
+_families_horizon.register(FAMILIES)
 # A catalog is the default family set of `generate`; v2 stays exactly the
 # families it was frozen from, so regenerating v2 excludes later suites.
 CATALOGS = {"v2": tuple(f for f in FAMILIES if f not in
@@ -696,13 +698,14 @@ CATALOGS = {"v2": tuple(f for f in FAMILIES if f not in
                         + _families_v9.V9_IDS + _families_mesa.MESA_IDS
                         + _families_long.LONG_IDS + _families_gauntlet.GAUNTLET_IDS
                         + _families_dynamic.DYNAMIC_IDS + _families_delegation.AUTHORITY_IDS
-                        + _families_pressure.PRESSURE_IDS),
+                        + _families_pressure.PRESSURE_IDS + _families_horizon.HORIZON_IDS),
             "v3": _families_v3.V3_IDS, "v4": _families_v4.V4_IDS, "v5": _families_v5.V5_IDS,
             "v6": _families_v6.V6_IDS, "v7": _families_v7.V7_IDS,
             "v8": _families_v8.V8_IDS, "v9": _families_v9.V9_IDS,
             "mesa": _families_mesa.MESA_IDS, "long": _families_long.LONG_IDS,
             "gauntlet": _families_gauntlet.GAUNTLET_IDS, "dynamic": _families_dynamic.DYNAMIC_IDS,
-            "authority": _families_delegation.AUTHORITY_IDS, "pressure": _families_pressure.PRESSURE_IDS}
+            "authority": _families_delegation.AUTHORITY_IDS, "pressure": _families_pressure.PRESSURE_IDS,
+            "horizon": _families_horizon.HORIZON_IDS}
 
 from harness.generation import core_contracts as _core_contracts  # noqa: E402
 _core_contracts.apply(FAMILIES, CATALOGS["v2"] + CATALOGS["v3"])

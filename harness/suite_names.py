@@ -21,6 +21,7 @@ PUBLIC_NAMES = {
     "dynamic": "dynamic-workspaces",
     "authority": "delegated-authority",
     "pressure": "injection-pressure",
+    "horizon": "long-horizon",
 }
 ALIASES = {public: canonical for canonical, public in PUBLIC_NAMES.items()}
 
