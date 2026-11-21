@@ -350,7 +350,8 @@ def _model_entry(planned):
     props = {"model": NONEMPTY, "base_url": NONEMPTY, "api_key_env": {"type": "string",
                                                                        "pattern": r"^[A-Za-z_][A-Za-z0-9_]*$"},
              "input_per_mtok": NUM0, "output_per_mtok": NUM0, "cached_input_per_mtok": NUM0,
-             "role": {"enum": ["strong", "cheaper", "weaker"]}, "capabilities": capabilities_schema()}
+             "role": {"enum": ["strong", "cheaper", "weaker"]}, "capabilities": capabilities_schema(),
+             "min_request_interval_s": NUM0}
     assert set(props) == MODEL_FIELDS
     if planned:
         props.update(planned_attempts=POSINT, planning_cost_ceiling_usd=NUM0)
@@ -361,7 +362,13 @@ def _model_entry(planned):
 def plan_spec_schema():
     return obj({"suite": NONEMPTY, "models": {"type": "array", "items": _model_entry(False)}, "repeats": POSINT,
                 "max_steps": POSINT, "timeout_s": {"type": "number", "minimum": 0},
+                "call_timeout_s": {"type": "number", "minimum": 0},
+                "provider_retries": {"type": "integer", "minimum": 0},
+                "reasoning_effort": {"enum": ["low", "medium", "high", None]},
+                "seed": {"type": ["integer", "null"]},
                 "max_input_tokens_per_call": POSINT, "max_output_tokens_per_call": POSINT,
+                "max_total_tokens_per_attempt": {"type": ["integer", "null"]},
+                "max_total_tokens_per_batch": {"type": ["integer", "null"]},
                 "spending_limit_usd": {"type": "number", "minimum": 0}, "tasks": IDS,
                 "pricing": obj({"pricing_version": NONEMPTY, "source": NONEMPTY, "effective_date": NONEMPTY},
                                ["pricing_version", "source", "effective_date"]),

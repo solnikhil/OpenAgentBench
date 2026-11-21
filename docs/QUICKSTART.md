@@ -15,7 +15,13 @@ python -m harness.cli verify-generated --suite dynamic-workspaces
 Current fixtures use USD and US home locations and time zones. Older pilot
 scores belong to their original manifests; see [US localization](US_LOCALIZATION.md).
 
-To inspect a recovery trace without a provider:
+To verify schemas, generated suites, reference execution, and offline deterministic replay in one command:
+
+```bash
+python -m harness.cli reproduce --selection selections/challenge.json --output-dir runs/reproduce-demo
+```
+
+To inspect a single recovery trace without a provider:
 
 ```bash
 python -m harness.cli run --suite dynamic-workspaces --task dynamic-restart-recovery-s1 --model mock:reference --record runs/dynamic-demo

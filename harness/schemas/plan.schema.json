@@ -3,6 +3,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "call_timeout_s": {
+      "minimum": 0,
+      "type": "number"
+    },
     "dry_run_only": {
       "const": true
     },
@@ -64,6 +68,18 @@
     "max_steps": {
       "minimum": 1,
       "type": "integer"
+    },
+    "max_total_tokens_per_attempt": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "max_total_tokens_per_batch": {
+      "type": [
+        "integer",
+        "null"
+      ]
     },
     "models": {
       "items": {
@@ -145,6 +161,10 @@
             "minimum": 0,
             "type": "number"
           },
+          "min_request_interval_s": {
+            "minimum": 0,
+            "type": "number"
+          },
           "model": {
             "minLength": 1,
             "type": "string"
@@ -201,6 +221,18 @@
         "null"
       ]
     },
+    "provider_retries": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "reasoning_effort": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        null
+      ]
+    },
     "remaining_requirements": {
       "items": {
         "type": "string"
@@ -224,6 +256,12 @@
       "enum": [
         "1",
         "2"
+      ]
+    },
+    "seed": {
+      "type": [
+        "integer",
+        "null"
       ]
     },
     "spending_limit_usd": {

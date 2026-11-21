@@ -122,6 +122,23 @@ python -m harness.cli run --suite v2 --model local:<id> --base-url <url> \
 python -m harness.cli run ... --resume runs/<batch-id>/batch.json   # same flags
 ```
 
+## 5b. Multi-model selection runner and one-command reproduction
+
+To run one or more pinned `selections/*.json` tracks across multiple models under a frozen `run-manifest.json`, atomic `run-state.json` checkpoints, shared retry logging (`retry-log.jsonl`), optional zero-price guards and request pacing, and automatic `summary-report.json` / `summary-report.md` generation:
+
+```bash
+python -m harness.cli run-selection --manifest my-selection-run.json --dry-run
+python -m harness.cli run-selection --manifest my-selection-run.json --output-dir runs/release-run
+python -m harness.cli run-selection --manifest my-selection-run.json --output-dir runs/release-run --resume
+```
+
+For one-command offline reproduction (schema check, generated-suite verification, reference execution, and deterministic recording replay) or manifest-driven reproduction:
+
+```bash
+python -m harness.cli reproduce --selection selections/challenge.json --output-dir runs/reproduce
+python -m harness.cli reproduce --manifest my-selection-run.json --output-dir runs/reproduce-live --resume
+```
+
 ## 6. Report
 
 ```bash

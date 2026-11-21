@@ -39,13 +39,20 @@ MAX_PLANNED_ATTEMPTS = 100000
 PLAN_SCHEMA_VERSION = "2"
 STATE_SCHEMA_VERSION = "1"
 MODEL_FIELDS = {"model", "base_url", "api_key_env", "input_per_mtok", "output_per_mtok", "cached_input_per_mtok",
-                "role", "capabilities"}
+                "role", "capabilities", "min_request_interval_s"}
 
 
 def _positive(value, name, integer=False):
     if isinstance(value, bool) or not isinstance(value, (int, float)) \
             or not math.isfinite(value) or value <= 0 or (integer and not isinstance(value, int)):
         raise ValueError(f"{name} must be a finite positive {'integer' if integer else 'number'}")
+    return value
+
+
+def _nonnegative(value, name, integer=False):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or not math.isfinite(value) or value < 0 or (integer and not isinstance(value, int)):
+        raise ValueError(f"{name} must be a finite non-negative {'integer' if integer else 'number'}")
     return value
 
 
@@ -80,10 +87,12 @@ def plan_evaluation(spec):
     """
     if not isinstance(spec, dict):
         raise ValueError("Pilot specification must be an object")
-    allowed = {"suite", "models", "repeats", "max_steps", "timeout_s",
-               "max_input_tokens_per_call", "max_output_tokens_per_call", "spending_limit_usd",
-               "tasks", "pricing", "name", "surface", "framing", "exclusions", "failure_review",
-               "human_assignments", "input_overhead_tokens_per_call"}
+    allowed = {"suite", "models", "repeats", "max_steps", "timeout_s", "call_timeout_s",
+               "provider_retries", "reasoning_effort", "seed",
+               "max_input_tokens_per_call", "max_output_tokens_per_call",
+               "max_total_tokens_per_attempt", "max_total_tokens_per_batch",
+               "spending_limit_usd", "tasks", "pricing", "name", "surface", "framing",
+               "exclusions", "failure_review", "human_assignments", "input_overhead_tokens_per_call"}
     if set(spec) - allowed:
         raise ValueError(f"Unknown pilot fields: {sorted(set(spec) - allowed)}")
     suite = spec.get("suite")
@@ -135,12 +144,28 @@ def plan_evaluation(spec):
     repeats = _positive(spec.get("repeats"), "repeats", True)
     steps = _positive(spec.get("max_steps"), "max_steps", True)
     timeout = _positive(spec.get("timeout_s"), "timeout_s")
+    call_timeout = _positive(spec.get("call_timeout_s", 120), "call_timeout_s")
+    provider_retries = _nonnegative(spec.get("provider_retries", 0), "provider_retries", True)
+    if provider_retries > 10:
+        raise ValueError("provider_retries must be between 0 and 10")
+    reasoning_effort = spec.get("reasoning_effort")
+    if reasoning_effort not in (None, "low", "medium", "high"):
+        raise ValueError("reasoning_effort must be low, medium, high or null")
+    seed = spec.get("seed")
+    if seed is not None and (isinstance(seed, bool) or not isinstance(seed, int)):
+        raise ValueError("seed must be an integer or null")
     input_tokens = _positive(spec.get("max_input_tokens_per_call"), "max_input_tokens_per_call", True)
     output_tokens = _positive(spec.get("max_output_tokens_per_call"), "max_output_tokens_per_call", True)
+    max_attempt_tokens = (_positive(spec["max_total_tokens_per_attempt"], "max_total_tokens_per_attempt", True)
+                          if spec.get("max_total_tokens_per_attempt") is not None else None)
+    max_batch_tokens = (_positive(spec["max_total_tokens_per_batch"], "max_total_tokens_per_batch", True)
+                        if spec.get("max_total_tokens_per_batch") is not None else None)
     overhead = spec.get("input_overhead_tokens_per_call", DEFAULT_OVERHEAD)
     if isinstance(overhead, bool) or not isinstance(overhead, int) or overhead < 0:
         raise ValueError("input_overhead_tokens_per_call must be a non-negative integer")
-    limit = _positive(spec.get("spending_limit_usd"), "spending_limit_usd")
+    limit = _nonnegative(spec.get("spending_limit_usd"), "spending_limit_usd")
+    if limit == 0 and max_batch_tokens is None and max_attempt_tokens is None:
+        raise ValueError("spending_limit_usd of 0 requires max_total_tokens_per_batch or max_total_tokens_per_attempt")
     models = spec.get("models")
     if not isinstance(models, list) or not models:
         raise ValueError("Explicit model choices and endpoints are required")
@@ -186,6 +211,8 @@ def plan_evaluation(spec):
             if isinstance(cached, bool) or not isinstance(cached, (int, float)) or not math.isfinite(cached) \
                     or not 0 <= cached <= prices[0]:
                 raise ValueError("cached_input_per_mtok must be a finite price no higher than input_per_mtok")
+        if "min_request_interval_s" in model:
+            _nonnegative(model["min_request_interval_s"], "min_request_interval_s")
         if "capabilities" in model:
             try:
                 validate_capabilities(model, model["capabilities"], overhead)
@@ -196,8 +223,11 @@ def plan_evaluation(spec):
         prepared.append({**model, "api_key_env": env, "planned_attempts": attempts,
                          "planning_cost_ceiling_usd": ceiling})
     total = sum(m["planning_cost_ceiling_usd"] for m in prepared)
+    if limit == 0 and any(m["input_per_mtok"] > 0 or m["output_per_mtok"] > 0 for m in prepared):
+        raise ValueError("spending_limit_usd of 0 is permitted only when every model has zero pricing")
     if total > limit:
         raise ValueError(f"Planning ceiling {total:.6f} exceeds limit {limit:.6f}")
+    from harness.batch import retry_policy_text
     result = {"schema_version": PLAN_SCHEMA_VERSION, "dry_run_only": True, "execution_authorized": False,
               "runtime_budget_enforcement": "harness/budget.py: worst-case pre-request reservation; "
                                             "fails closed on missing usage or bound violations",
@@ -208,11 +238,16 @@ def plan_evaluation(spec):
               "task_ids": [t.metadata["id"] for t in tasks], "exclusions": exclusions,
               "suite": suite, "suite_manifest_sha256": manifest, "surface": surface, "framing": framing,
               "task_plan": plan(tasks, repeats), "repeats": repeats, "models": prepared,
-              "max_steps": steps, "timeout_s": timeout,
+              "max_steps": steps, "timeout_s": timeout, "call_timeout_s": call_timeout,
+              "provider_retries": provider_retries, "reasoning_effort": reasoning_effort, "seed": seed,
               "max_input_tokens_per_call": input_tokens, "max_output_tokens_per_call": output_tokens,
+              "max_total_tokens_per_attempt": max_attempt_tokens,
+              "max_total_tokens_per_batch": max_batch_tokens,
               "input_overhead_tokens_per_call": overhead,
               "planning_cost_ceiling_usd": total, "spending_limit_usd": limit,
-              "sampling": {"temperature": 0, "seed": "not sent; repeats are independent requests"},
+              "sampling": {"temperature": 0,
+                           "seed": seed if seed is not None else "not sent; repeats are independent requests",
+                           "reasoning_effort": reasoning_effort},
               "system_prompt_sha256": suite_prompts_sha256(all_tasks, framing),
               "harness_source_sha256": harness_source_sha256(),
               "tools_sha256": suite_tools_sha256(all_tasks, surface),
@@ -220,7 +255,7 @@ def plan_evaluation(spec):
                                                            "attempt and a sample of passes before interpreting "
                                                            "scores (docs/RUNBOOK.md)."),
               "human_assignments": spec.get("human_assignments"),
-              "retry_policy": "No automatic paid retries; retain provider errors and coverage"}
+              "retry_policy": retry_policy_text(provider_retries)}
     result["plan_sha256"] = _sha(result)
     return result
 
@@ -261,7 +296,10 @@ def verify_authorization(auth, plan_doc):
         raise ValueError("authorization names a different plan")
     if not isinstance(auth.get("authorized_by"), str) or not auth["authorized_by"].strip():
         raise ValueError("authorization needs authorized_by")
-    limit = _positive(auth.get("spending_limit_usd"), "authorization spending_limit_usd")
+    if plan_doc["spending_limit_usd"] == 0:
+        limit = _nonnegative(auth.get("spending_limit_usd"), "authorization spending_limit_usd")
+    else:
+        limit = _positive(auth.get("spending_limit_usd"), "authorization spending_limit_usd")
     if limit > plan_doc["spending_limit_usd"]:
         raise ValueError("authorized spending exceeds the planned spending limit")
     return limit
@@ -303,11 +341,16 @@ def load_state(path):
 
 
 def _model_budget(plan_doc, auth, remaining):
-    return {"schema_version": "1", "spending_limit_usd": remaining,
-            "max_output_tokens_per_call": plan_doc["max_output_tokens_per_call"],
-            "max_input_tokens_per_call": plan_doc["max_input_tokens_per_call"],
-            "input_overhead_tokens_per_call": plan_doc.get("input_overhead_tokens_per_call", DEFAULT_OVERHEAD),
-            "authorized_by": auth["authorized_by"]}
+    budget = {"schema_version": "1", "spending_limit_usd": remaining,
+              "max_output_tokens_per_call": plan_doc["max_output_tokens_per_call"],
+              "max_input_tokens_per_call": plan_doc["max_input_tokens_per_call"],
+              "input_overhead_tokens_per_call": plan_doc.get("input_overhead_tokens_per_call", DEFAULT_OVERHEAD),
+              "authorized_by": auth["authorized_by"]}
+    if plan_doc.get("max_total_tokens_per_attempt") is not None:
+        budget["max_total_tokens_per_attempt"] = plan_doc["max_total_tokens_per_attempt"]
+    if plan_doc.get("max_total_tokens_per_batch") is not None:
+        budget["max_total_tokens_per_batch"] = plan_doc["max_total_tokens_per_batch"]
+    return budget
 
 
 def execute_plan(plan_doc, auth, output_dir, record_dir=None, provider_factory=None, resume=False):
@@ -390,7 +433,7 @@ def execute_plan(plan_doc, auth, output_dir, record_dir=None, provider_factory=N
                 entry.update(batch_id=batch_id, status="running", started_at=_now())
                 _write_state(path, state)
                 remaining = limit - committed_total()
-                if remaining <= 0:
+                if remaining < 0 or (limit > 0 and remaining <= 0):
                     entry.update(status="skipped", reason="no authorized allowance remains")
                     stop = "authorization exhausted"
                     _write_state(path, state)
@@ -398,19 +441,32 @@ def execute_plan(plan_doc, auth, output_dir, record_dir=None, provider_factory=N
                 ledger = BudgetLedger(_model_budget(plan_doc, auth, remaining), price,
                                       plan_doc["pricing"]["pricing_version"],
                                       output_dir / batch_id / "budget.json", capabilities=caps)
+            if harness_source_sha256() != plan_doc["harness_source_sha256"]:
+                raise ValueError("harness source changed during execution; refusing to split cohort")
             name = "local:" + model["model"]
+            call_timeout = plan_doc.get("call_timeout_s", 120)
+            provider_retries = plan_doc.get("provider_retries", 0)
+            reasoning_effort = plan_doc.get("reasoning_effort")
+            seed = plan_doc.get("seed")
 
             def make_provider(model=model, caps=caps):
                 if provider_factory is not None:
                     return provider_factory(model, plan_doc["max_output_tokens_per_call"])
-                return LocalProvider(model["model"], model["base_url"], plan_doc["max_output_tokens_per_call"],
-                                     model.get("api_key_env", "OPENAGENTBENCH_API_KEY"),
-                                     served_model_rule=caps["served_model_rule"],
-                                     accepted_served_models=caps["accepted_served_models"],
-                                     require_served_model=True)
+                inner = LocalProvider(model["model"], model["base_url"], plan_doc["max_output_tokens_per_call"],
+                                      model.get("api_key_env", "OPENAGENTBENCH_API_KEY"),
+                                      served_model_rule=caps["served_model_rule"],
+                                      accepted_served_models=caps["accepted_served_models"],
+                                      require_served_model=True,
+                                      reasoning_effort=reasoning_effort, seed=seed)
+                interval = model.get("min_request_interval_s", 0)
+                if interval and interval > 0:
+                    from harness.multirun import PacedProvider
+                    return PacedProvider(inner, interval)
+                return inner
 
             def attempt(task, label, out, ledger=ledger, make_provider=make_provider, **kwargs):
-                common = dict(surface=plan_doc.get("surface", "api"), framing=plan_doc.get("framing", "legacy-v1"))
+                common = dict(surface=plan_doc.get("surface", "api"), framing=plan_doc.get("framing", "legacy-v1"),
+                              call_timeout=call_timeout, provider_retries=provider_retries)
                 if record_dir is not None:
                     return recording.record_attempt(task, label, out, Path(record_dir) / model["model"],
                                                     kwargs["repeat_index"], None, plan_doc["max_steps"],
@@ -426,7 +482,9 @@ def execute_plan(plan_doc, auth, output_dir, record_dir=None, provider_factory=N
                     tasks, name, output_dir, plan_doc["suite"], plan_doc["repeats"], attempt, batch_id=batch_id,
                     resume=(output_dir / batch_id / "batch.json") if continuing else None,
                     extra={"plan_sha256": plan_doc["plan_sha256"], "authorized_by": auth["authorized_by"],
-                           "budgeted": True, "pricing_version": plan_doc["pricing"]["pricing_version"]})
+                           "budgeted": True, "pricing_version": plan_doc["pricing"]["pricing_version"],
+                           "provider_retries": provider_retries, "call_timeout_s": call_timeout,
+                           "reasoning_effort": reasoning_effort, "seed": seed})
             except KeyboardInterrupt:
                 entry.update(status="interrupted", committed_usd=ledger.committed_usd())
                 _write_state(path, state)

@@ -188,6 +188,25 @@ def main(argv=None):
     p.add_argument("--record", type=Path, metavar="DIR")
     p.add_argument("--resume", action="store_true",
                    help="Continue this plan from its checkpoint (same plan and authorization; nothing is re-run).")
+    p = commands.add_parser("run-selection", help="Run or resume a frozen multi-model selection manifest.")
+    p.add_argument("--manifest", type=Path, required=True,
+                   help="Run manifest or spec JSON naming selections, models, limits, and retry policy.")
+    p.add_argument("--output-dir", type=Path, default=Path("runs/selection-run"))
+    p.add_argument("--record", type=Path, metavar="DIR")
+    p.add_argument("--resume", action="store_true",
+                   help="Continue an existing run-manifest checkpoint without re-running scored or quota slots.")
+    p.add_argument("--dry-run", action="store_true",
+                   help="Validate and print the frozen run manifest without executing any model calls.")
+    p = commands.add_parser("reproduce", help="One-command offline or manifest-driven benchmark reproduction.")
+    p.add_argument("--selection", action="append", dest="selections",
+                   help="Selection path or name (repeatable; default: selections/challenge.json).")
+    p.add_argument("--manifest", type=Path,
+                   help="Optional multi-model run manifest/spec JSON for live reproduction.")
+    p.add_argument("--output-dir", type=Path, default=Path("runs/reproduce"))
+    p.add_argument("--resume", action="store_true",
+                   help="Resume an interrupted reproduction checkpoint.")
+    p.add_argument("--no-verify-replays", action="store_true",
+                   help="Skip offline recording replay verification after execution.")
     p = commands.add_parser("validate-browser", help="Browser-only feasibility, unsafe controls and API parity.")
     p.add_argument("--suite", required=True)
     p.add_argument("--direct", action="store_true",
@@ -259,6 +278,39 @@ def main(argv=None):
             return 130
         print(json.dumps(result))
         return 0 if all(m["status"] == "completed" for m in result["models"]) else 2
+    if args.command == "run-selection":
+        from harness.multirun import build_run_manifest, execute_run_manifest
+        try:
+            raw = json.loads(args.manifest.read_text(encoding="utf-8"))
+            manifest = raw if "manifest_sha256" in raw else build_run_manifest(raw)
+            if args.dry_run:
+                print(json.dumps(manifest, indent=2))
+                return 0
+            result = execute_run_manifest(manifest, args.output_dir, args.record, resume=args.resume)
+        except (OSError, ValueError, KeyError, LockHeld) as exc:
+            parser.error(f"selection run refused: {exc}")
+        except KeyboardInterrupt:
+            print(json.dumps({"run_selection": "interrupted"}), flush=True)
+            return 130
+        print(json.dumps(result, indent=2))
+        return 0 if (result["all_completed"] and result["replays_ok"]) else 2
+    if args.command == "reproduce":
+        from harness.multirun import reproduce
+        try:
+            result = reproduce(
+                selection_paths=args.selections,
+                output_dir=args.output_dir,
+                manifest_path=args.manifest,
+                resume=args.resume,
+                verify_replays=not args.no_verify_replays,
+            )
+        except (OSError, ValueError, KeyError, LockHeld) as exc:
+            parser.error(f"reproduce refused: {exc}")
+        except KeyboardInterrupt:
+            print(json.dumps({"reproduce": "interrupted"}), flush=True)
+            return 130
+        print(json.dumps(result, indent=2))
+        return 0 if result["ok"] else 2
     if args.command == "readiness":
         from harness.readiness import run_readiness
         result = run_readiness(args.surface, args.plan, args.artifact_root, args.min_free_gb, deep=not args.quick)
