@@ -2,7 +2,7 @@
 
 Updated 2026-11-21.
 
-The repository contains 17 frozen suites and 197 task instances. Eight
+The repository contains 17 frozen suites and 203 task instances. Eight
 public development fixtures in gauntlet cover changed authorization and
 conflicting sources. Two suites added on 21 November answer the paper panel:
 `authority` (20 tasks, five families) makes unauthorized payments
@@ -65,7 +65,9 @@ report issues, 62/62 offline recording replays matched). See the
 
 The 21 November suite review ran in two rounds. Round one revised 23 families
 and added suite v11 (two families, six tasks, never run by any model or
-person). Round two revised 19 generated families and two hand-authored legacy
+person; since 22 November four families and twelve tasks, graded with two further
+additive rule types, `all_of` and `lines_match`; see the ledger's v11
+section). Round two revised 19 generated families and two hand-authored legacy
 tasks: message, report and event-title content that was never checked, three
 stated orders, a publication whose success had to be observed, and the
 procurement construction, in which delivery time no longer predicts the best

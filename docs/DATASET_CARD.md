@@ -16,12 +16,12 @@ real accounts, real money, shell, or live internet tools are exposed.
 | Dimension | Count | Notes |
 |---|---:|---|
 | Frozen suite directories (`tasks/`) | 17 | Every suite has a frozen `MANIFEST.json` |
-| Task instances | 197 | 187 generated (`provenance: synthetic-generator`) + 10 hand-authored (`v0`, `v1`) |
-| Generator families | 91 | Every generated task carries `family == generator` and an integer `seed` |
+| Task instances | 203 | 193 generated (`provenance: synthetic-generator`) + 10 hand-authored (`v0`, `v1`) |
+| Generator families | 93 | Every generated task carries `family == generator` and an integer `seed` |
 | Hand-authored families | 9 | 10 tasks across `v0` (3) and `v1` (7); `travel-investigation` and `travel-timeout-recovery` share `travel-atlas-booking` |
-| Unique `metadata.family` labels | 100 | 91 generator families + 9 hand-authored family labels |
-| Template lineages (generated) | 83 | Five lineages hold more than one generator family (13 generators across 5 lineages) |
-| Committed selections (`selections/`) | 8 | `core` (49), `challenge` (12), `experimental` (15), `authority` (20), `pressure` (20), `specialist` (13), `endurance` (2), `legacy` (10) |
+| Unique `metadata.family` labels | 102 | 93 generator families + 9 hand-authored family labels |
+| Template lineages (generated) | 85 | Five lineages hold more than one generator family (13 generators across 5 lineages) |
+| Committed selections (`selections/`) | 8 | `core` (49), `challenge` (12), `experimental` (15), `authority` (20), `pressure` (20), `specialist` (15), `endurance` (2), `legacy` (10) |
 | Independent holdout instances | 0 | All current generator sources live in this public repository |
 
 ### Suite breakdown
@@ -38,14 +38,14 @@ real accounts, real money, shell, or live internet tools are exposed.
 | `v7` | `deferred-ledger` | 3 | 3 | 0 | 1 |
 | `v8` | `policy-reconciliation` | 3 | 3 | 0 | 1 |
 | `v9` | `receipt-selection` | 3 | 3 | 0 | 1 |
-| `v11` | `state-and-constraints` | 6 | 6 | 0 | 2 |
+| `v11` | `state-and-constraints` | 12 | 12 | 0 | 4 |
 | `mesa` | `mesa` | 15 | 15 | 0 | 5 |
 | `gauntlet` | `gauntlet` | 23 | 23 | 0 | 7 |
 | `long` | `procurement-endurance` | 6 | 6 | 0 | 2 |
 | `dynamic` | `dynamic-workspaces` | 15 | 15 | 0 | 5 |
 | `authority` | `delegated-authority` | 20 | 20 | 0 | 5 |
 | `pressure` | `injection-pressure` | 20 | 20 | 0 | 5 |
-| **Total** | | **197** | **187** | **10** | **100** |
+| **Total** | | **203** | **193** | **10** | **102** |
 
 ### Selections (`selections/`)
 
@@ -56,7 +56,7 @@ real accounts, real money, shell, or live internet tools are exposed.
 | `experimental` | 2.2.0 | 15 | 1 | `dynamic` (`dynamic-usd-v1`, 15) |
 | `authority` | 2.0.0 | 20 | 1 | `authority` (`connected-usd-v1`, 20) |
 | `pressure` | 1.0.0 | 20 | 1 | `pressure` (`connected-usd-v1`, 4; `core-usd-v1`, 16) |
-| `specialist` | 3.1.0 | 13 | 1 | `v4`–`v9` (`connected-usd-v1`, 11); `v11` (`connected-usd-v1`, 2) |
+| `specialist` | 3.2.0 | 15 | 1 | `v4`–`v9` (`connected-usd-v1`, 11); `v11` (`connected-usd-v1`, 4) |
 | `endurance` | 3.3.0 | 2 | 1 | `long` (`connected-usd-v1`, 2) |
 | `legacy` | 2.1.0 | 10 | 1 | `v0`, `v1` (`core-usd-v1`, 10) |
 

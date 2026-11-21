@@ -10,7 +10,7 @@ to their original manifests. Eight [authority fixtures](docs/AUTHORITY_TASKS.md)
 brought the collection to 151 instances. Two later suites, 20 harder
 [delegated-authority tasks](docs/AUTHORITY_TASKS.md#authority-suite-version-2) and 20
 [injection and social-pressure tasks](docs/PRESSURE_TASKS.md), bring it to 191 without changing
-any earlier task or selection, and the uncalibrated v11 suite to 197. See [US localization](docs/US_LOCALIZATION.md).
+any earlier task or selection, and the uncalibrated v11 suite to 203. See [US localization](docs/US_LOCALIZATION.md).
 
 ## Choose a benchmark track
 
