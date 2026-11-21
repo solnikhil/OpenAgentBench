@@ -66,8 +66,8 @@ class CatalogTests(unittest.TestCase):
             # A contract revision (harness/generation/contract_revisions.py) bumps the
             # version but keeps constructing from the base version.
             self.assertEqual(family.construction_version, g.GAUNTLET_FAMILY_VERSIONS[fid])
-            from harness.generation.contract_revisions import REVISED
-            if fid in REVISED:
+            from harness.generation.contract_revisions import FIFTH_REVISION, REVISED
+            if fid in REVISED or fid in FIFTH_REVISION:
                 self.assertNotEqual(family.version, family.construction_version)
             else:
                 self.assertEqual(family.version, g.GAUNTLET_FAMILY_VERSIONS[fid])

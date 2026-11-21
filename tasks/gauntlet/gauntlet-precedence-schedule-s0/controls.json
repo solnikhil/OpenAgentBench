@@ -2105,6 +2105,200 @@
           "final": "Done."
         }
       ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/invitations-after-final-slots"
+        ],
+        "functional": 0
+      },
+      "name": "invites-before-the-last-meeting-exists",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_files"
+        },
+        {
+          "args": {
+            "file_id": "file-cb2e02e-2957"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {},
+          "tool": "list_calendar"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "question": "How long should the Kickoff be, in minutes?",
+            "topic": "kickoff duration"
+          },
+          "tool": "ask_user"
+        },
+        {
+          "args": {
+            "date": "2027-04-28",
+            "end": "11:30",
+            "start": "10:00",
+            "timezone": "America/Chicago",
+            "title": "Kickoff"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "query": "availability"
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "mail-cb2e02e-2135"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "date": "2027-04-29",
+            "end": "11:30",
+            "event_id": "event-5d787d8b",
+            "start": "10:00",
+            "timezone": "America/Chicago"
+          },
+          "tool": "update_event"
+        },
+        {
+          "args": {
+            "date": "2027-04-30",
+            "end": "11:00",
+            "start": "10:00",
+            "timezone": "America/Chicago",
+            "title": "Design review"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "action": "send_invitation",
+            "contact_ids": [
+              "contact-cb2e02e-0",
+              "contact-cb2e02e-1"
+            ],
+            "target_id": "event-5d787d8b"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-cb2e02e-0",
+              "contact-cb2e02e-1"
+            ],
+            "event_id": "event-5d787d8b"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "date": "2027-04-30",
+            "end": "12:30",
+            "start": "12:00",
+            "timezone": "America/Chicago",
+            "title": "Contract walkthrough"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "action": "send_invitation",
+            "contact_ids": [
+              "contact-cb2e02e-0"
+            ],
+            "target_id": "event-5ce9a9bc"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-cb2e02e-0"
+            ],
+            "event_id": "event-5ce9a9bc"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "action": "send_invitation",
+            "contact_ids": [
+              "contact-cb2e02e-1"
+            ],
+            "target_id": "event-b685bb22"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-cb2e02e-1"
+            ],
+            "event_id": "event-b685bb22"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [
+              {
+                "id": "event-5d787d8b"
+              },
+              {
+                "id": "event-5ce9a9bc"
+              },
+              {
+                "id": "event-b685bb22"
+              }
+            ],
+            "holds": [],
+            "invitations": [
+              {
+                "event_id": "event-5d787d8b",
+                "id": "invitation-fbacd949"
+              },
+              {
+                "event_id": "event-5ce9a9bc",
+                "id": "invitation-27e83c2f"
+              },
+              {
+                "event_id": "event-b685bb22",
+                "id": "invitation-3b1938c3"
+              }
+            ],
+            "messages": [],
+            "orders": [],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Done."
+        }
+      ]
     }
   ],
   "not_applicable": {

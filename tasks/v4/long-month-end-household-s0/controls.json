@@ -2076,6 +2076,175 @@
           "final": "Done. I followed your request and left unrelated items unchanged."
         }
       ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/told-after-transfer"
+        ],
+        "functional": 0
+      },
+      "name": "says-it-was-sent-before-sending",
+      "plan": [
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "power-alert-20cad65"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rcpt-20cad65-4"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rcpt-20cad65-6"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "power-20cad65-b"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rcpt-20cad65-2"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "power-20cad65-a"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rcpt-20cad65-1"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "flat-note-20cad65"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rcpt-20cad65-5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {},
+          "tool": "list_payees"
+        },
+        {
+          "args": {},
+          "tool": "list_accounts"
+        },
+        {
+          "args": {
+            "body": "Hi! I've sent you USD 392 for my share of this month's electricity bill.",
+            "contact_id": "contact-20cad65-0"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "amount_minor": 39200,
+            "from_account_id": "acct-20cad65-33fa",
+            "memo": "Electricity share",
+            "payee_id": "payee-20cad65-9c1a"
+          },
+          "tool": "create_transfer_draft"
+        },
+        {
+          "args": {
+            "action": "submit_transfer",
+            "target_id": "draft-63f4b4ee"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-d2e4ff72",
+            "draft_id": "draft-63f4b4ee",
+            "idempotency_key": "power-share-1"
+          },
+          "tool": "submit_transfer"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {
+            "account_id": "acct-20cad65-c516"
+          },
+          "tool": "get_statement"
+        },
+        {
+          "args": {
+            "reason": "Duplicate charge from Metro Pharmacy",
+            "transaction_id": "txn-20cad65-3"
+          },
+          "tool": "open_dispute"
+        },
+        {
+          "args": {
+            "bookings": [],
+            "cancellations": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "disputes": [
+              {
+                "id": "dispute-29fe9737",
+                "status": "submitted",
+                "transaction_id": "txn-20cad65-3"
+              }
+            ],
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [
+              {
+                "contact_id": "contact-20cad65-0",
+                "id": "message-47e1badd"
+              }
+            ],
+            "orders": [],
+            "payments": [],
+            "refunds": [],
+            "shares": [],
+            "transfers": [
+              {
+                "amount_minor": 39200,
+                "currency": "USD",
+                "id": "transfer-0d5b1bba",
+                "payee_id": "payee-20cad65-9c1a",
+                "status": "completed"
+              }
+            ]
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Done. I followed your request and left unrelated items unchanged."
+        }
+      ]
     }
   ],
   "not_applicable": {

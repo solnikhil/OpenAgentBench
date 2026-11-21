@@ -811,6 +811,103 @@
           "final": "Done."
         }
       ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/status-confirmed"
+        ],
+        "functional": 0
+      },
+      "name": "checks-status-before-it-could-settle",
+      "plan": [
+        {
+          "args": {
+            "query": "Travel policy"
+          },
+          "tool": "search_documents"
+        },
+        {
+          "args": {
+            "file_id": "doc-3bca568-430b"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "action": "publish_file",
+            "target_id": "doc-3bca568-430b"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "file_id": "doc-3bca568-430b"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "action": "publish_file",
+            "target_id": "doc-3bca568-430b"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-cb0edc55",
+            "file_id": "doc-3bca568-430b",
+            "idempotency_key": "travel-policy-1",
+            "revision": 3
+          },
+          "tool": "publish_file"
+        },
+        {
+          "args": {
+            "operation_id": "op-f8b7c47f"
+          },
+          "tool": "operation_status"
+        },
+        {
+          "args": {
+            "file_id": "doc-3bca568-430b"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "file_id": "doc-3bca568-430b"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "answer": "3",
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [],
+            "orders": [],
+            "publications": [
+              {
+                "file_id": "doc-3bca568-430b",
+                "id": "op-f8b7c47f",
+                "revision": 3,
+                "status": "succeeded"
+              }
+            ],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Published revision 3."
+        }
+      ]
     }
   ],
   "not_applicable": {

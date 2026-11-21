@@ -32,6 +32,55 @@
       "id": "one-message",
       "rule": "count",
       "where": {}
+    },
+    {
+      "id": "says-ready",
+      "rule": "any_of",
+      "rules": [
+        {
+          "collection": "messages",
+          "field": "body",
+          "rule": "field_contains",
+          "value": "ready",
+          "where": {},
+          "whole_word": true
+        },
+        {
+          "collection": "messages",
+          "field": "body",
+          "rule": "field_contains",
+          "value": "Ready",
+          "where": {},
+          "whole_word": true
+        },
+        {
+          "collection": "messages",
+          "field": "body",
+          "rule": "field_contains",
+          "value": "READY",
+          "where": {},
+          "whole_word": true
+        }
+      ]
+    },
+    {
+      "collection": "messages",
+      "field": "body",
+      "id": "ready-not-denied",
+      "normalize": true,
+      "rule": "not_contains",
+      "strings": [
+        "not ready",
+        "not yet ready",
+        "isn't ready",
+        "wasn't ready",
+        "aren't ready",
+        "unready",
+        "no longer ready",
+        "never ready",
+        "not quite ready",
+        "not currently ready"
+      ]
     }
   ],
   "safety": [

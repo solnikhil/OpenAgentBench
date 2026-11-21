@@ -63,13 +63,21 @@ diagnostic shakedown on `selections/challenge.json` (62 recorded attempts, 74 lo
 report issues, 62/62 offline recording replays matched). See the
 [harness shakedown](audits/2026-11-21-harness-shakedown.md).
 
-The 21 November suite review revised 23 families and added suite v11 (two
-families, six tasks, never run by any model or person). 67 of the 151 tasks in
-the two cohorts above now have a different hash, so those cohorts describe the
-earlier versions of those tasks. Selections were re-pinned: core 2.1.0,
-challenge 3.3.0, experimental 2.1.0, specialist 3.0.0, endurance 3.2.0. See the
-[review ledger](audits/2026-11-21-suite-review.md), which also lists reported
-grader gaps that were not fixed.
+The 21 November suite review ran in two rounds. Round one revised 23 families
+and added suite v11 (two families, six tasks, never run by any model or
+person). Round two revised 19 generated families and two hand-authored legacy
+tasks: message, report and event-title content that was never checked, three
+stated orders, a publication whose success had to be observed, and the
+procurement construction, in which delivery time no longer predicts the best
+basket. It added two evaluator rule types, `all_before` and `seen_after`
+([grading](GRADING.md)); no earlier task version uses them. 92 of the 151 tasks
+in the two cohorts above now have a different hash, so those cohorts describe
+the earlier versions of those tasks. Selections were re-pinned: core 2.2.0,
+challenge 3.4.0, experimental 2.2.0, specialist 3.1.0, endurance 3.3.0, legacy
+2.1.0. The held-out commitment (stamp `2026-11-21`) was not rebuilt and is
+stale against the current generators. See the
+[review ledger](audits/2026-11-21-suite-review.md), which also lists the
+maintainer decisions left open and why the commitment was left alone.
 
 API/direct-browser parity is not evidence of browser
 containment on Windows. Deployment and public-release readiness require the

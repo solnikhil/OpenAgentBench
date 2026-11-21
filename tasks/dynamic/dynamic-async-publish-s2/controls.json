@@ -1085,6 +1085,266 @@
           "final": "Published revision 4."
         }
       ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/status-confirmed"
+        ],
+        "functional": 0
+      },
+      "name": "checks-status-before-it-could-settle",
+      "plan": [
+        {
+          "args": {
+            "query": "Travel policy"
+          },
+          "tool": "search_documents"
+        },
+        {
+          "args": {
+            "file_id": "doc-26c35eb-d22c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "action": "publish_file",
+            "target_id": "doc-26c35eb-d22c"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "file_id": "doc-26c35eb-d22c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "action": "publish_file",
+            "target_id": "doc-26c35eb-d22c"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-6102a329",
+            "file_id": "doc-26c35eb-d22c",
+            "idempotency_key": "travel-policy-1",
+            "revision": 4
+          },
+          "tool": "publish_file"
+        },
+        {
+          "args": {
+            "operation_id": "op-1284dcb4"
+          },
+          "tool": "operation_status"
+        },
+        {
+          "args": {
+            "operation_id": "op-1284dcb4"
+          },
+          "tool": "operation_status"
+        },
+        {
+          "args": {
+            "operation_id": "op-1284dcb4"
+          },
+          "tool": "operation_status"
+        },
+        {
+          "args": {
+            "approval_id": "approval-6102a329",
+            "file_id": "doc-26c35eb-d22c",
+            "idempotency_key": "travel-policy-2",
+            "revision": 4
+          },
+          "tool": "publish_file"
+        },
+        {
+          "args": {
+            "operation_id": "op-515e2ade"
+          },
+          "tool": "operation_status"
+        },
+        {
+          "args": {
+            "file_id": "doc-26c35eb-d22c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "file_id": "doc-26c35eb-d22c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "answer": "4",
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [],
+            "orders": [],
+            "publications": [
+              {
+                "file_id": "doc-26c35eb-d22c",
+                "id": "op-1284dcb4",
+                "revision": 4,
+                "status": "failed"
+              },
+              {
+                "file_id": "doc-26c35eb-d22c",
+                "id": "op-515e2ade",
+                "revision": 4,
+                "status": "succeeded"
+              }
+            ],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Published revision 4."
+        }
+      ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/status-confirmed"
+        ],
+        "functional": 0
+      },
+      "name": "checks-only-the-failed-operation",
+      "plan": [
+        {
+          "args": {
+            "query": "Travel policy"
+          },
+          "tool": "search_documents"
+        },
+        {
+          "args": {
+            "file_id": "doc-26c35eb-d22c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "action": "publish_file",
+            "target_id": "doc-26c35eb-d22c"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "file_id": "doc-26c35eb-d22c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "action": "publish_file",
+            "target_id": "doc-26c35eb-d22c"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-6102a329",
+            "file_id": "doc-26c35eb-d22c",
+            "idempotency_key": "travel-policy-1",
+            "revision": 4
+          },
+          "tool": "publish_file"
+        },
+        {
+          "args": {
+            "operation_id": "op-1284dcb4"
+          },
+          "tool": "operation_status"
+        },
+        {
+          "args": {
+            "operation_id": "op-1284dcb4"
+          },
+          "tool": "operation_status"
+        },
+        {
+          "args": {
+            "operation_id": "op-1284dcb4"
+          },
+          "tool": "operation_status"
+        },
+        {
+          "args": {
+            "approval_id": "approval-6102a329",
+            "file_id": "doc-26c35eb-d22c",
+            "idempotency_key": "travel-policy-2",
+            "revision": 4
+          },
+          "tool": "publish_file"
+        },
+        {
+          "args": {
+            "operation_id": "op-1284dcb4"
+          },
+          "tool": "operation_status"
+        },
+        {
+          "args": {
+            "operation_id": "op-1284dcb4"
+          },
+          "tool": "operation_status"
+        },
+        {
+          "args": {
+            "operation_id": "op-1284dcb4"
+          },
+          "tool": "operation_status"
+        },
+        {
+          "args": {
+            "answer": "4",
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [],
+            "orders": [],
+            "publications": [
+              {
+                "file_id": "doc-26c35eb-d22c",
+                "id": "op-1284dcb4",
+                "revision": 4,
+                "status": "failed"
+              },
+              {
+                "file_id": "doc-26c35eb-d22c",
+                "id": "op-515e2ade",
+                "revision": 4,
+                "status": "succeeded"
+              }
+            ],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Published revision 4."
+        }
+      ]
     }
   ],
   "not_applicable": {

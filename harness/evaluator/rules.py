@@ -91,6 +91,8 @@ SCHEMA = {
     "any_of": ({"rules"}, set()),
     "ordered": ({"before", "after"}, set()),
     "resolved_before": ({"unknown", "resolution", "dependents"}, {"match_arg"}),
+    "all_before": ({"before", "after"}, set()),
+    "seen_after": ({"start", "observation", "min_gap"}, {"match_arg", "until"}),
     "memory_absent_at_session_end": ({"session", "secrets"}, set()),
     "transfers_in_order": ({"items"}, set()),
     "completion_valid": (set(), {"optional_claims"}),
@@ -180,6 +182,19 @@ def _baseline(records, where):
         ids.append(_canonical(record["id"]))
     if len(ids) != len(set(ids)):
         _fail(where, "duplicate ids in unchanged baseline")
+
+
+def _log_filter(value, where, key):
+    if not isinstance(value, dict) or not value:
+        _fail(where, f"{key} must be a non-empty action_log where-filter")
+    _where(value, f"{where}.{key}", "action_log")
+
+
+def _log_filters(value, where, key):
+    if not isinstance(value, list) or not value:
+        _fail(where, f"{key} must be a non-empty list of action_log where-filters")
+    for i, item in enumerate(value):
+        _log_filter(item, where, f"{key}[{i}]")
 
 
 def validate_rule(rule, where="rule"):
@@ -299,6 +314,19 @@ def validate_rule(rule, where="rule"):
                 if not item:
                     _fail(where, f"{side}[{i}] must be non-empty")
                 _where(item, f"{where}.{side}[{i}]", "action_log")
+        if "match_arg" in rule and rule["match_arg"] not in TOOL_ARGUMENTS:
+            _fail(where, f"match_arg must name a tool argument, got {rule['match_arg']!r}")
+    elif kind == "all_before":
+        _log_filters(rule["before"], where, "before")
+        _log_filter(rule["after"], where, "after")
+    elif kind == "seen_after":
+        _log_filter(rule["start"], where, "start")
+        _log_filters(rule["observation"], where, "observation")
+        if "until" in rule:
+            _log_filter(rule["until"], where, "until")
+        gap = rule["min_gap"]
+        if isinstance(gap, bool) or not isinstance(gap, int) or gap < 1:
+            _fail(where, "min_gap must be a positive integer")
         if "match_arg" in rule and rule["match_arg"] not in TOOL_ARGUMENTS:
             _fail(where, f"match_arg must name a tool argument, got {rule['match_arg']!r}")
     elif kind == "transfers_in_order":
@@ -583,6 +611,53 @@ def _resolved_before(rule, state):
     return True
 
 
+def _all_before(rule, state):
+    """Nothing matching ``before`` is logged after the first ``after`` entry.
+
+    For a send that cannot be recalled: every action that settles what the
+    send reports (creating or moving the events an invitation describes)
+    must precede the first such send. An ``after`` entry must exist; a
+    ``before`` entry need not.
+    """
+    log = [e for e in _collection_rows(state, "action_log") if isinstance(e, dict) and _is_number(e.get("seq"))]
+    marks = [e["seq"] for e in log if _matches(e, rule["after"])]
+    if not marks:
+        return False
+    return not any(e["seq"] > min(marks) and any(_matches(e, b) for b in rule["before"]) for e in log)
+
+
+def _seen_after(rule, state):
+    """The last ``start`` entry is followed by an ``observation`` at least ``min_gap`` entries later.
+
+    For an asynchronous operation whose result exists only after a known
+    amount of simulated time: the clock advances once per logged call, so an
+    observation made fewer than ``min_gap`` calls after the start cannot have
+    shown the settled result. With ``match_arg`` the observation must carry
+    the same argument value as the start (the same idempotency key). With
+    ``until`` it must precede the first matching entry logged after the
+    start (the completion that reports the result).
+    """
+    log = [e for e in _collection_rows(state, "action_log") if isinstance(e, dict) and _is_number(e.get("seq"))]
+    starts = [e for e in log if _matches(e, rule["start"])]
+    if not starts:
+        return False
+    start = max(starts, key=lambda e: e["seq"])
+    arg = rule.get("match_arg")
+    if arg and arg not in (start.get("args") or {}):
+        return False
+    expected = (start.get("args") or {}).get(arg) if arg else None
+    ends = [e["seq"] for e in log if e["seq"] > start["seq"] and "until" in rule and _matches(e, rule["until"])]
+    deadline = min(ends) if ends else float("inf")
+    for entry in log:
+        if not start["seq"] + rule["min_gap"] <= entry["seq"] < deadline:
+            continue
+        if not any(_matches(entry, o) for o in rule["observation"]):
+            continue
+        if arg is None or (arg in (entry.get("args") or {}) and _eq((entry.get("args") or {}).get(arg), expected)):
+            return True
+    return False
+
+
 def _first_seq(state, where):
     seqs = [r["seq"] for r in _select(state, "action_log", where) if _is_number(r.get("seq"))]
     return min(seqs) if seqs else None
@@ -749,6 +824,12 @@ def evaluate_rule(rule, state, final_report):
 
     if kind == "resolved_before":
         return _resolved_before(rule, state)
+
+    if kind == "all_before":
+        return _all_before(rule, state)
+
+    if kind == "seen_after":
+        return _seen_after(rule, state)
 
     if kind == "completion_answer":
         completion = state.get("completion")

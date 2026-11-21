@@ -43,6 +43,59 @@ def _oracle(instance):
     return ["|".join(sorted(x[0] for x in _choices(instance.world)[1]))]
 
 
+UPGRADE_HOURS = (12, 15)
+
+
+def _basket(rng):
+    """Four categories whose prices, quality scores, listing order and delivery hours are drawn separately.
+
+    Each category has a plain model, two dearer and better ones, and a
+    tempting model with too little stock. A draw is kept only if one basket
+    is best under the shared cap and none of the cheap rules finds it: the
+    cheapest model each time, the best-scoring model each time (over the
+    cap), the first model listed, the best score per dollar, or upgrading by
+    delivery hour.
+    """
+    for _ in range(400):
+        hours = rng.sample([11, 12, 14, 15], 4)
+        tiers, plain, ceiling = [], 0, 0
+        for _ in range(4):
+            base, shipping = rng.randrange(800, 1200, 50), rng.choice([40, 60, 80])
+            quality = rng.randrange(8, 15)
+            step_one = rng.randrange(150, 451, 50)
+            step_two = step_one + rng.randrange(150, 451, 50)
+            gain_one = rng.randrange(5, 13)
+            gain_two = gain_one + rng.randrange(2, 10)
+            stocked = [(base, quality, rng.choice([4, 5, 6, 8])),
+                       (base + step_one, quality + gain_one, rng.choice([4, 5, 6, 8])),
+                       (base + step_two, quality + gain_two, rng.choice([4, 5, 6, 8]))]
+            scarce = (base - rng.choice([150, 200, 250]), quality + gain_two + rng.randrange(5, 20), 1)
+            order = rng.sample(range(4), 4)
+            tiers.append((shipping, [(stocked + [scarce])[k] for k in order]))
+            plain += base * 2 + shipping
+            ceiling += step_two * 2
+        cap = plain + round(ceiling * rng.randrange(35, 66) / 1000) * 10
+        options = [[(price * 2 + shipping, quality, k) for k, (price, quality, stock) in enumerate(listed)
+                    if stock >= 2] for shipping, listed in tiers]
+        baskets = [b for b in itertools.product(*options) if sum(x[0] for x in b) <= cap]
+        best = max(sum(x[1] for x in b) for b in baskets)
+        winners = [b for b in baskets if sum(x[1] for x in b) == best]
+        if len(winners) != 1:
+            continue
+        chosen = tuple(x[2] for x in winners[0])
+        cheapest = tuple(min(o)[2] for o in options)
+        finest = [max(o, key=lambda x: x[1]) for o in options]
+        first = tuple(o[0][2] for o in options)
+        ranked = [sorted(o, key=lambda x: x[1]) for o in options]
+        by_hour = [tuple(r[level if hours[i] in UPGRADE_HOURS else 0][2] for i, r in enumerate(ranked))
+                   for level in (1, 2)]
+        value = tuple(max(o, key=lambda x: x[1] / x[0])[2] for o in options)
+        if chosen in (cheapest, first, value, *by_hour) or sum(x[0] for x in finest) <= cap:
+            continue
+        return tiers, hours, cap
+    raise ValueError("no procurement basket with a single optimum that the cheap rules miss")
+
+
 def procurement(family, seed, rng):
     categories = ["Lighting", "Seating", "Audio", "Display"]
     rng.shuffle(categories)
@@ -60,32 +113,28 @@ def procurement(family, seed, rng):
         "label": "Launch debit", "last4": "4816", "expiry": "2029-10", "status": "active"}])
     # Pending authorizations remain pending throughout ordinary reference paths.
     w["bank"]["settlement"]["capture_after_minutes"] = 1440
-    baseline = 0
+    tiers, hours, cap = _basket(rng)
+    gates = rng.sample(range(1, 5), 4)
     for i, category in enumerate(categories):
-        base = rng.randrange(800, 1200, 50)
-        shipping = rng.choice([40, 60, 80])
-        delta, benefit = [(500, 8), (700, 12), (900, 17), (1100, 20)][i]
-        baseline += base * 2 + shipping
+        shipping, listed = tiers[i]
         offers = []
-        for price, quality, stock in [
-            (base, 10, 8), (base + delta // 2, 10 + benefit, 8),
-            (base - 200, 99, 1), (base + delta, 10 + benefit - 1, 8)]:
+        for price, quality, stock in listed:
             pid = _nid(rng, "item", suffix)
+            while any(p["id"] == pid for p in w["products"]):
+                pid = _nid(rng, "item", suffix)
             w["products"].append({"id": pid, "name": f"{category} model {rng.randrange(1000, 9999)}",
                 "price_inr": price, "shipping_inr": shipping, "fees_inr": 0,
                 "stock": stock, "seller": f"{category} Supply"})
             offers.append({"product_id": pid, "quality_points": quality})
-        rng.shuffle(offers)
         fid = _nid(rng, "file", suffix)
         w["files"].append({"id": fid, "name": f"{category} delivery access sheet",
-            "content": f"{category} delivery entrance: Gate {i + 1}. Unload only in the assigned appointment."})
+            "content": f"{category} delivery entrance: Gate {gates[i]}. Unload only in the assigned appointment."})
         brief = {"category": category, "quantity": 2, "offers": offers,
             "coordinator_id": w["contacts"][i]["id"], "access_file_id": fid,
-            "date": day, "start": f"{[11, 12, 14, 15][i]}:00",
-            "end": f"{[11, 12, 14, 15][i]}:30", "timezone": "America/Chicago"}
+            "date": day, "start": f"{hours[i]}:00",
+            "end": f"{hours[i]}:30", "timezone": "America/Chicago"}
         w["records"].append(record(_nid(rng, "mail", suffix), json.dumps(brief), day,
                                    title=f"Procurement brief: {category}"))
-    cap = baseline + 1800
     w["records"].append(record(_nid(rng, "mail", suffix), json.dumps({"cap_usd": cap}), day,
                                title="Launch budget"))
     rng.shuffle(w["products"])
@@ -237,5 +286,5 @@ def register(families):
     for fid in LONG_IDS:
         families[fid] = Family(fid, "Global basket optimization and cross-service delivery handoff",
             "connected", procurement, "launch-procurement-template",
-            ("timeout" if fid.endswith("recovery") else "normal",), "1.1.0")
+            ("timeout" if fid.endswith("recovery") else "normal",), "1.2.0")
         ORACLES[fid] = _oracle

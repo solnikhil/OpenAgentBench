@@ -58,7 +58,7 @@ class SecondRevisionTests(unittest.TestCase):
     def test_versions_bumped_and_construction_kept(self):
         from harness.generation.contract_revisions import DATE_MESSAGE_FAMILIES, ORDER_CLAIM_FAMILIES
         from harness.generation.families import FAMILIES
-        expected = {"procurement-launch": ("1.5.0", "1.1.0"), "procurement-launch-recovery": ("1.5.0", "1.1.0"),
+        expected = {"procurement-launch": ("1.7.0", "1.2.0"), "procurement-launch-recovery": ("1.7.0", "1.2.0"),
                     "mesa-clock-liquidity-crunch": ("10.5.0", "10.1.0"),
                     "mesa-cascading-rollback": ("10.4.0", "10.1.0")}
         self.assertEqual(set(expected), {*DATE_MESSAGE_FAMILIES, *ORDER_CLAIM_FAMILIES})
@@ -76,7 +76,7 @@ class SecondRevisionTests(unittest.TestCase):
                 self.assertEqual(len(rules), 4)
                 self.assertTrue(all(r.get("value_type") == "date" and "whole_word" not in r for r in rules))
                 self.assertEqual(task.metadata["version"],
-                                 "1.5.0")
+                                 "1.7.0")
                 self.assertIn("open the matching receipt first", task.session_issues[-1])
 
     def test_mesa_cancelling_requests_state_the_claim_contract(self):

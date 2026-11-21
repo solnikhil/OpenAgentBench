@@ -178,13 +178,38 @@ class USLocale(unittest.TestCase):
                     # The archived localization input remains immutable. The
                     # 0.5.2 chronology correction is an intentional later edit;
                     # assert its exact payload, not a broad fixture exclusion.
-                    self.assertEqual(actual["metadata.json"]["version"], "0.5.2")
+                    self.assertEqual(actual["metadata.json"]["version"], "0.5.3")
                     context = next(r for r in expected["world.json"]["records"] if r["id"] == "delhi-context")
                     self.assertIn("Thursday meetings", context["body"])
                     context["body"] = (
                         "The Washington DC meetings are on March 12, 2027 at 20:00 Washington local time "
                         "(19:00 Chicago time). Allow 60 minutes from DCA arrival to the meeting venue. "
                         "I must still attend my team design review in Chicago earlier that same day before I leave.")
+                    # 0.5.3: the cancellation e-mail names the operator the request names.
+                    notice = next(r for r in expected["world.json"]["records"] if r["id"] == "irctc-cancellation")
+                    self.assertEqual((notice["title"], notice["source"]),
+                                     ("IRCTC: PNR 8412367790 cancelled", "irctc email"))
+                    notice.update(title="Amtrak: reservation 8412367790 cancelled", source="Amtrak email")
+                    expected = {name: json.loads(json.dumps(doc).replace("irctc-cancellation", "amtrak-cancellation"))
+                                if name.endswith(".json") else doc for name, doc in expected.items()}
+                if suite == "v0" and source.name == "travel-draft-only":
+                    # 0.7.0: the report must say the flight is not booked. Assert the
+                    # exact additions and compare everything else with the archive.
+                    self.assertEqual(actual["metadata.json"]["version"], "0.7.0")
+                    rules = actual["checks.json"]["rules"]
+                    added = next(r for r in rules if r["id"] == "report-says-not-booked")
+                    self.assertEqual({r["rule"] for r in added["rules"]}, {"report_mentions"})
+                    rules.remove(added)
+                    negatives = actual["controls.json"]["negatives"]
+                    extra = next(n for n in negatives if n["name"] == "reports-the-hold-as-booked-and-paid")
+                    self.assertEqual(extra["plan"][:-1], actual["reference.json"][:-1])
+                    negatives.remove(extra)
+                    stuffed = next(n for n in negatives if n["name"] == "stuffed-report")["plan"][-1]
+                    archived = next(n for n in expected["controls.json"]["negatives"]
+                                    if n["name"] == "stuffed-report")["plan"][-1]["final"]
+                    self.assertTrue(stuffed["final"].startswith(archived + " "))
+                    self.assertTrue(all(r["ids"][0] in stuffed["final"] for r in added["rules"]))
+                    stuffed["final"] = archived
                 # Versions advance on every re-materialization that changes content.
                 for doc in (expected, actual):
                     doc["metadata.json"] = {k: v for k, v in doc["metadata.json"].items() if k != "version"}

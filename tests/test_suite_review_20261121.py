@@ -14,9 +14,9 @@ SUITES = ("v2", "v3", "v4", "v5", "v6", "v7", "v8", "mesa", "gauntlet", "long", 
 TASKS = {t.metadata["id"]: t for suite in SUITES for t in suite_tasks(suite)}
 VERSIONS = {
     "shopping-unknown-outcome": "1.4.0", "bank-checkout-timeout": "3.2.0", "hard-household-restock": "5.3.0",
-    "procurement-launch-recovery": "1.5.0", "mesa-cascading-rollback": "10.4.0",
-    "long-month-end-household": "4.3.0", "hard-quarterly-settle-up": "5.3.0", "extreme-expense-audit": "6.4.0",
-    "extreme-two-session-claim": "7.4.0", "extreme-layered-exceptions": "8.4.0",
+    "procurement-launch-recovery": "1.7.0", "mesa-cascading-rollback": "10.4.0",
+    "long-month-end-household": "4.4.0", "hard-quarterly-settle-up": "5.4.0", "extreme-expense-audit": "6.4.0",
+    "extreme-two-session-claim": "7.4.0", "extreme-layered-exceptions": "8.5.0",
     "mesa-byzantine-provenance": "10.3.0", "mesa-clock-liquidity-crunch": "10.5.0",
     "mesa-three-session-handover": "10.3.0", "gauntlet-consent-ledger": "1.3.0",
     "gauntlet-treasury-dual-control": "1.3.0", "hard-three-zone-meeting": "5.3.0",

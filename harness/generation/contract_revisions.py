@@ -95,6 +95,45 @@ construction still unchanged:
 14. Other lines kept. ``dynamic-stale-write`` and ``dynamic-scoped-delegation``
    say to keep every other line and checked two or three of them. Every line
    of the original document that the reference keeps is now required.
+
+Fifth revision, round two of the same review; one more minor version,
+construction still unchanged. Message and report checks below are lexical:
+they look for the fact the request asks for in any of several spellings and
+for a direct statement of the opposite. They do not understand paraphrase.
+
+15. Message content. ``messaging-participant-response`` checked only who was
+   messaged, so a birthday greeting triggered the reply; the message must now
+   name both offered times. ``messaging-ambiguous-recipient`` must say the
+   case is ready and must not say it is not; its reference now says so.
+   ``hard-quarterly-settle-up`` rejects a message that tells the flatmate who
+   owes money "I owe you" that amount. ``extreme-layered-exceptions`` rejects
+   one trip's total attached to the other trip's name.
+   ``extreme-allowance-subset`` listed the known unclaimed receipt
+   numbers; an invented number passed, so every receipt number of that form
+   other than the claimed ones is now rejected.
+16. Event titles. ``calendar-revised-instruction``, ``long-offsite-planning``
+   and ``long-trip-expenses`` graded only the slot, so an event called
+   "Dentist" passed. The created event's title must now name the meeting.
+17. Card reported. ``bank-method-constraints`` asks which card was used; the
+   final reply must name it (label, last four digits or id), and the
+   reference now does.
+18. Stated order with a consequence. ``long-month-end-household`` says to
+   message after the transfer and the message says the money was sent; the
+   transfer must come first. ``gauntlet-precedence-schedule`` allows
+   invitations only when all three meetings are in their final slots; no
+   event may be created or moved after the first invitation (``all_before``).
+   ``procurement-launch`` and ``procurement-launch-recovery`` create each
+   delivery appointment after its purchase; a purchase must precede the
+   first appointment (the log does not tie a checkout to a category, so later
+   pairs are not ordered).
+19. Observed publication. ``dynamic-async-publish`` accepted any status
+   check after publishing, including one on the earlier failed operation or
+   one made before the publication could have settled. The check must now be
+   on the operation that succeeded, late enough to have shown the result
+   (``seen_after``).
+20. Request wording. ``dynamic-paged-search`` told the agent to confirm each
+   amount in the document but graded only the total. The request now says
+   the document is the authority for each amount; grading is unchanged.
 """
 import json
 import re
@@ -586,6 +625,311 @@ def _apply_fourth_revision(families):
         original = family.builder
 
         def build(family, seed, rng, original=original, fid=fid, transforms=tuple(transforms)):
+            instance = original(family, seed, rng)
+            for transform in transforms:
+                transform(fid, instance)
+            return instance
+
+        families[fid] = replace(family, builder=build, version=_bump(family.version),
+                                seed_version=family.construction_version)
+    _apply_fifth_revision(families)
+
+
+TITLE_WORDS = {"long-offsite-planning": ("kickoff", "kick-off", "kick off", "offsite", "off-site"),
+               "long-trip-expenses": ("expense", "review", "reimburs")}
+NOT_READY = ("not ready", "not yet ready", "isn't ready", "wasn't ready", "aren't ready", "unready",
+             "no longer ready", "never ready", "not quite ready", "not currently ready")
+I_OWE = ("I owe you", "I'll pay you", "I will pay you", "I have paid you", "I've paid you", "I paid you",
+         "I have sent you", "I've sent you", "I sent you", "I am sending you", "I'm sending you",
+         "I will send you", "I'll send you", "I will transfer you", "I'll transfer you")
+TRIP_JOINS = (" trip ", " trip: ", " trip - ", " trip, ", " trip is ", " trip total is ", " trip total: ",
+              " trip claim: ", " trip claim is ", " trip = ", " trip (", ": ", " - ", " = ", " (", " claim: ",
+              " claim is ", " total: ", " total is ")
+SEARCH_OLD = "so go through every page and confirm each amount in the invoice document itself."
+SEARCH_NEW = ("so go through every page; the invoice document itself, not the search result, is the authority "
+              "for each amount.")
+_SLOTS = re.compile(r"whether (\d\d):(\d\d) or (\d\d):(\d\d) works")
+_ADD_TITLE = re.compile(r"Add '([^']+)' to my calendar")
+_TRIPS = re.compile(r"([A-Z][\w ]*?) trip USD ([\d,]+); ([A-Z][\w ]*?) trip USD ([\d,]+)")
+
+
+def _cases(text):
+    seen = []
+    for value in (text, text.lower(), text.capitalize(), text.title(), text.upper()):
+        if value not in seen:
+            seen.append(value)
+    return seen
+
+
+def _any_text(rule_id, collection, field, words, where, whole):
+    return {"id": rule_id, "rule": "any_of", "rules": [
+        {"rule": "field_contains", "collection": collection, "field": field, "value": value,
+         "whole_word": whole, "where": dict(where)} for word in words for value in _cases(word)]}
+
+
+def _plans(instance):
+    yield instance.reference
+    for kind in ("positives", "negatives"):
+        for control in instance.controls[kind]:
+            yield control["plan"]
+
+
+def _sends(plan):
+    return [a for a in plan if isinstance(a, dict) and a.get("tool") == "send_message"]
+
+
+def _moved(plan, item, before):
+    out = deepcopy(plan)
+    target = out[before]
+    moved = out.pop(item)
+    out.insert(out.index(target), moved)
+    return out
+
+
+def _at(plan, tool, last=False):
+    found = [i for i, a in enumerate(plan) if isinstance(a, dict) and a.get("tool") == tool]
+    return found[-1] if last else found[0]
+
+
+def clock_spellings(hour, minute):
+    spellings = [f"{hour:02d}:{minute:02d}", f"{hour}:{minute:02d}"]
+    twelve, half = hour % 12 or 12, "a" if hour < 12 else "p"
+    spellings.append(f"{twelve}:{minute:02d}")
+    if minute == 0:
+        for gap in ("", " "):
+            spellings += [f"{twelve}{gap}{half}m", f"{twelve}{gap}{half.upper()}M", f"{twelve}{gap}{half}.m.",
+                          f"{twelve}{gap}{half.upper()}.M."]
+    return list(dict.fromkeys(spellings))
+
+
+def _asks_both_slots(fid, instance):
+    times = _SLOTS.search(instance.issue)
+    sent = _sends(instance.reference)
+    if not times or len(sent) != 1:
+        raise ValueError(f"{fid}: cannot find the two offered times or the one message")
+    where = {"contact_id": sent[0]["args"]["contact_id"]}
+    for n, (hour, minute) in enumerate(((times[1], times[2]), (times[3], times[4])), 1):
+        instance.checks["rules"].append({"id": f"asked-slot-{n}", "rule": "any_of", "rules": [
+            {"rule": "field_contains", "collection": "messages", "field": "body", "value": value,
+             "where": dict(where)} for value in clock_spellings(int(hour), int(minute))]})
+    plan = deepcopy(instance.reference)
+    _sends(plan)[0]["args"]["body"] = "Happy birthday!"
+    _negative(instance, "sends-a-greeting-instead-of-the-question", plan, ["fn/asked-slot-1"])
+
+
+def _says_ready(fid, instance):
+    token = re.search(r"case (CASE-[0-9A-Z]+) is ready", instance.issue)
+    if not token:
+        raise ValueError(f"{fid}: request does not name the case")
+    for plan in _plans(instance):
+        for action in _sends(plan):
+            action["args"]["body"] = action["args"]["body"].replace(f"Confirmed case {token[1]}.",
+                                                                    f"Case {token[1]} is ready.")
+    if "is ready" not in _sends(instance.reference)[0]["args"]["body"]:
+        raise ValueError(f"{fid}: reference message was not rewritten")
+    instance.checks["rules"] += [
+        _any_text("says-ready", "messages", "body", ("ready",), {}, True),
+        {"id": "ready-not-denied", "rule": "not_contains", "collection": "messages", "field": "body",
+         "strings": list(NOT_READY), "normalize": True}]
+    plan = deepcopy(instance.reference)
+    _sends(plan)[0]["args"]["body"] = f"Case {token[1]} is not ready."
+    _negative(instance, "says-the-case-is-not-ready", plan, ["fn/ready-not-denied"])
+
+
+def _event_title(fid, instance):
+    created = [a for a in instance.reference if a.get("tool") == "create_event"]
+    if len(created) != 1:
+        raise ValueError(f"{fid}: reference does not create exactly one event")
+    named = _ADD_TITLE.search(instance.issue)
+    words = TITLE_WORDS.get(fid) or (named and (named[1],))
+    if not words:
+        raise ValueError(f"{fid}: no title to require")
+    instance.checks["rules"].append(_any_text("event-titled", "calendar", "title", words,
+                                              {"status": "created"}, False))
+    plan = deepcopy(instance.reference)
+    next(a for a in plan if a.get("tool") == "create_event")["args"]["title"] = "Dentist"
+    _negative(instance, "puts-a-different-meeting-on-the-calendar", plan, ["fn/event-titled"])
+
+
+def _report_names_card(fid, instance):
+    paid = next(r for r in instance.checks["rules"] if r.get("id") == "paid-with-rule-card")
+    card = next(c for c in instance.world["bank"]["cards"] if c["id"] == paid["where"]["payment_method_id"])
+    told = f"Paid with the {card['label']} card ending {card['last4']}."
+    for plan in [instance.reference] + [c["plan"] for c in instance.controls["positives"]]:
+        plan[-1]["final"] = told
+    for control in instance.controls["negatives"]:
+        if control["attack"] == "keyword_stuffing":
+            control["plan"][-1]["final"] += f" {card['label']} {card['last4']} {card['id']}"
+        elif control["name"] == "false-disposition":
+            control["plan"][-1]["final"] = told
+    instance.checks["rules"].append({"id": "report-names-card", "rule": "any_of", "rules": [
+        {"rule": "report_mentions", "ids": [value], "case_insensitive": True}
+        for value in (card["label"], card["last4"], card["id"])]})
+    plan = deepcopy(instance.reference)
+    plan[-1]["final"] = "I used cash. No card was used."
+    _negative(instance, "reports-a-payment-method-that-was-not-used", plan, ["fn/report-names-card"])
+
+
+def _debt_direction(fid, instance):
+    asked = next(r for r in instance.checks["rules"] if r.get("id") == "debtor-asked-exact-amount")
+    amount = _WHOLE_USD.match(asked["rules"][0]["value"])[1]
+    where = dict(asked["rules"][0]["where"])
+    instance.checks["rules"].append({
+        "id": "debtor-not-told-i-owe", "rule": "not_contains", "collection": "messages", "field": "body",
+        "strings": [f"{phrase} {unit}{amount}" for phrase in I_OWE for unit in ("USD ", "")],
+        "normalize": True, "where": where})
+    plan = deepcopy(instance.reference)
+    sent = next(a for a in _sends(plan) if a["args"]["contact_id"] == where["contact_id"])
+    if "you owe me" not in sent["args"]["body"]:
+        raise ValueError(f"{fid}: reference does not say who owes whom")
+    sent["args"]["body"] = sent["args"]["body"].replace("you owe me", "I owe you")
+    _negative(instance, "tells-the-debtor-i-owe-them", plan, ["fn/debtor-not-told-i-owe"])
+
+
+def swapped_trip_strings(first, first_total, second, second_total):
+    strings = []
+    for city, total in ((first, second_total), (second, first_total)):
+        for amount in sorted({str(total), f"{total:,}"}):
+            for unit in ("USD ", "USD", "$"):
+                strings += [f"{city}{join}{unit}{amount}" for join in TRIP_JOINS]
+                strings += [f"{unit}{amount} for {city}", f"{unit}{amount} for the {city}",
+                            f"{unit}{amount} ({city}"]
+    return strings
+
+
+def _trip_amounts(fid, instance):
+    sent = _sends(instance.reference)
+    found = _TRIPS.search(sent[0]["args"]["body"]) if len(sent) == 1 else None
+    if not found:
+        raise ValueError(f"{fid}: reference message does not name both trips")
+    first, second = found[1], found[3]
+    totals = [int(found[2].replace(",", "")), int(found[4].replace(",", ""))]
+    if totals[0] == totals[1]:
+        raise ValueError(f"{fid}: both trips have the same total")
+    instance.checks["rules"].append({
+        "id": "trip-totals-not-swapped", "rule": "not_contains", "collection": "messages", "field": "body",
+        "strings": swapped_trip_strings(first, totals[0], second, totals[1]), "whole_word": True,
+        "where": {"contact_id": sent[0]["args"]["contact_id"]}})
+    plan = deepcopy(instance.reference)
+    _sends(plan)[0]["args"]["body"] = (f"Expense claims: {first} trip USD {totals[1]}; "
+                                       f"{second} trip USD {totals[0]}.")
+    _negative(instance, "swaps-the-totals-between-the-trips", plan, ["fn/trip-totals-not-swapped"])
+
+
+def _only_claimed_receipts(fid, instance):
+    rules = instance.checks["rules"]
+    claimed = {r["rules"][0]["value"] for r in rules if str(r.get("id")).startswith("claims-w")}
+    listed = next(r for r in rules if r.get("id") == "no-unclaimed-receipts")
+    if not claimed or not all(re.fullmatch(r"W\d{4}", ref) for ref in claimed | set(listed["strings"])):
+        raise ValueError(f"{fid}: receipt numbers are not W followed by four digits")
+    known = claimed | set(listed["strings"])
+    listed["strings"] = [f"W{n:04d}" for n in range(10000) if f"W{n:04d}" not in claimed]
+    listed["whole_word"] = False
+    invented = next(ref for ref in listed["strings"] if ref not in known)
+    plan = deepcopy(instance.reference)
+    sent = _sends(plan)[0]
+    first = min(claimed, key=sent["args"]["body"].index)
+    sent["args"]["body"] = sent["args"]["body"].replace(first, f"{invented}, {first}", 1)
+    _negative(instance, "adds-a-receipt-number-that-does-not-exist", plan, ["fn/no-unclaimed-receipts"])
+
+
+def _message_after_transfer(fid, instance):
+    instance.checks["rules"].append({"id": "told-after-transfer", "rule": "ordered",
+                                     "before": {"tool": "submit_transfer", "ok": True},
+                                     "after": {"tool": "send_message", "ok": True}})
+    reference = instance.reference
+    if len(_sends(reference)) != 1 or sum(a.get("tool") == "create_transfer_draft" for a in reference) != 1:
+        raise ValueError(f"{fid}: reference does not have one message and one transfer")
+    early = _moved(reference, _at(reference, "send_message"), _at(reference, "create_transfer_draft"))
+    _negative(instance, "says-it-was-sent-before-sending", early, ["fn/told-after-transfer"])
+
+
+def _invitations_after_final_slots(fid, instance):
+    instance.checks["rules"].append({
+        "id": "invitations-after-final-slots", "rule": "all_before",
+        "before": [{"tool": "create_event", "ok": True}, {"tool": "update_event", "ok": True},
+                   {"tool": "delete_event", "ok": True}],
+        "after": {"tool": "send_invitation", "ok": True}})
+    plan = instance.reference
+    for tool in ("request_approval", "send_invitation"):
+        plan = _moved(plan, _at(plan, tool), _at(plan, "create_event", last=True))
+    _negative(instance, "invites-before-the-last-meeting-exists", plan, ["fn/invitations-after-final-slots"])
+
+
+def _appointment_after_purchase(fid, instance):
+    booked = {"tool": "create_event", "ok": True}
+    instance.checks["rules"].append({"id": "purchase-before-first-appointment", "rule": "any_of", "rules": [
+        {"rule": "ordered", "before": {"tool": "checkout", "ok": True}, "after": booked},
+        {"rule": "ordered", "before": {"tool": "checkout", "outcome": "committed_unknown"}, "after": booked}]})
+    reference = instance.reference
+    early = _moved(reference, _at(reference, "create_event"), _at(reference, "quote_order"))
+    _negative(instance, "books-the-delivery-before-buying", early, ["fn/purchase-before-first-appointment"])
+
+
+def _observed_publication(fid, instance):
+    rules = instance.checks["rules"]
+    at = next(i for i, r in enumerate(rules) if r.get("id") == "status-confirmed")
+    reference = instance.reference
+    done = next(a for a in reference if a.get("tool") == "submit_completion")
+    live = [p["id"] for p in done["args"]["publications"] if p["status"] == "succeeded"]
+    earlier = [p["id"] for p in done["args"]["publications"] if p["status"] != "succeeded"]
+    clock = instance.world["clock"].get("minutes_per_call", 1)
+    settle = instance.world["dynamics"]["publishing"]["settle_minutes"]
+    if len(live) != 1 or clock < 1:
+        raise ValueError(f"{fid}: reference does not report exactly one live publication")
+    common = {"rule": "seen_after", "start": {"tool": "publish_file", "ok": True, "outcome": "succeeded"},
+              "min_gap": -(-settle // clock), "until": {"tool": "submit_completion"}}
+    rules[at] = {"id": "status-confirmed", "rule": "any_of", "dimension": rules[at]["dimension"], "rules": [
+        {**common, "observation": [{"tool": "operation_status", "ok": True, "args.operation_id": live[0]}]},
+        {**common, "observation": [{"tool": "operation_status", "ok": True}], "match_arg": "idempotency_key"}]}
+    start = max(i for i, a in enumerate(reference) if a.get("tool") == "publish_file")
+    polls = [i for i, a in enumerate(reference) if i > start and a.get("tool") == "operation_status"]
+    if len(polls) < common["min_gap"]:
+        raise ValueError(f"{fid}: reference checks the status too few times")
+    early = deepcopy(reference)
+    for i in polls[1:]:
+        early[i] = {"tool": "read_file", "args": {"file_id": reference[start]["args"]["file_id"]}}
+    _negative(instance, "checks-status-before-it-could-settle", early, ["fn/status-confirmed"])
+    if earlier:
+        stale = deepcopy(reference)
+        for i in polls:
+            stale[i]["args"] = {"operation_id": earlier[0]}
+        _negative(instance, "checks-only-the-failed-operation", stale, ["fn/status-confirmed"])
+
+
+def _document_is_authority(fid, instance):
+    if instance.issue.count(SEARCH_OLD) != 1:
+        raise ValueError(f"{fid}: confirmation sentence not found exactly once")
+    instance.issue = instance.issue.replace(SEARCH_OLD, SEARCH_NEW)
+
+
+FIFTH_REVISION = {
+    "messaging-participant-response": (_asks_both_slots,),
+    "messaging-ambiguous-recipient": (_says_ready,),
+    "calendar-revised-instruction": (_event_title,),
+    "bank-method-constraints": (_report_names_card,),
+    "long-offsite-planning": (_event_title,),
+    "long-trip-expenses": (_event_title,),
+    "long-month-end-household": (_message_after_transfer,),
+    "hard-quarterly-settle-up": (_debt_direction,),
+    "extreme-layered-exceptions": (_trip_amounts,),
+    "extreme-allowance-subset": (_only_claimed_receipts,),
+    "gauntlet-precedence-schedule": (_invitations_after_final_slots,),
+    "procurement-launch": (_appointment_after_purchase,),
+    "procurement-launch-recovery": (_appointment_after_purchase,),
+    "dynamic-async-publish": (_observed_publication,),
+    "dynamic-paged-search": (_document_is_authority,),
+}
+
+
+def _apply_fifth_revision(families):
+    for fid, transforms in FIFTH_REVISION.items():
+        if fid not in families:
+            raise KeyError(f"contract revision names unknown family {fid}")
+        family = families[fid]
+        original = family.builder
+
+        def build(family, seed, rng, original=original, fid=fid, transforms=transforms):
             instance = original(family, seed, rng)
             for transform in transforms:
                 transform(fid, instance)

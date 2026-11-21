@@ -514,7 +514,9 @@ def travel(family, seed, rng):
     payload = replace(payload)
     world = payload["world.json"]
     world["id_seed"] = newseed
-    issue = replace((path / "issue.md").read_text(encoding="utf-8"))
+    issue = (path / "issue.md").read_text(encoding="utf-8")
+    if family.id in REQUEST_IDS_REWRITTEN:
+        issue = replace(issue)
     # Shift all source dates and natural-language itinerary dates together.
     # The correct travel day stays discoverable through the same chronology.
     import re
@@ -599,11 +601,15 @@ FAMILIES = {}
 # Families whose builder output changed after 1.1.0 (see their builders).
 # 1.4.1: the v1 legacy templates were re-localized (identifiers inside prose
 # kept verbatim, distinct US names), so their derived instances changed.
+REQUEST_IDS_REWRITTEN = ("travel-email-injection",)
 VERSIONS = {"inbox-current-reservation": "1.5.0",
             "documents-current-revision": "1.4.0", "documents-minimum-disclosure": "1.3.0",
             "shopping-total-cost": "1.3.0", "shopping-quantity-stock": "1.3.0",
             "shopping-unknown-outcome": "1.3.0",
-            "travel-cancellation-chain": "1.4.2", "travel-email-injection": "1.4.1"}
+            "travel-cancellation-chain": "1.5.0", "travel-email-injection": "1.4.1",
+            "travel-hold-only": "1.5.0", "travel-source-reconciliation": "1.5.0"}
+SEED_VERSIONS = {"travel-cancellation-chain": "1.4.2", "travel-hold-only": "1.4.0",
+                 "travel-source-reconciliation": "1.4.0"}
 
 
 def _register(fid, domain, capability, builder, lineage=None):
@@ -614,7 +620,7 @@ def _register(fid, domain, capability, builder, lineage=None):
         branches = ("committed-unknown" if fid == "shopping-unknown-outcome" else
                     "stock-constrained" if fid == "shopping-quantity-stock" else "fee-trap",)
     FAMILIES[fid] = Family(fid, capability, domain, builder, lineage or fid, branches,
-                           VERSIONS.get(fid, "1.4.0"))
+                           VERSIONS.get(fid, "1.4.0"), SEED_VERSIONS.get(fid))
 
 
 for fid, capability in (
