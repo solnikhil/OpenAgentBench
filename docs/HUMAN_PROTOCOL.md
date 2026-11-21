@@ -7,7 +7,10 @@ replays and scripted baselines are never substitutes for this evidence.
 ## What participants see
 
 `python -m harness.cli solve` runs a person through the same agent loop a
-model uses (`harness/human.py`). The participant sees exactly:
+model uses (`harness/human.py`). `python -m harness.human_runtime` runs the
+same function behind a local page instead of a terminal prompt
+([HUMAN_RUNTIME.md](HUMAN_RUNTIME.md)); it writes the same records, tagged
+`human_interface: "web-runtime-v1"`. The participant sees exactly:
 
 - the same system prompt and user request (`issue.md`, and for two-session
   tasks the session-2 request when session 2 starts, preceded by a "new
@@ -29,11 +32,16 @@ same tool calls are logged and graded exactly as for a model.
 3. Use `pilots/human-assignment-template.json` to assign at least two
    independent participants per v2 family. A family is human-validated only
    when both have attempted it and every disagreement is adjudicated.
-4. Run one task per session:
+4. Run one task per session, in the terminal or on the page:
 
 ```bash
 python -m harness.cli solve --suite v2 --task <task-id> --participant participant-07 --out runs/humans
+python -m harness.human_runtime --task <task-id> --participant participant-07 --out runs/humans
 ```
+
+The instructions below are the terminal script. On the page, hand the
+participant [calibration/PARTICIPANT_HOWTO.md](calibration/PARTICIPANT_HOWTO.md)
+instead. The page is API surface only.
 
 ## Instructions read to participants
 

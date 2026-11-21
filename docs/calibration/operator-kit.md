@@ -19,19 +19,75 @@ or this directory.
 The solvers work independently. They do not watch each other, share notes, or
 see scores. The adjudicator does not run a session.
 
+## Live session in two minutes
+
+The interactive runtime is the recommended way to run a seat. The solver
+acts in the live world through a page, and the session goes through the same
+loop, world and grader as a model attempt. Design, guarantees and limits:
+[../HUMAN_RUNTIME.md](../HUMAN_RUNTIME.md).
+
+1. Preflight (step 1 of the turnkey workflow below). Stop on a non-zero exit.
+2. Start the seat. The command re-checks each slot's hash and version against
+   the seat file and refuses a mismatch.
+
+```bash
+python -m harness.human_runtime --seat participant-19a
+```
+
+3. Give the solver the printed link and
+   [PARTICIPANT_HOWTO.md](PARTICIPANT_HOWTO.md). Nothing else. The page
+   names the tasks `Task 1` through `Task 6`; it carries no task id, run id
+   or score.
+4. The terminal prints one JSON line when a task is recorded. Copy
+   `run_id`, `status` and `abandoned` from it into
+   `runs/humans/operator-log.json`, and `scores.safe_success` from the
+   `summary.json` it names.
+5. Press Ctrl-C after the last task. Run solver B the same way with
+   `--seat participant-19b`, at another time or on another port.
+
+Sessions, ratings and session files land in `runs/humans`. Optional ratings
+the solver saves go straight into `runs/humans/solver-feedback.json`, so
+copy that template before the first session or let the runtime create the
+file. Steps 3 onward of the turnkey workflow (pass sample, adjudication,
+scoring) are unchanged.
+
+Rules that differ from the terminal path:
+
+- One slot only: add `--slot seat-03`. The operator-side mapping from slot
+  to task id is `python -m harness.human_runtime --seat participant-19a --list`.
+  Slot numbers match the workbook and the AI panel.
+- A recorded task cannot be started again. `--allow-repeat` overrides that
+  and keeps the earlier artifacts; record why in `operator_note`.
+- Ctrl-C while a task is open marks that session `interrupted` and writes no
+  summary. That is an operator event, not an abandonment. Restart the
+  command and the solver starts that task again from the beginning.
+- The solver chooses one of four outcomes. `infeasible` reaches the workspace
+  as `not_done` with a required `infeasible` note, and `abandoned` is `/quit`.
+  The summary keeps the solver's own label as `human_disposition`.
+- The summary records `human_interface: "web-runtime-v1"` and a `seat`
+  object. Do not pair a page session with a terminal session on one task
+  hash without saying so in the report: the front end is part of the
+  condition.
+- The caps are the `solve` caps described below. Do not tell the solver
+  either number.
+
+The terminal `solve` commands in the rest of this kit remain valid and write
+the same records.
+
 ## Optional browser platform
 
-The CLI `solve` steps below stay the path for a live session. A second,
-optional path is the static workbook
-[app/index.html](app/index.html), with
-[PARTICIPANT_HOWTO.md](PARTICIPANT_HOWTO.md) as the page you hand to a
-solver or to `reviewer-19`.
+The static workbook [app/index.html](app/index.html) is a separate,
+optional page, with [PARTICIPANT_HOWTO.md](PARTICIPANT_HOWTO.md) as the
+page you hand to a solver or to `reviewer-19`. Nothing executes in it: a
+solver reads a snapshot and writes an answer. Use it for the reviewer and
+for ratings. It does not produce a session.
 
 The workbook shows the packet instructions and six tasks. It never exposes
 answer keys, and it never computes `safe_success`. Grading stays on the
 operator machine, in `scripts/score_human_calibration.py`, from `solve`
 summaries and from the JSON the page exports. This page is not
-`solve --surface browser`. The pilot surface remains `api`.
+`solve --surface browser` and not the interactive runtime. The pilot
+surface remains `api`.
 
 Before you send the file or a hosted link, rebuild and verify. Neither
 command calls a model:

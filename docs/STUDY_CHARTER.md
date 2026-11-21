@@ -226,7 +226,10 @@ interface are not substitutes. `solve` hardcodes `max_steps=400` and
 `timeout=3600` (`harness/human.py`). Those caps are not CLI flags. The summary
 sets `validation_only: true` and `human_calibration: true`, so `report` keeps
 the session out of model cohorts. The session file records
-`condition.surface` and `condition.framing`.
+`condition.surface` and `condition.framing`. `python -m harness.human_runtime`
+is a page in front of that same `solve` function
+([HUMAN_RUNTIME.md](HUMAN_RUNTIME.md)): its sessions are `solve` sessions,
+under the same caps, marked `human_interface: "web-runtime-v1"`.
 
 API (`--surface api`) and browser (`--surface browser`) are separate
 conditions. An API solve does not validate the browser surface, and a browser

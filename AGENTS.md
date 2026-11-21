@@ -43,3 +43,10 @@ variables; artifacts must never contain them. Human calibration evidence must
 come from people actually solving tasks with `solve`; never substitute agent
 runs. Web pages, the clock, events and memory are fixture-only simulations.
 
+`python -m harness.human_runtime` (docs/HUMAN_RUNTIME.md) is a local page in
+front of `harness.human.solve`. Keep it a front end: no second loop, world or
+grader. Build every browser response from `Session.view()` only, and never
+send a task id, run id or score to the page. After changing it, run
+`python -m unittest tests.test_human_runtime -v`; scripted runs of that page
+are tests, not human evidence, and must not be written to `runs/humans`.
+
