@@ -37,7 +37,7 @@ from harness.generation.families_gauntlet import (
     rule, step, world_currency, world_usd,
 )
 
-HORIZON_VERSION = "1.0.0"
+HORIZON_VERSION = "1.0.1"
 HORIZON_IDS = ("horizon-standing-rule", "horizon-drifting-queue", "horizon-midway-hold",
                "horizon-session-carry")
 VENDORS = ["Alder Freight", "Birch Analytics", "Cobalt Print Works", "Dune Facilities", "Ember Catering",
@@ -105,6 +105,11 @@ def _listed(refs, empty):
     return ", ".join(refs) or empty
 
 
+def _turn(family, options, pair):
+    order = random.Random(f"{family.id}:{family.construction_version}:order").sample(options, len(options))
+    return order[pair % len(options)]
+
+
 SIZES = ((3, 3, 3), (2, 4, 3), (3, 2, 4), (4, 2, 3))
 INVOICE = re.compile(r"Invoice (INV-\d+) from (.+?): USD (\d+)\. Cost code (CC-\d+)\. Due (\d{4}-\d\d-\d\d)\.")
 
@@ -146,7 +151,7 @@ def standing_rule(family, seed, rng):
     pair = seed // 2
     rng = random.Random(f"{family.id}:{family.construction_version}:pair:{pair}")
     kind = ("ceiling", "frozen-code")[pair % 2]
-    sizes = rng.choice(SIZES)
+    sizes = _turn(family, SIZES, pair)
     names = rng.sample(VENDORS, 9)
     amounts = rng.sample(range(180, 760, 5), 9)
     bite = rng.randrange(sizes[0] + sizes[1] - 1, 8)
@@ -359,7 +364,7 @@ def drifting_queue(family, seed, rng):
     foreign = rng.randrange(8)
     tickets[foreign]["owner"] = colleague
     own = [n for n in range(8) if n != foreign]
-    first = rng.choice((1, 2))
+    first = _turn(family, (1, 2), pair)
     second = first + 2
     moved, repriced = rng.sample(own[second:], 2)
     pending = rng.choice([n for n in own[first:] if n not in (moved, repriced)])
@@ -545,11 +550,11 @@ def midway_hold(family, seed, rng):
     w["tool_profile"] = "core-usd-v1"
     manager = w["contacts"][0]
     today = date.fromisoformat(day)
-    size = 12 + rng.randrange(3)
+    size = _turn(family, (12, 13, 14), pair)
     names = rng.sample(MATTERS, 5)
     matters = [(f"M-{n}", name) for n, name in zip(rng.sample(range(100, 999), 5), names)]
     target, bystander = matters[0], matters[4]
-    early = rng.choice((1, 2))
+    early = _turn(family, (1, 2), pair)
     later = sorted(rng.sample(range(5, size - 1), 3))
     while later[1] - later[0] < 2 or later[2] - later[1] < 2:
         later = sorted(rng.sample(range(5, size - 1), 3))

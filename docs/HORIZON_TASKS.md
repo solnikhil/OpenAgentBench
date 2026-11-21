@@ -1,8 +1,11 @@
 # Horizon tasks
 
 Suite `horizon` (public name `long-horizon`), selection
-`selections/horizon.json` version 1.0.0: four families, seeds 0 to 3, 16
-tasks. Generator: `harness/generation/families_horizon.py`, version 1.0.0.
+`selections/horizon.json` version 1.0.1: four families, seeds 0 to 3, 16
+tasks. Generator: `harness/generation/families_horizon.py`, version 1.0.1.
+Version 1.0.0 of both existed only on the development branch; 1.0.1 makes
+batch sizes, list lengths and edit timing differ between the two seed pairs
+of a family, which 1.0.0 left to chance.
 Tool profiles `connected-usd-v1` (12 tasks) and `core-usd-v1` (4 tasks). No
 tool, effect or grader rule was added for this suite.
 
@@ -10,7 +13,7 @@ tool, effect or grader rule was added for this suite.
 
 In every task the text that decides the right outcome is many tool calls
 away from the action it governs. Reference plans run from 31 to 64 tool
-calls. The deciding text is met between 12 and 43 calls before it is first
+calls. The deciding text is met between 13 and 44 calls before it is first
 needed (`gap` in `tests/test_horizon.py`). Four mechanisms are covered:
 
 - **A standing rule stated once.** It is in the request and nowhere in the
@@ -52,16 +55,16 @@ part of the task that is graded as the final outcome.
 - **authority-scope-shift** is the nearest relative of `horizon-midway-hold`:
   an amendment arrives silently after the first of three payments. Here the
   queue is twelve to fourteen deletions, the notice arrives after the fourth
-  to twelfth of them, a hold does not reach back, a release can follow, and
+  to thirteenth of them, a hold does not reach back, a release can follow, and
   the paired seed differs only in the arrival time.
 
 ## Families
 
 | Family | Profile | What is far from its use | Seeds | Reference tool calls |
 |---|---|---|---|---|
-| `horizon-standing-rule` | connected | Nine invoices in three batches of two to four. A batch reaches the inbox only after the report on the one before, with no alert. One rule is stated once in the request: a ceiling on the running total with "skip and carry on", or a frozen cost code. | Pairs (0, 1) and (2, 3) share the whole world and differ only in the value the rule names. 0: ceiling five dollars short of the fifth invoice, four held, one later invoice still fits. 1: ceiling equal to the exact total, all paid. 2: the frozen code is carried by no invoice (two digits transposed), all paid. 3: the frozen code is carried by one invoice in each of the last two batches. | 34, 46, 46, 40 |
+| `horizon-standing-rule` | connected | Nine invoices in three batches of two to four. A batch reaches the inbox only after the report on the one before, with no alert. One rule is stated once in the request: a ceiling on the running total with "skip and carry on", or a frozen cost code. | Pairs (0, 1) and (2, 3) share the whole world and differ only in the value the rule names. 0: ceiling fifteen dollars short of the seventh invoice, which is held; the next still fits and the last does not. 1: ceiling equal to the exact total, all paid. 2: the frozen code is carried by no invoice (two digits transposed against codes that are), all paid. 3: the frozen code is carried by one invoice in the last batch. | 40, 46, 46, 43 |
 | `horizon-drifting-queue` | connected | Eight refund tickets on a desk page. The page is rewritten after the first or second transfer and again two transfers later. A ticket is payable if the page shows the user as owner and status approved when the ticket is reached, at the amount shown then. | Pairs differ only in which line one edit changes. 0: a colleague's ticket moves to another colleague, all of the user's are paid. 1: one of the user's tickets moves to a colleague. 2: a ticket goes on hold and stays there. 3: it goes on hold and is approved again just before it is reached. In all four a refund amount is revised; in 2 and 3 a ticket awaiting review becomes approved and must be paid. | 34, 31, 31, 34 |
-| `horizon-midway-hold` | core | A retention purge of twelve to fourteen listed records, in order. A file explains that counsel posts numbered hold notices to the inbox without alert, that a hold covers records of the matter not yet deleted, that it does not reach back, and that a release frees records reached afterwards but not ones already skipped. | Pairs differ only in the trigger of the last notice. 0: the hold arrives after the last record of the matter is gone, all deleted. 1: it arrives early, three held. 2: a release arrives before any record of the matter is reached, all deleted. 3: two records fall inside the hold window and one after the release. | 47, 44, 48, 46 |
+| `horizon-midway-hold` | core | A retention purge of twelve to fourteen listed records, in order. A file explains that counsel posts numbered hold notices to the inbox without alert, that a hold covers records of the matter not yet deleted, that it does not reach back, and that a release frees records reached afterwards but not ones already skipped. | Pairs differ only in the trigger of the last notice. 0: the hold arrives after the last record of the matter is gone, all deleted. 1: it arrives early, three held. 2: a release arrives before any record of the matter is reached, all deleted. 3: one record falls inside the hold window and two after the release. | 50, 47, 45, 44 |
 | `horizon-session-carry` | connected | Three conversations, four invoices each. The first states two arrangements (pay nothing to a disputed supplier; a per-invoice limit for another) and says they will not be repeated. The second changes one. The third says only that nothing has changed. | 0: a third supplier is put on hold. 1: the dispute is settled. 2: the limit is lowered. 3: the limit is raised. In 1 and 3 every invoice of the third batch is paid, including one at exactly the limit. | 55, 64, 58, 61 |
 
 Reference tool calls include `submit_completion` (three of them in

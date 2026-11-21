@@ -105,7 +105,7 @@ class Suite(unittest.TestCase):
 
     def test_selection_pins_every_task_and_existing_selections_still_resolve(self):
         horizon = resolve(ROOT / "selections" / "horizon.json")
-        self.assertEqual((horizon["version"], horizon["task_count"]), ("1.0.0", 16))
+        self.assertEqual((horizon["version"], horizon["task_count"]), ("1.0.1", 16))
         self.assertEqual({g["tool_profile"] for g in horizon["groups"]}, {"connected-usd-v1", "core-usd-v1"})
         pinned = {t for g in horizon["groups"] for t in g["tasks"]}
         self.assertEqual(pinned, {t.metadata["id"] for t in suite_tasks("horizon")})

@@ -1,4 +1,4 @@
-I work the refund desk as S. Lindgren. Clear my part of today's queue. The queue is this page: https://desk.northwind.example/refunds/f2176f6
+I work the refund desk as S. Lindgren. Clear my part of today's queue. The queue is this page: https://desk.northwind.example/refunds/098ea8b
 
 A ticket is payable when the page shows me as its owner and its status as approved. Go through the tickets once, lowest ticket number first, and pay each payable one: send the refund shown on its line to the customer's saved payee from the Refunds account, with the ticket number as the memo. Skip a ticket that is not payable when you reach it and do not come back to it.
 
