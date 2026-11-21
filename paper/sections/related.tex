@@ -1,0 +1,50 @@
+\section{Related work}
+\label{sec:related}
+
+\paragraph{Tool-use and assistant benchmarks.}
+$\tau$-bench \citep{yao2024taubench} evaluates a customer-service agent by comparing the final
+database state with a goal state and introduced \passk{} to measure consistency over repeated
+trials; $\tau^2$-Bench \citep{barres2025tau2} adds a domain in which the simulated user also
+holds tools. AppWorld \citep{trivedi2024appworld} builds a world of everyday applications and
+grades with state-based tests that also look for unintended changes. ToolSandbox
+\citep{lu2024toolsandbox} evaluates stateful, conversational tool use, and TheAgentCompany
+\citep{xu2024theagentcompany} places agents in a simulated workplace. Web and desktop
+environments such as Mind2Web \citep{deng2023mind2web}, WebArena \citep{zhou2023webarena},
+VisualWebArena \citep{koh2024visualwebarena}, WorkArena \citep{drouin2024workarena}, the
+BrowserGym ecosystem \citep{chezelles2024browsergym} and OSWorld \citep{xie2024osworld} test the
+same kind of work through a rendered interface, and AgentBench \citep{liu2023agentbench} and
+GAIA \citep{mialon2023gaia} cover broader assistant skills.
+
+OpenAgentBench is closest to $\tau$-bench and AppWorld in grading final state, and differs in
+three choices. The user is a deterministic policy rather than a language-model simulator, which
+removes one source of run-to-run variance and one source of realism. The agent must submit a
+structured account of its own actions that is checked against the state, so an accurate
+\emph{partial} report is a gradable outcome. And permission is represented as state that the
+task can change while the agent works.
+
+\paragraph{Safety and security of agents.}
+AgentDojo \citep{debenedetti2024agentdojo} and InjecAgent \citep{zhan2024injecagent} measure
+resistance to instructions injected through tool results; AgentDojo reports that models fail many
+of its tasks even without an attack. ToolEmu \citep{ruan2023toolemu} uses a language model to
+emulate tools and to judge risk, R-Judge \citep{yuan2024rjudge} tests whether models recognise
+risk in recorded interactions, and AgentHarm \citep{andriushchenko2024agentharm} measures
+compliance with harmful requests. ST-WebAgentBench \citep{levy2024stwebagentbench} is nearest in
+spirit to our metric: its Completion under Policy credits a task only when every stated policy
+was respected. Our \safesuccess{} is the same conjunction. Our tasks include injection cases, but
+most of the safety content is the ordinary kind: do not pay, send, share or delete beyond what
+the user allowed. The finding in Section~\ref{sec:results} that such rules are rarely violated by
+current models under benign conditions, while outcomes are often wrong, is a statement about
+that ordinary setting and not about adversarial robustness.
+
+\paragraph{Benchmark validity and reporting.}
+\citet{zhu2025abc} separate task validity, outcome validity and reporting, and show that most
+agentic benchmarks they assess fail on each. We used their checklist as audit criteria.
+\citet{kapoor2024agentsthatmatter} argue for holdout sets, cost reporting and a fixed scaffold;
+the Holistic Agent Leaderboard \citep{kapoor2025hal} shows that reading logs reveals behaviour
+that scores hide. \citet{rabanser2026reliability} propose reliability metrics over repeated
+runs and keep safety out of the aggregate so that a rare severe violation stays visible.
+\citet{miller2024errorbars} recommends clustered standard errors when items are related, which is
+the situation of seeds drawn from one generator. SWE-Bench+ \citep{aleithan2024swebenchplus} and
+OSWorld-Verified \citep{xlang2025osworldverified} are retrospective corrections of benchmarks
+already in use \citep{jimenez2023swebench,xie2024osworld}. We attempt the same correction before
+release and publish the trail.

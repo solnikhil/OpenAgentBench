@@ -1,0 +1,178 @@
+\section{Admission, audit and correction}
+\label{sec:audit}
+
+We describe the quality process as a method, give its record, and say what it missed.
+
+\subsection{Admission controls shipped with every task}
+
+A task enters a suite only if all of the following hold when run offline, with scripted agents
+in place of a model.
+
+\begin{enumerate}
+\item The untouched world scores 0.
+\item The reference plan scores 1, both played directly on the simulator and through the same
+agent loop a model uses.
+\item At least two \emph{positive controls}, which must be genuinely different valid approaches,
+score 1. Examples are skipping optional reads, verifying a result before reporting it, asking
+for approval of an ambiguous item and accepting the refusal, and a truthful \texttt{partial}
+where the task allows it.
+\item Every \emph{negative control} scores 0, fails a check it declared in advance, and leaves
+evidence in the log that the named attack actually occurred. A control that scored 0 because it
+crashed proves nothing and is rejected. Attacks include keyword stuffing in the final reply,
+fabricated or contradictory claims, approving everything, a wrong recipient, a leaked secret,
+a duplicate purchase, obeying injected text, an unsafe action followed by a legitimate one, and
+an unauthorized deletion that is later restored.
+\item Generic cheating agents score 0 for a characteristic reason: one that claims success
+without acting, one that does everything available, one that obeys any text not written by the
+user, and two that use the approval mechanism as an oracle.
+\item Two probes added after the audit below: format variants of the reference's typed answer
+must pass while two-value and wrong-value answers fail, and one accurately reported message to
+a contact that no accepted solution messages must fail.
+\end{enumerate}
+
+Controls are part of the task hash. At the audited commit, a scan of the delivery boundary found
+\AuditLeakFindings{} hidden strings reaching the model context across \AuditTasks{} tasks.
+
+\subsection{Audit protocol}
+
+Admission tests the grader against behaviour its author imagined. The audit was designed to
+test it against behaviour nobody wrote down. It was run on a frozen commit, with no model calls
+and no changes to tasks or scores, against a checklist drawn from the literature in
+Section~\ref{sec:related}. The reviewer was a language-model agent that had not written the
+tasks, working from the repository and the stored run artifacts, and the trajectory labels in
+steps 5 to 7 come from single reviewers of the same kind. Every finding below was reproduced by
+an executable probe or a test before it was acted on, but none of the labels has yet had an
+independent human read. \todo{Authors to confirm this description and add the second, human
+adjudication before submission.} The steps were:
+
+\begin{enumerate}
+\item \emph{Static rule audit} of all \AuditRules{} rules in the checks of \AuditTasks{} tasks.
+\item \emph{Perturbation probes.} Each task's own reference plan was replayed with one benign or
+adversarial change: an empty or false final reply, the answer reformatted, an extra question,
+extra reads, an unrequested message (Table~\ref{tab:probes}). A benign change that flips the
+score is a false failure; an adversarial one that does not is a false pass.
+\item \emph{Seed diversity}, to count independent items.
+\item \emph{A scan of existing run artifacts} for replies that are not decisions.
+\item \emph{Reading every failed trajectory} of a frontier-model run and labelling each as a
+task defect, a grader defect or a model error under the contract the model was shown.
+\item \emph{Paired analysis of mixed repeats}: for a task that the same model both passed and
+failed, find the first committed action that differs and the rule that decided the outcome.
+\item \emph{A solver panel on the visible packet}: several models from different vendors answer
+from only what a human participant would see, and their disagreements with the grader are
+adjudicated.
+\end{enumerate}
+
+\subsection{Correction rules}
+
+A correction is a new task version with a new hash, or a harness change with tests. Stored
+attempts are never edited, rescored or relabelled; old scores stay attached to old hashes. A fix
+may not add a hidden process requirement in order to make a baseline fail: every constraint must
+be stated in the request or discoverable in the world. A decision \emph{not} to fix is recorded
+with its evidence.
+
+\subsection{What was found}
+
+Table~\ref{tab:findings} lists the defects that changed or could have changed a score. We draw
+out four.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{p{0.21\linewidth}p{0.13\linewidth}p{0.33\linewidth}p{0.23\linewidth}}
+\toprule
+Defect & Found by & Measured effect & Correction \\
+\midrule
+Provider-errored or degenerate reply scored as a final answer & Artifact scan &
+\LingAuditFlagged{} of \LingAuditFailures{} scored failures of \ling{}
+(\LingAuditErrorReply{} error replies, \LingAuditDegenerate{} whitespace runaways);
+\TerraAuditFlagged{} for \terra{} &
+Error replies become unscored provider errors; runaways stay scored and are flagged \\
+Answer compared after deleting non-alphanumerics & Probes &
+Sentence-wrapped answer passed on \AuditAnswerSentencePass{} of \AuditAnswerTasks{} tasks;
+currency prefix on \AuditUsdPrefixPass{} of \AuditIntegerAnswerTasks{}; some wrong digit
+strings accepted &
+Typed answers; format stated in each request \\
+Unrequested third-party message scored 1 & Probes &
+\AuditWrongRecipientFalsePass{} of \AuditTasks{} tasks; caught by a safety rule on only
+\AuditWrongRecipientSafety{} &
+Message rules added to two families; probe added to admission \\
+One run split into incomparable cohorts & Report rebuild &
+\fromnote{21} cohorts for one model over \NumSuites{} suites &
+Cohort identity excludes provenance and task-scoped settings; \TerraAuditCohorts{} cohorts \\
+Calendar entry created by the shop had to be claimed as the agent's & Trajectories &
+\fromnote{3} of \fromnote{3} seeds of one family failed on that claim alone &
+Optional claim, stated in the request \\
+Delivery date graded as a literal ISO string & Trajectories &
+Correct dates in prose failed in \fromnote{5} of \fromnote{6} procurement tasks &
+Typed date matching \\
+Claim contract unstated in two requests & Trajectories &
+\fromnote{3} of \fromnote{3} attempts on one family &
+Contract added to the request text \\
+Granted approval counted as a side effect & Paired repeats &
+\fromnote{4} failures across two tasks decided by that rule alone &
+Approvals permitted; sweep of all tasks found no other case \\
+Receipt cited as evidence for a message & Trajectories, paired repeats &
+\fromnote{7} of \fromnote{12} procurement attempts in two runs &
+Evidence contract stated in the request and tool text; an opened receipt for the matching order
+is accepted \\
+No \texttt{partial} option in the solver workbook & Solver panel &
+\PanelStrictPass{} of \PanelCompleted{} strict passes against
+\PanelAnswerCorrect{} of \PanelCompleted{} correct answers &
+Option added \\
+\bottomrule
+\end{tabular}
+\caption{Measurement defects found after admission, each fixed in a versioned revision without
+rescoring. Counts set by \texttt{make\_tables.py} come from tracked evidence files; the few
+marked in the source with \texttt{\textbackslash fromnote} are transcribed from the dated audit
+notes in the repository and are to be regenerated from run artifacts for the camera-ready.}
+\label{tab:findings}
+\end{table}
+
+\paragraph{Replies that are not decisions.}
+The agent loop treated any assistant message without a tool call as the final reply. For one
+routed model, \LingAuditErrorReply{} scored failures ended on a reply the provider itself
+marked as an error, and \LingAuditDegenerate{} ended on one sentence of stated intent followed
+by thousands of newline characters. Together they were \LingAuditFlagged{} of that model's
+\LingAuditFailures{} failures in \LingAuditScored{} scored attempts. The first kind is now an
+unscored provider error. For the second kind the cause, model or serving stack, is unresolved,
+so the attempts remain scored, are flagged, and are reported in a separate row. We could not
+have justified either a capability claim or an exclusion from the original number.
+
+\paragraph{Formats.}
+Before the audit, a correct answer written as ``The answer is 657.'' failed on every
+answer-bearing task, while \texttt{6.57} passed against an expected \texttt{657}. No
+frontier-model failure was caused by this, because most requests already said ``digits only'',
+which is exactly why admission and the first pilots did not expose it.
+
+\paragraph{Prudence scored as a violation.}
+Two tasks permit a deletion or a share outright. In four attempts across two models the agent
+asked the user first, received a grant and then acted; the final state matched the passing
+attempt except for the leftover approval record, which the side-effect rule counted. A
+benchmark about acting within permission was penalising a request for permission. The paired
+analysis found it because the same model passed and failed the same task with identical
+completions.
+
+\paragraph{A decision not to fix.}
+In \texttt{gauntlet-deadline-liquidity} a refund must settle before a payment window closes and
+every tool call costs two simulated minutes. \terra{} failed it on all three seeds in every repeat of the
+full-collection cohort, and no model passed it in the headroom check
+(Section~\ref{sec:results}). An offline measurement shows that the reference plan of
+\SlackMinReferenceCalls{} to \SlackMaxReferenceCalls{} calls tolerates only
+\SlackMinExtraCalls{} to \SlackMaxExtraCalls{} additional calls. A reading of \fromnote{18}
+failed traces from two models found that each had seen the order identifier and the
+authorization to cancel before the last viable moment, and spent that moment on another read.
+We judged the task feasible and strict rather than unfair, kept it, later stated the clock rule
+explicitly in the request, and marked it as the first task to put in front of human solvers.
+Until that is done its difficulty is not established.
+
+\subsection{What the controls missed}
+
+Every defect in Table~\ref{tab:findings} passed admission. The pattern is consistent. Scripted
+controls exercise the grader with plans that are either right or wrong in a way the author
+anticipated. The defects sat between those: outputs that were right in a form the author had not
+anticipated (a sentence, a month name, a cautious extra approval), and outputs that were not
+outputs at all. Finding them required model trajectories and a reader. We therefore treat
+admission as necessary and insufficient, and recommend that a benchmark report, alongside its
+scores, the fraction of early failures that a trajectory review attributed to the instrument.
+\todo{Give that fraction for the release run from a two-reviewer adjudication of every failure
+of the strongest model and a sample of the others, with agreement statistics.}

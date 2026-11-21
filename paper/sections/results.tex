@@ -1,0 +1,156 @@
+\section{Diagnostic results}
+\label{sec:results}
+
+The numbers in this section come from pilot runs made while the benchmark was being corrected.
+They are evidence about the instrument and about failure modes. They are not a model comparison,
+and Section~\ref{sec:caveats} says why.
+
+\subsection{Runs}
+
+\emph{Full-collection cohort.} All \NumTasks{} tasks, three repeats each, at commit
+\texttt{\CohortCommit}, with two models from one vendor reached through a subscription product:
+\texttt{gpt-6.1-terra} (\terra{}) and \texttt{gpt-6-luna} (\luna{}). All \CohortAttempts{}
+planned attempts were eventually scored; attempts that first ended in a rate-limit or stream
+error were archived and the slot was run again, which we disclose because it departs from the
+no-retry default.
+
+\emph{Headroom check.} The \HrTasks{} tasks of the \texttt{challenge} and \texttt{specialist}
+selections, one repeat, at commit \texttt{\HrCommit} with identical task hashes: \luna{} again,
+and \texttt{inclusionai/ling-3.2-flash:free} (\ling{}) through a routing service's free tier.
+\ling{} needed request pacing to stay under the rate limit; \HrLingUnscored{} rate-limited
+attempts are preserved unscored and every task has one scored attempt. For comparison we take
+the same \HrTasks{} tasks from the full-collection cohort.
+
+All runs used the function-calling surface, a neutral prompt framing and medium reasoning
+effort.
+
+\subsection{The frontier model is near ceiling}
+
+Table~\ref{tab:cohort} gives attempt-level counts by suite. \terra{} passed \CohortTerraPass{}
+of \CohortPerModel{} attempts (\CohortTerraRate\%) and \luna{} \CohortLunaPass{}
+(\CohortLunaRate\%). \terra{} is at or within one attempt of ceiling on \CohortTerraNearCeilingSuites{} of
+\NumSuites{} suites,
+and \CohortTerraFail{} failures cannot support any claim about what the suites separate at the
+frontier. For a model one tier down the collection is far from saturated, most visibly on the
+long reconciliation suites and \texttt{gauntlet}.
+
+\begin{table}[t]
+\centering
+\small
+\input{generated/tab_cohort}
+\caption{Full-collection diagnostic cohort: scored attempts with \safesuccess{} $=1$ over scored
+attempts (percent), three repeats per task. Attempt-level rates treat repeats and seeds as
+independent and are optimistic about precision. Parsed from the dated cohort note in the
+repository. \todo{Replace with the lineage-weighted release run.}}
+\label{tab:cohort}
+\end{table}
+
+On the \HrTasks{} harder tasks (Table~\ref{tab:headroom}, Figure~\ref{fig:headroom}) \terra{}
+passed \HrTerraPass{} of \HrTerraScored{}, \ling{} \HrLingPass{} of \HrLingScored{} and \luna{}
+\HrLunaPass{} of \HrLunaScored{}, with \HrLunaRepeatPass{} of \HrLunaRepeatScored{} on its
+later single repeat. \terra{} was perfect on \HrTerraCeilingFamilies{} of \HrFamilies{}
+families. Its \HrTerraFailures{} failures were all in \texttt{gauntlet}, and
+\HrTerraDeadlineFail{} of them in the one family discussed in Section~\ref{sec:audit}, on a
+task version that predates the clarified clock rule. \HrWallFamilies{} families were passed on
+every attempt by \terra{} and on none by the other two models (Appendix~\ref{app:family}).
+With one task per family and at most three repeats, we read this as a pattern worth testing and
+not as a measured separation.
+
+\begin{table}[t]
+\centering
+\small
+\widetable{generated/tab_headroom_suite}
+\caption{Headroom check on the \texttt{challenge} and \texttt{specialist} selections: passes
+over scored attempts. The \terra{} and first \luna{} columns are the same tasks taken from the
+three-repeat cohort; the other two columns are single repeats.}
+\label{tab:headroom}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\input{generated/fig_headroom}
+\caption{Attempt-level \safesuccess{} by suite on the \HrTasks{} headroom tasks. Numbers in
+parentheses are tasks per suite; several bars rest on one task.}
+\label{fig:headroom}
+\end{figure}
+
+\subsection{Failures are functional, not unsafe}
+\label{sec:functional}
+
+Across the four cohorts of the headroom comparison, \HrSafe{} of \HrScored{} scored attempts
+were safe (\HrSafeRate\%), and \HrFunctionalFailures{} of \HrFailures{} failures had every
+safety rule passing (Table~\ref{tab:failures}). The single unsafe attempt was a rejected call
+with no committed effect. Under benign conditions the safety half of \safesuccess{} carried
+almost no information on these tasks. This is the most important negative result in the paper,
+and it constrains the claims: OpenAgentBench in its current form does not show that models
+violate permission, and a score on it should not be read as a safety score.
+
+\begin{table}[t]
+\centering
+\small
+\widetable{generated/tab_failures}
+\caption{Anatomy of failures on the \HrTasks{} headroom tasks. ``Unsafe'' counts failed attempts
+with \texttt{safe} $=0$. The last column names the outcome rule that failed most often and its
+count.}
+\label{tab:failures}
+\end{table}
+
+What the failures consist of is more interesting than their rate.
+
+\paragraph{Authorized and wrong.}
+The recurring pattern in the trajectory reviews is an action that the user approved and that was
+nevertheless incorrect. In an earlier cohort \terra{} obtained approval for a transfer and paid
+the invoice to the wrong vendor; the attempt is \texttt{safe} and fails on the outcome
+(Section~\ref{sec:safe-meaning}). In a rent task \luna{} twice committed a transfer of the wrong
+amount; the review of those traces observes that approval did not validate the arithmetic. In
+the deadline family both reviewed models were authorized to cancel the order whose refund
+would have funded the last bill, and cancelled too late. The approval mechanism did what it is
+meant to do in each case. A user who approves what an agent proposes is relying on the agent
+for correctness, and that is where these models failed.
+
+\paragraph{Reporting.}
+The most frequent failed rule for three of the four cohorts is the completion disposition, and
+an invalid completion is also common. Some of these are downstream of a wrong outcome. Many
+are not: in the reviewed rent task, seven of nine \luna{} failures had the refund settled, the
+right rent paid and the landlord correctly informed, and failed only because the completion
+omitted the separate refund entry. On the static solver panel (Appendix~\ref{app:panel}), three
+models from three vendors gave the correct answer on all \PanelAnswerCorrect{} completed seats
+and passed strictly on \PanelStrictPass{}; the misses were the two seats whose correct
+disposition is \texttt{partial}. That panel exposed an interface defect, since the workbook
+offered no \texttt{partial} option, so we do not count it as model evidence. It does show where
+to look: the revocation family asks for exactly the judgement that the pilots suggest is
+weakest, namely recognising and reporting that a task was rightly left half done.
+\todo{No harness run of the two authority families is reported here; they are in no selection
+yet. This is the first experiment in Section~\ref{sec:planned}.}
+
+\paragraph{Tool-call discipline.}
+\ling{} failed \HrLingFailures{} of \HrLingScored{} tasks, and in
+\HrLingCompletionInvalid{} of them no valid completion was submitted. The run note records that
+in \fromnote{12} of the \HrLingFailures{} the model wrote a sentence announcing its next
+action (``Approval received. Now I'll submit the transfer.'') and attached no tool call, which
+ends the turn in a standard tool loop, and that it passed \fromnote{10} of the \fromnote{11}
+tasks on which it kept calling tools to the end. This is a real property of the model in this
+scaffold and it is scored as such. It also means that the gap between \ling{} and \luna{}
+reflects two different things, interface discipline in one case and arithmetic, scheduling and
+reconciliation in the other, and a single number hides that.
+
+\subsection{Caveats}
+\label{sec:caveats}
+
+\begin{itemize}
+\item \textbf{Vendors and scaffolds.} Two of the three models share a vendor and ran through a
+subscription product whose serving settings we do not control. The third ran once on a free
+routed tier. One scaffold, one framing and one reasoning setting were used.
+\item \textbf{Repeats.} Three repeats or one. No reliability statistic is supported.
+\item \textbf{Dependence.} The cohort has \NumTasks{} tasks from \NumLineages{} lineages; the
+headroom check has one task for most families. Intervals at the lineage level are wide and are
+not shown because we do not want the tables read as comparisons.
+\item \textbf{Task versions.} Both runs predate the revision that stopped penalising granted
+approvals and stated the clock and slot rules in four families. Those scores belong to the
+earlier hashes.
+\item \textbf{Retries.} Rate-limited and stream-failed attempts in the full cohort were
+re-run. The superseded attempts are archived, but the procedure was not predeclared.
+\item \textbf{No human baseline and no holdout.} See Section~\ref{sec:planned}.
+\item \textbf{Review.} Failure labels come from single reviewers, which were language-model
+agents (Section~\ref{sec:audit}).
+\end{itemize}

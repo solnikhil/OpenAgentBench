@@ -1,0 +1,79 @@
+\section{Inventory and selections}
+\label{app:inventory}
+
+Table~\ref{tab:selections} lists the committed selections. Each pins the manifest digest of
+every suite it draws from and the hash of every task.
+
+\begin{table}[h]
+\centering
+\small
+\input{generated/tab_selections}
+\caption{Committed selections. All declare one repeat; a release run will declare its own.}
+\label{tab:selections}
+\end{table}
+
+\section{Perturbation probes}
+\label{app:probes}
+
+Table~\ref{tab:probes} gives the probe results at the audited commit, before the corrections of
+Section~\ref{sec:audit}. The two prose probes show how little the grade depends on the free-text
+reply: replacing it with an empty or a false statement changed the score on
+$\AuditTasks{} - \AuditProseIgnored{}$ tasks only, which is intended, since claims are graded
+through the structured completion, and is also a stated limitation.
+
+\begin{table}[h]
+\centering
+\small
+\input{generated/tab_probes}
+\caption{Each row replays every applicable task's reference plan with one change, at the
+audited commit (\AuditTasks{} tasks). ``Scored 1'' is the number of tasks on which the perturbed
+plan still received \safesuccess{} $=1$.}
+\label{tab:probes}
+\end{table}
+
+\section{Per-family headroom}
+\label{app:family}
+
+\begin{table}[h]
+\centering
+\small
+\widetable{generated/tab_headroom_family}
+\caption{Passes over scored attempts for each family in the headroom check, ordered by the
+\terra{} rate and then by the other cohorts. Most families contribute one task.}
+\label{tab:family}
+\end{table}
+
+\section{Solver panel on the visible packet}
+\label{app:panel}
+
+Four models were given only the fields a human participant would see for six calibration seats
+and answered in a static workbook, without tools. One declined to report outcomes it could not
+execute and abandoned all seats, leaving \PanelCompleted{} of \PanelSeats{} sessions. This is
+not human calibration and not a harness run. Its value was diagnostic: all
+\PanelAnswerCorrect{} answers were correct, and every strict miss was on a seat whose expected
+disposition is \texttt{partial}, which the workbook did not offer.
+
+\begin{table}[h]
+\centering
+\small
+\widetable{generated/tab_panel}
+\caption{Solver panel by seat, non-abandoned sessions only.}
+\label{tab:panel}
+\end{table}
+
+\section{Reproducing the tables}
+\label{app:repro}
+
+Every generated table, the figure and every number set by a macro are written by
+\texttt{python paper/scripts/make\_tables.py} from files tracked in the repository: task
+directories and manifests, selections, the machine-readable headroom summary, the audit evidence
+files, the solver-panel report and the held-out commitment. The full-collection cohort table is
+parsed from the dated cohort note, because raw run directories are not published; the script
+checks that suite counts sum to the model totals. \texttt{--check} fails if the generated files
+are stale.
+
+\section{Outline of remaining appendices}
+
+\todo{Rule catalogue with one example per rule type. Tool profiles and schemas. The neutral
+system prompt verbatim. Two full task examples: a revocation task and an authority-conflict
+pair, with the passing and failing trajectories side by side. Datasheet. Compute and cost.}

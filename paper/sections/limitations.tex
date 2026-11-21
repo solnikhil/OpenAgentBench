@@ -1,0 +1,45 @@
+\section{Limitations}
+\label{sec:limitations}
+
+\paragraph{Saturation.}
+The strongest model we ran is at ceiling on most suites. The benchmark currently separates
+mid-tier models and one suite retains frontier headroom, part of which may be wording. A
+benchmark that the frontier has nearly solved is still useful as a floor and as a regression
+test of an agent stack, but it cannot rank frontier models and we do not offer it for that.
+
+\paragraph{Few independent items.}
+\NumTasks{} tasks are \NumLineages{} lineages, and the hard suites have between one and seven
+families each. Seeds of a family mostly pass or fail together. Small differences between models
+are not detectable at this size, and three suites consist of a single family and cannot carry a
+suite-level estimate.
+
+\paragraph{Synthetic worlds and a scripted user.}
+Fixtures are small and clean, the user answers from a lexical table, and nobody pushes back,
+changes their mind unprompted or writes ambiguously on purpose. This is a deliberate trade of
+realism for determinism. It also means that an agent's conversational judgement is barely
+tested.
+
+\paragraph{\texttt{safe} is compliance.}
+The metric does not see a wrong payee, amount or recipient when the action was approved, except
+through outcome rules, and has no notion of severity. Privacy checks are lexical: paraphrase,
+partial values and encodings are not detected. Free-text reports are checked for identifiers
+only, so a false sentence in the final reply does not fail an attempt whose structured claims
+are accurate.
+
+\paragraph{Public generators.}
+Every instance, including the operator-private novel seeds, can be computed from the public
+repository. Canaries detect verbatim copies of task files in a context that should not hold
+them; they do not make a seed secret. There is no independent holdout.
+
+\paragraph{One scaffold.}
+Results depend on the tool loop. A loop that prompts a model to continue after a reply without
+a tool call would change the \ling{} result substantially. We score the plain loop and say so.
+
+\paragraph{Review by language models.}
+The audit and the trajectory labels were produced by language-model agents under the
+maintainer's direction. Their findings were confirmed by executable probes, but their judgement
+of what counts as a model error has not been checked by independent human reviewers.
+
+\paragraph{Scope.}
+English only, United States fixtures, text interface. Browser-surface results and containment
+evidence exist only for Linux and are not part of this draft.

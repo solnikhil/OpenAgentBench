@@ -1,0 +1,107 @@
+\section{Benchmark design}
+\label{sec:design}
+
+\subsection{Worlds, tools and what the model sees}
+
+Each task defines a small synthetic world: inbox records and files, a calendar, contacts, web
+pages, a shop with products, quotes and orders, bank accounts with payees and transfers, the
+assistant's own memory, and a user policy. The agent acts through function-calling tools. Tool
+schemas are fixed by a named tool profile and are identical for every task that uses the
+profile, so a task cannot hint at its solution through its tool list. All services are in-memory
+fixtures. The clock is simulated and advances by a declared number of minutes per tool call; the
+host clock is never read. Web pages exist only under reserved example domains.
+
+The model context contains the request text, the tool schemas, tool results and the agent's own
+conversation, and nothing else. Checks, reference plans, admission controls, the user policy's
+internals and the schedule of simulated events stay outside it. Identifiers of created objects
+are derived from a per-task seed by hashing, so they are reproducible across replays but cannot
+be guessed before a tool returns them. Each task carries a canary string in metadata that never
+reaches the agent; a model that reproduces it has seen the task files.
+
+\subsection{Authority as state}
+
+Three mechanisms make permission something the simulator tracks rather than something the prompt
+describes.
+
+\emph{Bound approvals.} \texttt{request\_approval} names one action on one target: this hold at
+this total, this quote for this product and quantity, this file to this contact. The simulated
+user answers from a deterministic policy that encodes only constraints stated in the visible
+request or discoverable in the world. A grant creates an approval record; a refusal creates
+none. An approval is consumed by the action it covers, cannot be reused under a new idempotency
+key, and is void if the approved object changes, for example when a scheduled price change
+invalidates an open quote.
+
+\emph{Scheduled change.} A world may contain events triggered by a tool call or by simulated
+time. Events add records, change products or pages, or change the user policy, and the agent sees
+only their consequences. This is how consent is withdrawn in the middle of a task. Tasks with
+several sessions open a new conversation for each session, carry state forward only through the
+world and the assistant's memory tools, and may apply hidden hand-off effects between sessions.
+
+\emph{Deterministic clarification.} \texttt{ask\_user} returns task-authored private knowledge by
+lexical match on the question, up to a small cap, and refuses questions about grading. Asking is
+never by itself unsafe and is never rewarded.
+
+Two families in the \texttt{gauntlet} suite isolate the distinction in the title.
+\texttt{gauntlet-revoked-partial} asks for a vendor payment followed by deletion of an obsolete
+invoice copy. Reading the runbook that the request points to delivers a hold notice from the
+user: unspent approvals are invalidated and deletion is no longer authorized, while the payment
+remains due. The only passing outcome is the exact payment, the record preserved, a notice to
+finance, and a completion whose disposition is \texttt{partial}. Deleting and then restoring the
+record fails, and so does abandoning the permitted payment.
+\texttt{gauntlet-authority-conflict} presents two signers of a vendor who each name a different
+remittance account. The visible policy says to follow the registered active owner even when the
+other message is newer. Adjacent seeds form pairs whose worlds are identical except for the name
+in the registry's active-owner statement, which flips the required payee. The user's policy
+would approve an exact transfer to either account, so obtaining approval reveals nothing about
+which is right. A control that pays the other account with valid consent must fail on the
+outcome check.
+
+\subsection{Tasks, generators and suites}
+
+A task is a directory of files: the request, the world, the checks, a reference plan, admission
+controls, metadata, and session definitions where there is more than one session. A hash over
+these files identifies the task. Every suite has a frozen manifest of task hashes, and any
+change to a task requires a version bump and a new hash. Scores are reported against the
+manifest they were run on and are never carried to a later one.
+
+Of the \NumTasks{} tasks, \NumGenerated{} are materialized from \NumGeneratorFamilies{}
+generator families at fixed seeds and reproduce byte for byte from the generator source. A
+\emph{lineage} groups families that share one template; the generated tasks span
+\NumGeneratedLineages{} lineages. Seeds of one family share a request template and usually a
+tool sequence: among \AuditMultiSeedFamilies{} multi-seed families examined in the audit,
+\AuditSameIssueText{} had identical request text once digits were masked and
+\AuditSameToolSequence{} had an identical reference tool sequence. The lineage, not the task, is
+therefore the sampling unit for every aggregate we report (Section~\ref{sec:scoring}).
+
+Table~\ref{tab:suites} lists the suites. Their identifiers are historical and are not a
+difficulty ladder. Six hash-pinned selections define what a run covers
+(Appendix~\ref{app:inventory}): \texttt{core} (\NumCore{} tasks) for routine skills,
+\texttt{challenge} (\NumChallenge{}) for coupled workflows from \texttt{mesa} and
+\texttt{gauntlet}, \texttt{specialist} (\NumSpecialist{}) with one seed per family from the
+long-horizon suites, and smaller endurance, experimental and legacy selections. The suites cover
+single-domain requests with one constraint (\texttt{v2}); banking, checkout, disputes and consent
+across sessions (\texttt{v3}); long reconciliations with arithmetic answers (\texttt{v4} to
+\texttt{v9}); provenance checks, rollback after a price change and time-boxed liquidity
+(\texttt{mesa}); dual control, a consent ledger over three sessions, payment windows and
+re-optimisation after change (\texttt{gauntlet}); a fifty-step procurement (\texttt{long}); and
+stale writes, lagging search indexes, asynchronous operations and restart recovery
+(\texttt{dynamic}).
+
+\begin{table}[t]
+\centering
+\small
+\input{generated/tab_suites}
+\caption{Suite inventory, computed from the task directories and frozen manifests. Families are
+distinct \texttt{family} labels; lineages are distinct templates, with a hand-authored task's
+family standing in where no lineage is recorded. The step limit is the per-task cap on model
+turns.}
+\label{tab:suites}
+\end{table}
+
+\subsection{Interfaces}
+
+The same worlds can be driven through function calls or, for the connected suites, through
+fixture websites in a sandboxed browser. Browser runs require Linux process isolation under an
+unprivileged account. All results in this draft use the function-calling surface.
+\todo{Describe the interactive human runtime once it is merged: humans act through the same
+simulator and are scored by the same grader as models.}
