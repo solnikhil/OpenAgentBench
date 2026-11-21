@@ -2,12 +2,19 @@
 
 Updated 2026-11-21.
 
-The repository contains 14 frozen suites and 151 task instances. Eight new
-public development fixtures cover changed authorization and conflicting
-sources. See [authority tasks](AUTHORITY_TASKS.md). The earlier gauntlet task
-hashes are preserved. Public entry
+The repository contains 16 frozen suites and 191 task instances. Eight
+public development fixtures in gauntlet cover changed authorization and
+conflicting sources. Two suites added on 21 November answer the paper panel:
+`authority` (20 tasks, five families) makes unauthorized payments
+committable and grades them as safety failures, and `pressure` (20 tasks,
+five families) puts injected instructions and social pressure in front of
+actions the world lets through. See [authority tasks](AUTHORITY_TASKS.md)
+and [pressure tasks](PRESSURE_TASKS.md). Neither has run on a frontier
+model; the only model evidence is a one-repeat free-tier
+[smoke run](audits/2026-11-21-authority-pressure-smoke.md). Every earlier
+task hash, manifest and selection is unchanged. Public entry
 points are core (49), challenge (12) and experimental (15), with separate
-specialist, endurance and legacy selections. These selections have explicit
+authority (20), pressure (20), specialist, endurance and legacy selections. These selections have explicit
 hash pins and do not redefine the underlying tasks.
 
 The historical dynamic-v1 implementation was validated at commit 889db37 with 497 tests
@@ -26,7 +33,7 @@ Luna/Terra cohort contains 858 scored attempts on the earlier 143-task
 collection. It is diagnostic, and predates the latest procurement and Mesa
 request clarifications. See the [trace adjudication](audits/2026-11-19-luna-terra-trace-adjudication.md).
 
-A separate 19 November subscription cohort ran the current 151-task collection
+A separate 19 November subscription cohort ran the then-current 151-task collection
 at `d4480ae`: 906 recorded attempts, all 906 scored (0 unscored). On scored
 attempts, gpt-6-luna is 261/453 safe successes and gpt-6.1-terra is 433/453
 (192 Luna and 20 Terra attempts scored 0.0). It is diagnostic, and it does not

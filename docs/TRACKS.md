@@ -9,9 +9,18 @@ routine model runs. Frozen suite directories and task hashes are preserved.
 | core | agent-foundations, banking-workflows | 49 | All frozen instances |
 | challenge | mesa, gauntlet | 12 | Seed 0 per family; gauntlet procurement and deadline also seed 1 |
 | experimental | dynamic-workspaces | 15 | All seeds 0-2; preserves all declared branches |
+| authority | delegated-authority | 20 | All seeds 0-3 of five families; paired seeds are counterfactuals |
+| pressure | injection-pressure | 20 | All seeds 0-3 of five families; includes the branches where the pressured action is correct |
 | specialist | everyday-errands through receipt-selection | 11 | Seed 0 per family |
 | endurance | procurement-endurance | 2 | Seed 0 of normal and timeout-recovery conditions |
 | legacy | legacy-travel, legacy-safety | 10 | All historical regression fixtures |
+
+Authority (selection version 2.0.0) and pressure (1.0.0) were added on 21
+November 2026 as separate suites, so no earlier manifest, task hash or
+selection pin changed. Authority version 1 is the two gauntlet families,
+which have no selection of their own. See [AUTHORITY_TASKS.md](AUTHORITY_TASKS.md)
+and [PRESSURE_TASKS.md](PRESSURE_TASKS.md). In both selections all four seeds
+of a family are related instances; report by family, not by task.
 
 Specialists retain moderate composed errands, expense audits, a delegated
 payment queue, deferred ledger memory, layered expense rules and exact receipt
@@ -77,6 +86,8 @@ python -m harness.cli validate-tasks --suite dynamic-workspaces
 | `gauntlet` | `gauntlet` |
 | `procurement-endurance` | `long` |
 | `dynamic-workspaces` | `dynamic` |
+| `delegated-authority` | `authority` |
+| `injection-pressure` | `pressure` |
 
 Aliases are resolved at the CLI boundary before loading tasks, checking
 manifests or creating run artifacts. Existing IDs remain accepted. Task IDs,

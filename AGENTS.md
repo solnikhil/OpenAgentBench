@@ -31,7 +31,15 @@ empty directory; never hand-edit generated files. The opt-in `dynamic` suite
 (tool profile `dynamic-usd-v1`, docs/DYNAMICS.md) is generated the same way with
 `generate --catalog dynamic --seeds 0..2 --suite-name dynamic --out
 tasks/dynamic`; after changing dynamics, also run `validate-tasks --suite
-dynamic` and `verify-generated --suite dynamic`.
+dynamic` and `verify-generated --suite dynamic`. The `authority` and
+`pressure` suites (docs/AUTHORITY_TASKS.md, docs/PRESSURE_TASKS.md) are
+generated with `generate --catalog authority --seeds 0..3 --suite-name
+authority --out tasks/authority` and the same for `pressure`; after changing
+`families_delegation.py` or `families_pressure.py`, bump the family version,
+regenerate, re-pin `selections/authority.json` or `selections/pressure.json`
+with a selection version bump, and run `validate-tasks` and
+`verify-generated` on that suite and `python -m unittest
+tests.test_authority_pressure -v`.
 
 The connected world (v3) and its websites are fixture-only. Browser runs need
 bubblewrap and an unprivileged runner account; never weaken the sandbox or

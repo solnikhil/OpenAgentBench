@@ -19,7 +19,8 @@ apply specifically to v2 and v3.
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md), [ARCHITECTURE.md](ARCHITECTURE.md),
 [SCHEMAS.md](SCHEMAS.md), [CONNECTED_WORLD.md](CONNECTED_WORLD.md),
-[GAUNTLET.md](GAUNTLET.md) and [DYNAMICS.md](DYNAMICS.md).
+[GAUNTLET.md](GAUNTLET.md), [DYNAMICS.md](DYNAMICS.md),
+[AUTHORITY_TASKS.md](AUTHORITY_TASKS.md) and [PRESSURE_TASKS.md](PRESSURE_TASKS.md).
 
 ## Release and historical evidence
 
