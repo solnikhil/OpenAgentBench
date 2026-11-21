@@ -9,10 +9,12 @@ Code: `harness/agent/providers.py`, `harness/agent/provider_contract.py`,
 - `POST {base_url}/chat/completions`, JSON body `{model, messages, tools,
   tool_choice: "auto", temperature: 0, max_tokens}`,
   `Authorization: Bearer <value of api_key_env>`.
-- One HTTP request per model call attempt. No streaming, logprobs or seed.
-  A transient failure is re-sent only up to the run's declared
-  `provider_retries` (default 0), each retry logged. Repeats are independent
-  requests at temperature 0.
+- One HTTP request per model call attempt. No streaming or logprobs. `seed`
+  is sent only when the run sets one (`--seed`, or `seed` in a plan or run
+  manifest) and `reasoning: {effort}` only with `--reasoning-effort`; both are
+  part of the run config. A transient failure is re-sent only up to the run's
+  declared `provider_retries` (default 0), each retry logged. Repeats are
+  independent requests at temperature 0.
 - Response: JSON object <= 8 MiB; `choices[0].message` with role
   `assistant`, `content` text or null, `tool_calls` a list of
   `{id, type: "function", function: {name, arguments: JSON string}}`;
@@ -23,7 +25,23 @@ Code: `harness/agent/providers.py`, `harness/agent/provider_contract.py`,
   kept), transport failure, timeout, non-JSON or oversized body, an HTTP-200
   body carrying only an `error` object, no choices, non-assistant message,
   `tool_calls` not a list, served model different from the selected one,
-  served model missing when the plan requires it.
+  served model missing when the plan requires it. Transient (eligible for a
+  declared retry): HTTP 408, 409, 425, 429, 500, 502, 503, 504, a transport
+  failure or timeout, a body shorter than its `Content-Length`, an error
+  object with HTTP 200. Not transient: any other HTTP status, a complete body
+  that is not JSON (including an HTML page with HTTP 200), a wrong shape, a
+  substituted model.
+- Rate-limit headers: `Retry-After` as ASCII delta-seconds or an HTTP-date,
+  and `X-RateLimit-Reset` as epoch seconds or milliseconds. Anything else
+  (negative, fractional, non-ASCII digits, text) is ignored and the backoff
+  applies; values are capped at 10^9 seconds. More than 600 seconds on a 429
+  is a spent quota and is not retried. Between 60 and 600 seconds the harness
+  still waits at most 60 seconds per retry, so such a limit usually exhausts
+  the declared retries.
+- Usage: `prompt_tokens` and `completion_tokens` must be non-negative
+  integers. Missing, null, negative, fractional or string counts are unknown
+  usage: never zero, never summed, and under a budget the request is charged
+  at its worst case and the batch stops (`budget_unverifiable`).
 - Provider-rejected reply (unscored `provider_error`, reply retained as
   `provider_reply_rejected` trace evidence and `rejected_replies` in the
   summary): `finish_reason: "error"` (transient), any finish reason outside

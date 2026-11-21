@@ -20,6 +20,15 @@ python -m harness.cli readiness --out runs/readiness.json                       
 python -m harness.cli readiness --surface browser --out runs/readiness-browser.json  # browser track
 ```
 
+The block is POSIX shell. In Windows `cmd.exe` the loop is
+`for %s in (v0 v1 v2 v3) do python -m harness.cli validate-tasks --suite %s`,
+`&&` works as written, and step 5's `export NAME=value` is `set NAME=value`.
+`python -m harness.cli` resolves the package from the current directory, so
+run it from the checkout (or set `PYTHONPATH` to the checkout when running
+from elsewhere; relative `--output-dir` paths are then relative to where you
+are). `validate-browser` without `--direct`, `isolation-probe` and the browser
+track need bubblewrap and do not run on Windows.
+
 All must exit 0. `validate-tasks` prints one evidence line per task and a
 final manifest line; any drift means a task changed without a version bump.
 Readiness exits nonzero on a required failure, makes no inference call and
@@ -91,7 +100,16 @@ one after another. Each model's ledger limit is the authorization minus what
 every model committed. Before every request the ledger reserves the worst
 case and stops if it could exceed the limit; missing usage, usage above the
 bound or an unaccountable request stops the batch (`budget_unverifiable`).
-There are no automatic retries.
+There are no automatic retries unless the plan declares `provider_retries`
+(default 0, at most 10). A declared retry re-sends a request that failed
+transiently (HTTP 408, 409, 425, 429, 5xx, a dropped or cut-off connection, a
+timeout, a reply the provider marked `error`) after `min(60, max(5 x 2^n,
+Retry-After))` seconds; the wait is not counted against the attempt timeout,
+every failed request is charged at its worst case and logged as
+`provider_retry`, and an attempt whose retries run out ends `provider_error`,
+unscored. A 429 whose `Retry-After` or `X-RateLimit-Reset` is more than 600
+seconds away is a spent quota: it is not retried, the batch ends
+`provider_quota` and its remaining attempts are `not_run`.
 
 Recovery: the plan keeps a digest-checked checkpoint
 `runs/pilot/plan-<sha12>/plan-state.json`. After a crash, reboot or Ctrl-C,
@@ -132,12 +150,51 @@ python -m harness.cli run-selection --manifest my-selection-run.json --output-di
 python -m harness.cli run-selection --manifest my-selection-run.json --output-dir runs/release-run --resume
 ```
 
+The run lives in `<output-dir>/run-<manifest_sha12>/`. A spec is frozen into a
+manifest whose digest covers every setting, pin, price and the harness source
+and revision, so a changed spec, task, budget or harness is a different run
+directory: `--resume` there finds no checkpoint and refuses, and nothing is
+pooled. Rules the runner enforces:
+
+- `spending_limit_usd` is one limit for the whole run. Each (model, selection
+  group) slot has its own ledger whose limit is what the other slots have not
+  committed; a slot that cannot start under it is `budget_stopped`. The limit
+  needs `input_per_mtok` and `output_per_mtok` on every model; a model without
+  prices is refused, never run unbounded. Token caps are per attempt and per
+  slot batch.
+- `--resume` continues `running`, `interrupted` and `incomplete` slots from
+  their batch and ledger (an in-flight request becomes unverified worst-case
+  spend) and never re-runs a scored, crashed, interrupted or provider-error
+  attempt. `completed`, `provider_quota`, `skipped_quota` and `budget_stopped`
+  slots are final. A second runner on the same run directory is refused by the
+  lock, as is starting again without `--resume`.
+- A slot is `completed` when every planned attempt was attempted, including
+  attempts that ended `provider_error`. `all_scored` in the result says whether
+  every planned attempt has a score. The exit code is 0 only when every slot
+  is completed, every attempt is scored and every requested replay matched;
+  otherwise 2 (130 after Ctrl-C).
+- A provider quota stop marks the model's remaining slots `skipped_quota`
+  without a request. Provider-error attempts are retained and are not retried
+  by `--resume`; collecting them again needs a new manifest (set
+  `supersedes_manifest_sha256`).
+- Two model entries may not name the same provider and model, and labels must
+  map to distinct directories.
+
 For one-command offline reproduction (schema check, generated-suite verification, reference execution, and deterministic recording replay) or manifest-driven reproduction:
 
 ```bash
 python -m harness.cli reproduce --selection selections/challenge.json --output-dir runs/reproduce
 python -m harness.cli reproduce --manifest my-selection-run.json --output-dir runs/reproduce-live --resume
 ```
+
+`reproduce` writes `reproduction-report.json` next to the run and exits 0 only
+when `ok` is true. A second `reproduce` into the same output directory is
+refused unless `--resume` is given (it then re-verifies and makes no new
+attempt); use a fresh `--output-dir` for an independent reproduction. Two
+reproductions of the same checkout agree on the manifest digest, every
+`final_state.json` and `summary-report.md`; batch ids, run ids, timestamps,
+durations and paths differ. The manifest digest includes the Git revision, so
+a source archive without `.git` produces a different run directory name.
 
 ## 6. Report
 
@@ -168,8 +225,13 @@ python -m harness.cli rerun --browser-mode direct --recording ...   # browser re
 
 Replays make no network call, cover every session, refuse altered prompts,
 tools, configuration or truncated recordings, and exit 0 only if status and
-scores match. Browser replays reproduce every observation (the engine is
-deterministic; no rendering or timing dependence).
+scores match. Exit 1 is a result mismatch; exit 2 is a recording that cannot
+be used: unreadable, incomplete, for a changed task, prompt, tool list or
+harness source, or edited after it was written (a finished recording carries
+`content_sha256` over its header, steps and expected verdict; the digest
+detects damage and edits, it is not a signature). Any harness source change
+therefore makes earlier recordings exit 2. Browser replays reproduce every
+observation (the engine is deterministic; no rendering or timing dependence).
 
 ## 8. Failure review
 
