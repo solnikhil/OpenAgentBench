@@ -891,22 +891,30 @@ class UsageAccountingTests(_HttpCase):
 
 
 VOLATILE = {"run_id", "duration_s", "finished_at", "ts"}
+GIT_STATE = {"harness_dirty", "harness_revision", "config_fingerprint"}
 
 
-def _stable(value):
+def _stable(value, drop=VOLATILE):
     if isinstance(value, dict):
-        return {k: _stable(v) for k, v in value.items() if k not in VOLATILE}
+        return {k: _stable(v, drop) for k, v in value.items() if k not in drop}
     if isinstance(value, list):
-        return [_stable(v) for v in value]
+        return [_stable(v, drop) for v in value]
     return value
 
 
-def _artifacts(run_root):
-    """Everything a replay wrote, with the documented volatile fields removed."""
+def _artifacts(run_root, also=frozenset()):
+    """Everything a replay wrote, with the documented volatile fields removed.
+
+    A process reads the checkout's Git state once, when it first runs an
+    attempt, so processes started at different moments may disagree on
+    GIT_STATE while the checkout is being edited; pass it in `also` to compare
+    across processes.
+    """
     (run_dir,) = [p for p in Path(run_root).iterdir() if p.is_dir()]
     summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
     trace = [json.loads(line) for line in (run_dir / "trace.jsonl").read_text(encoding="utf-8").splitlines()]
-    return {"summary": json.dumps(_stable(summary)), "trace": json.dumps(_stable(trace)),
+    drop = VOLATILE | set(also)
+    return {"summary": json.dumps(_stable(summary, drop)), "trace": json.dumps(_stable(trace, drop)),
             "final_state": (run_dir / "final_state.json").read_bytes(),
             "files": sorted(p.name for p in run_dir.iterdir())}
 
@@ -957,11 +965,11 @@ class ReplayTests(_Case):
                                    "--output-dir", str(out)], cwd=self.root, env=env,
                                   capture_output=True, text=True, timeout=120)
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-            runs.append(_artifacts(out))
+            runs.append(_artifacts(out, GIT_STATE))
         self.assertEqual(runs[0], runs[1])
         code, _ = recording.rerun(path, output_dir=self.root / "replay-here")
         self.assertEqual(code, 0)
-        self.assertEqual(_artifacts(self.root / "replay-here"), runs[0])
+        self.assertEqual(_artifacts(self.root / "replay-here", GIT_STATE), runs[0])
 
     def test_edited_or_damaged_recordings_are_refused(self):
         _, path = self._record()

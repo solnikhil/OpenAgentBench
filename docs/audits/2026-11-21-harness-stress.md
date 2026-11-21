@@ -166,6 +166,13 @@ wrong (exit 2). Two tests in `tests/test_recording.py` edited a recording to
 reach the exit-1 mismatch path; they now reseal the edited recording, and a
 third test asserts that an unsealed edit exits 2.
 
+One caveat is the harness's own, documented in `loop.py`: a process reads the
+checkout's Git revision and dirty flag once. While this audit's files were
+being edited during a full test run, a replay in the long-lived test process
+and a replay in a fresh child disagreed on those provenance fields (and so on
+`config_fingerprint`, which covers the revision) and on nothing else. The
+cross-process test compares everything except those three fields.
+
 **Residual.** The digest detects damage and careless edits. Anyone who can
 edit the file can recompute it; there is no signature and no copy of the
 digest outside the recording. Every recording made before `7888850` now exits
@@ -346,6 +353,13 @@ difference was a batch id, run id, timestamp, duration, pid or path:
 manifest; timestamps, batch ids and the state digest in `run-state.json`;
 `runs_dir` and one warning naming a batch in `summary-report.json`. The only
 paths in differing fields were `runs_dir` and the report's own file locations.
+
+Repeated at the audit commit (`9dc64b5`) in a new clean worktree, the three
+selections, the refused second start, the `--resume` and the run from another
+directory gave the same results, with `all_scored` true. The two `challenge`
+reproductions there differ in the same fields and in one more: each
+recording's `content_sha256`, because the digest covers the header and the
+header carries the batch id.
 
 The manifest-driven reproduction against the zero-priced endpoint completed
 with 3/3 replays and a committed spend of 0; with a listed price it was
