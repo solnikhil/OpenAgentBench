@@ -162,6 +162,24 @@ def _check_summary(data):
     return None
 
 
+def _batch_ledger(batch_dir):
+    """The batch's budget.json when it is a readable ledger snapshot, else None.
+
+    The file is the ledger's last word. The snapshot inside an attempt summary
+    is older whenever spend was charged after the last summary was written,
+    as when a resume charges the request that was in flight at a kill.
+    """
+    data, error = _read_json(Path(batch_dir) / "budget.json")
+    if error is not None or not isinstance(data, dict) or not isinstance(data.get("ledger"), dict) \
+            or not isinstance(data.get("budget"), dict):
+        return None
+    ledger = data["ledger"]
+    if not all(_num(v) is not None for v in (ledger.get("observed_usd"), ledger.get("unverified_usd"),
+                                              data.get("committed_usd"))):
+        return None
+    return data
+
+
 def load_runs(runs_dir):
     """Load summaries and batches, recording every file that cannot be used."""
     root = Path(runs_dir)
@@ -205,7 +223,7 @@ def load_runs(runs_dir):
         if data["batch_id"] in batches:
             issue(path, "duplicate_batch_id", f"batch_id {data['batch_id']} already loaded; kept first")
             continue
-        batches[data["batch_id"]] = dict(data, _path=_rel(path, root))
+        batches[data["batch_id"]] = dict(data, _path=_rel(path, root), _ledger=_batch_ledger(path.parent))
 
     batch_slot_run_ids = {}
     for bid, b in batches.items():
@@ -375,7 +393,13 @@ def _attempt_token_totals(summary):
 
 
 def _attempt_cost(summary, pricing):
-    """USD cost of one attempt using capability-aware cached/reasoning billing, or None when unknown."""
+    """USD cost of one attempt using capability-aware cached/reasoning billing, or None when unknown.
+
+    A budgeted attempt is priced by its ledger's rule: cached input counts only
+    when the declared capabilities report it, so the report and the ledger
+    agree. An unbudgeted attempt has no declaration and uses the cached price
+    whenever the pricing file lists one.
+    """
     from harness.agent.provider_contract import cost_usd
     price = _lookup_price(summary, pricing)
     usage = summary.get("usage")
@@ -384,9 +408,10 @@ def _attempt_cost(summary, pricing):
     if not usage:
         return 0.0 if (summary.get("model_calls", 0) == 0 and summary.get("usage_known") is True) else None
     caps = (summary.get("budget") or {}).get("capabilities") if isinstance(summary.get("budget"), dict) else None
+    budgeted = isinstance(summary.get("budget"), dict)
     use_cached = (
         (caps or {}).get("cached_input") == "reported_in_prompt_tokens_details"
-        or "cached_input_per_mtok" in price
+        or (not budgeted and "cached_input_per_mtok" in price)
     )
     total = 0.0
     for call in usage:
@@ -551,6 +576,10 @@ def _cohort(key, attempts, batches, pricing, warnings):
         last = {}
         for a in sorted(budgeted, key=lambda a: a.get("finished_at") or ""):
             last[a.get("batch_id")] = a["budget"]
+        for bid in last:
+            on_disk = (batches.get(bid) or {}).get("_ledger")
+            if on_disk is not None:
+                last[bid] = on_disk
         cost["budget_ledgers"] = {str(b): {
             "observed_usd": _round(v["ledger"]["observed_usd"], 6),
             "unverified_usd": _round(v["ledger"]["unverified_usd"], 6),

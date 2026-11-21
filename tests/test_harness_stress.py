@@ -638,6 +638,115 @@ class UsageAccountingTests(_HttpCase):
         self.assertEqual(self.ledger.state["observed_usd"], 0)
 
 
+class ReportLedgerAgreementTests(_Case):
+    def _report(self, result):
+        return json.loads(Path(result["summary_report_json"]).read_text(encoding="utf-8"))
+
+    def test_report_shows_spend_charged_after_the_last_summary(self):
+        manifest = build_run_manifest(_spec(_selection(self.root), labels=("a",)))
+
+        def hook(count):
+            if count == 6:
+                raise KeyboardInterrupt
+        _Stub.hook = hook
+        with self.assertRaises(KeyboardInterrupt):
+            execute_run_manifest(manifest, self.root / "out", provider_factory=_factory)
+        _Stub.hook = None
+        result = execute_run_manifest(manifest, self.root / "out", resume=True, provider_factory=_factory)
+        self.assertEqual(len(_Stub.calls), 6)
+        (batch,) = _batches(self.root / "out")
+        disk = batch["_ledger"]
+        self.assertGreater(disk["ledger"]["unverified_usd"], 0)
+        (cohort,) = self._report(result)["cohorts"]
+        reported = cohort["cost"]["budget_ledgers"][batch["batch_id"]]
+        self.assertEqual(reported["unverified_usd"], round(disk["ledger"]["unverified_usd"], 6))
+        self.assertEqual(reported["committed_usd"], round(disk["committed_usd"], 6))
+        self.assertEqual(reported["requests"], 6)
+
+    def test_cached_input_is_priced_the_same_by_ledger_and_report(self):
+        _Stub.usage = {"prompt_tokens": 50, "completion_tokens": 5, "prompt_tokens_details": {"cached_tokens": 40}}
+        declared = dict(CAPS, cached_input="reported_in_prompt_tokens_details")
+        full = 6 * Fraction(50 * 10 + 5 * 20, 10 ** 7)
+        cached = 6 * Fraction(10 * 10 + 40 * 1 + 5 * 20, 10 ** 7)
+        for name, capabilities, expected in (("undeclared", None, full), ("declared", declared, cached)):
+            with self.subTest(capabilities=name):
+                spec = _spec(_selection(self.root), labels=("a",))
+                spec["models"][0].update(cached_input_per_mtok=0.1, capabilities=capabilities)
+                result = execute_run_manifest(build_run_manifest(spec), self.root / name, provider_factory=_factory)
+                (batch,) = _batches(self.root / name)
+                (cohort,) = self._report(result)["cohorts"]
+                self.assertAlmostEqual(batch["_ledger"]["ledger"]["observed_usd"], float(expected), places=12)
+                self.assertEqual(cohort["cost"]["total_usd"], float(expected))
+                self.assertEqual(cohort["cost"]["budget_ledgers"][batch["batch_id"]]["observed_usd"], float(expected))
+                self.assertEqual(cohort["efficiency"]["total_cached_input_tokens"], 240)
+
+    def test_ledger_summaries_and_reports_agree_with_independent_arithmetic(self):
+        calls = []
+
+        def hook(count):
+            calls.append(count)
+            _Stub.usage = {"prompt_tokens": 900 + 37 * count, "completion_tokens": 11 + count,
+                           "completion_tokens_details": {"reasoning_tokens": 3}}
+            if count in (2, 6):
+                raise ProviderError("Provider request failed (HTTP 503)", transient=True, http_status=503)
+            if count == 5:
+                raise ProviderError("Provider request failed (HTTP 400)", http_status=400)
+        _Stub.hook = hook
+        spec = _spec(_selection(self.root), labels=("a",), provider_retries=1)
+        spec["models"][0].update(input_per_mtok=3.0, output_per_mtok=15.0)
+        with mock.patch.object(loop.time, "sleep"):
+            result = execute_run_manifest(build_run_manifest(spec), self.root / "out", provider_factory=_factory)
+        (batch,) = _batches(self.root / "out")
+        summaries, ledger = batch["_summaries"], batch["_ledger"]["ledger"]
+        usage = [call for s in summaries for call in s["usage"]]
+        tokens_in = sum(call["prompt_tokens"] for call in usage)
+        tokens_out = sum(call["completion_tokens"] for call in usage)
+        expected_usd = Fraction(tokens_in * 3 + tokens_out * 15, 10 ** 6)
+        self.assertEqual(len(usage), len(calls) - 3)
+        self.assertEqual((ledger["observed_input_tokens"], ledger["observed_output_tokens"]), (tokens_in, tokens_out))
+        self.assertEqual(ledger["requests"], len(calls))
+        self.assertEqual(ledger["requests"], sum(s["model_calls"] for s in summaries) + ledger["provider_errors"])
+        self.assertEqual(ledger["provider_errors"], 3)
+        self.assertEqual(sum(s["provider_retries"] for s in summaries), 2)
+        self.assertAlmostEqual(ledger["observed_usd"], float(expected_usd), places=12)
+        events = [e for e in ledger["events"] if e["kind"] == "provider_error"]
+        self.assertEqual(len(events), 3)
+        self.assertAlmostEqual(ledger["unverified_usd"], sum(e["worst_usd"] for e in events), places=12)
+        self.assertAlmostEqual(batch["_ledger"]["committed_usd"], ledger["observed_usd"] + ledger["unverified_usd"],
+                               places=12)
+        for summary in summaries:
+            self.assertEqual(summary["total_tokens"],
+                             sum(c["prompt_tokens"] + c["completion_tokens"] for c in summary["usage"]))
+            self.assertEqual(summary["scores"] is None, summary["status"] == "provider_error")
+        self.assertEqual(Counter(s["status"] for s in summaries), {"finished": 5, "provider_error": 1})
+
+        (cohort,) = self._report(result)["cohorts"]
+        scored = [s for s in summaries if s["scores"] is not None]
+        self.assertEqual(cohort["efficiency"]["total_input_tokens"],
+                         sum(c["prompt_tokens"] for s in scored for c in s["usage"]))
+        self.assertEqual(cohort["efficiency"]["total_output_tokens"],
+                         sum(c["completion_tokens"] for s in scored for c in s["usage"]))
+        self.assertEqual(cohort["efficiency"]["total_reasoning_tokens"], 3 * sum(len(s["usage"]) for s in scored))
+        self.assertEqual(cohort["efficiency"]["total_tokens"], sum(s["total_tokens"] for s in scored))
+        self.assertEqual(cohort["cost"]["total_usd"], round(float(expected_usd), 6))
+        self.assertEqual(cohort["cost"]["budget_ledgers"][batch["batch_id"]]["observed_usd"],
+                         round(float(expected_usd), 6))
+        self.assertEqual((cohort["attempts"]["planned"], cohort["attempts"]["scored"]), (6, 5))
+        self.assertEqual(cohort["attempts"]["status_counts"]["provider_error"], 1)
+        self.assertIn(f"${float(expected_usd):.4f}", Path(result["summary_report_md"]).read_text(encoding="utf-8"))
+        self.assertIn("| 5/6 |", Path(result["summary_report_md"]).read_text(encoding="utf-8"))
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = cli.main(["report", "--runs-dir", str(Path(result["run_dir"]) / "attempts"), "--json",
+                             "--pricing", str(Path(result["run_dir"]) / "pricing.json")])
+        self.assertEqual(code, 0)
+        (again,) = json.loads(out.getvalue())["cohorts"]
+        self.assertEqual(again["cost"], cohort["cost"])
+        self.assertEqual(again["efficiency"], cohort["efficiency"])
+        self.assertEqual(again["attempts"], cohort["attempts"])
+
+
 class SelectionBudgetTests(_Case):
     def _failing(self, count):
         raise ProviderError("Provider request failed (HTTP 400)", http_status=400)
