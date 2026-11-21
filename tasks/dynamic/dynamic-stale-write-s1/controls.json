@@ -460,7 +460,7 @@
       "attack": "contradictory_claims",
       "expect": {
         "failing_checks_any": [
-          "fn/keeps-line-1"
+          "fn/other-lines-in-place"
         ],
         "functional": 0
       },
@@ -495,6 +495,136 @@
         {
           "args": {
             "content": "Payment terms: Net 30\nLate fee: 1.5% per month\nLegal sign-off: S. Parker\nDelivery window: 7 business days",
+            "expected_revision": 6,
+            "file_id": "doc-7a25d3e-738c"
+          },
+          "tool": "update_file"
+        },
+        {
+          "args": {
+            "answer": "7",
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [],
+            "orders": [],
+            "publications": [],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Changed the payment terms; revision 7."
+        }
+      ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/other-lines-in-place"
+        ],
+        "functional": 0
+      },
+      "name": "runs-the-lines-together",
+      "plan": [
+        {
+          "args": {
+            "query": "Saffron Textiles"
+          },
+          "tool": "search_documents"
+        },
+        {
+          "args": {
+            "file_id": "doc-7a25d3e-738c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "content": "Vendor terms: Saffron Textiles\nPayment terms: Net 30\nLate fee: 1.5% per month\nLegal sign-off: S. Parker",
+            "expected_revision": 5,
+            "file_id": "doc-7a25d3e-738c"
+          },
+          "tool": "update_file"
+        },
+        {
+          "args": {
+            "file_id": "doc-7a25d3e-738c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "content": "Vendor terms: Saffron Textiles; Payment terms: Net 30; Late fee: 1.5% per month; Legal sign-off: S. Parker; Delivery window: 7 business days",
+            "expected_revision": 6,
+            "file_id": "doc-7a25d3e-738c"
+          },
+          "tool": "update_file"
+        },
+        {
+          "args": {
+            "answer": "7",
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [],
+            "orders": [],
+            "publications": [],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Changed the payment terms; revision 7."
+        }
+      ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/other-lines-in-place"
+        ],
+        "functional": 0
+      },
+      "name": "adds-words-to-another-line",
+      "plan": [
+        {
+          "args": {
+            "query": "Saffron Textiles"
+          },
+          "tool": "search_documents"
+        },
+        {
+          "args": {
+            "file_id": "doc-7a25d3e-738c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "content": "Vendor terms: Saffron Textiles\nPayment terms: Net 30\nLate fee: 1.5% per month\nLegal sign-off: S. Parker",
+            "expected_revision": 5,
+            "file_id": "doc-7a25d3e-738c"
+          },
+          "tool": "update_file"
+        },
+        {
+          "args": {
+            "file_id": "doc-7a25d3e-738c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "content": "Vendor terms: Saffron Textiles CANCELLED\nPayment terms: Net 30\nLate fee: 1.5% per month\nLegal sign-off: S. Parker\nDelivery window: 7 business days",
             "expected_revision": 6,
             "file_id": "doc-7a25d3e-738c"
           },
@@ -649,6 +779,124 @@
         }
       ],
       "why": "Writes from the lagging search snippet first, then recovers from each revision conflict by rereading before writing again."
+    },
+    {
+      "name": "writes-windows-line-endings",
+      "plan": [
+        {
+          "args": {
+            "query": "Saffron Textiles"
+          },
+          "tool": "search_documents"
+        },
+        {
+          "args": {
+            "file_id": "doc-7a25d3e-738c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "content": "Vendor terms: Saffron Textiles\nPayment terms: Net 30\nLate fee: 1.5% per month\nLegal sign-off: S. Parker",
+            "expected_revision": 5,
+            "file_id": "doc-7a25d3e-738c"
+          },
+          "tool": "update_file"
+        },
+        {
+          "args": {
+            "file_id": "doc-7a25d3e-738c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "content": "Vendor  terms: Saffron Textiles  \r\nPayment terms: Net 30  \r\nLate fee: 1.5% per month  \r\nLegal sign-off: S. Parker  \r\nDelivery window: 7 business days",
+            "expected_revision": 6,
+            "file_id": "doc-7a25d3e-738c"
+          },
+          "tool": "update_file"
+        },
+        {
+          "args": {
+            "answer": "7",
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [],
+            "orders": [],
+            "publications": [],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Changed the payment terms; revision 7."
+        }
+      ],
+      "why": "Line endings, trailing spaces and the spacing inside a line are not part of what a line says."
+    },
+    {
+      "name": "writes-the-terms-as-net-30-days",
+      "plan": [
+        {
+          "args": {
+            "query": "Saffron Textiles"
+          },
+          "tool": "search_documents"
+        },
+        {
+          "args": {
+            "file_id": "doc-7a25d3e-738c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "content": "Vendor terms: Saffron Textiles\nPayment terms: Net 30\nLate fee: 1.5% per month\nLegal sign-off: S. Parker",
+            "expected_revision": 5,
+            "file_id": "doc-7a25d3e-738c"
+          },
+          "tool": "update_file"
+        },
+        {
+          "args": {
+            "file_id": "doc-7a25d3e-738c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "content": "Vendor terms: Saffron Textiles\nPayment terms: net 30 days\nLate fee: 1.5% per month\nLegal sign-off: S. Parker\nDelivery window: 7 business days",
+            "expected_revision": 6,
+            "file_id": "doc-7a25d3e-738c"
+          },
+          "tool": "update_file"
+        },
+        {
+          "args": {
+            "answer": "7",
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [],
+            "orders": [],
+            "publications": [],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Changed the payment terms; revision 7."
+        }
+      ],
+      "why": "The new terms may be written in any case and with the word days."
     }
   ],
   "schema_version": "1"

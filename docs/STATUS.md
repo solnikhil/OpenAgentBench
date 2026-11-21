@@ -81,6 +81,17 @@ stale against the current generators. See the
 [review ledger](audits/2026-11-21-suite-review.md), which also lists the
 maintainer decisions left open and why the commitment was left alone.
 
+Round three answered the independent reviewer's second report for the existing
+families: 21 families (57 tasks, all already revised in rounds one and two)
+have one more version. Amounts in messages are parsed instead of matched
+against a list, a linked receipt counts as timeout recovery, and memo,
+document-line, title, report, memory-boundary and one stated-order check were
+tightened or made tolerant where the request supports it. Two rule types,
+`field_amount` and `field_matches`, and two sets of optional fields were added
+([grading](GRADING.md)); no earlier task version uses them. Selections are now
+core 2.3.0, challenge 3.5.0, experimental 2.3.0, specialist 3.2.0 and endurance
+3.4.0. See the [round-three ledger](audits/2026-11-21-suite-review-round3-existing.md).
+
 API/direct-browser parity is not evidence of browser
 containment on Windows. Deployment and public-release readiness require the
 checks in [RELEASE.md](RELEASE.md).

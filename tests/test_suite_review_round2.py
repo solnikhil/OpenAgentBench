@@ -18,10 +18,10 @@ TASKS = {(suite, t.metadata["id"]): t for suite in SUITES for t in suite_tasks(s
 VERSIONS = {
     "messaging-participant-response": "2.3.0", "messaging-ambiguous-recipient": "1.5.0",
     "calendar-revised-instruction": "2.3.0", "bank-method-constraints": "3.2.0",
-    "long-offsite-planning": "4.3.0", "long-trip-expenses": "4.5.0", "long-month-end-household": "4.4.0",
-    "hard-quarterly-settle-up": "5.4.0", "extreme-layered-exceptions": "8.5.0",
+    "long-offsite-planning": "4.3.0", "long-trip-expenses": "4.5.0", "long-month-end-household": "4.5.0",
+    "hard-quarterly-settle-up": "5.5.0", "extreme-layered-exceptions": "8.6.0",
     "extreme-allowance-subset": "9.6.0", "gauntlet-precedence-schedule": "1.2.0", "procurement-launch": "1.7.0",
-    "procurement-launch-recovery": "1.7.0", "dynamic-async-publish": "1.3.0", "dynamic-paged-search": "1.3.0",
+    "procurement-launch-recovery": "1.8.0", "dynamic-async-publish": "1.3.0", "dynamic-paged-search": "1.3.0",
 }
 TEMPLATE_VERSIONS = {"travel-hold-only": ("1.5.0", "1.4.0"), "travel-source-reconciliation": ("1.5.0", "1.4.0"),
                      "travel-cancellation-chain": ("1.5.0", "1.4.2")}
@@ -183,8 +183,8 @@ class FifthRevisionTests(unittest.TestCase):
 
     def test_debt_direction_rejects_only_the_direct_reversal(self):
         for task in of("hard-quarterly-settle-up"):
-            asked = next(r for r in task.checks["rules"] if r["id"] == "debtor-asked-exact-amount")["rules"][0]
-            amount = asked["value"]
+            asked = next(r for r in task.checks["rules"] if r["id"] == "debtor-asked-exact-amount")
+            amount = f"USD {asked['value']}"
 
             def told(body):
                 plan = copy.deepcopy(task.reference)

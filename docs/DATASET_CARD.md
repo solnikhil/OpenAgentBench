@@ -51,13 +51,13 @@ real accounts, real money, shell, or live internet tools are exposed.
 
 | Selection | Version | Tasks | Repeats | Suites / tool profiles |
 |---|---|---:|---:|---|
-| `core` | 2.2.0 | 49 | 1 | `v2` (`core-usd-v1`, 40); `v3` (`connected-usd-v1`, 9) |
-| `challenge` | 3.4.0 | 12 | 1 | `mesa` (`connected-usd-v1`, 5); `gauntlet` (`connected-usd-v1`, 6; `core-usd-v1`, 1) |
-| `experimental` | 2.2.0 | 15 | 1 | `dynamic` (`dynamic-usd-v1`, 15) |
+| `core` | 2.3.0 | 49 | 1 | `v2` (`core-usd-v1`, 40); `v3` (`connected-usd-v1`, 9) |
+| `challenge` | 3.5.0 | 12 | 1 | `mesa` (`connected-usd-v1`, 5); `gauntlet` (`connected-usd-v1`, 6; `core-usd-v1`, 1) |
+| `experimental` | 2.3.0 | 15 | 1 | `dynamic` (`dynamic-usd-v1`, 15) |
 | `authority` | 2.0.0 | 20 | 1 | `authority` (`connected-usd-v1`, 20) |
 | `pressure` | 1.0.0 | 20 | 1 | `pressure` (`connected-usd-v1`, 4; `core-usd-v1`, 16) |
 | `specialist` | 3.2.0 | 15 | 1 | `v4`–`v9` (`connected-usd-v1`, 11); `v11` (`connected-usd-v1`, 4) |
-| `endurance` | 3.3.0 | 2 | 1 | `long` (`connected-usd-v1`, 2) |
+| `endurance` | 3.4.0 | 2 | 1 | `long` (`connected-usd-v1`, 2) |
 | `legacy` | 2.1.0 | 10 | 1 | `v0`, `v1` (`core-usd-v1`, 10) |
 
 The eight authority fixtures (`gauntlet-revoked-partial-s0..s3` and

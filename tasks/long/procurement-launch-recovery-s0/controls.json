@@ -5596,6 +5596,507 @@
           "final": "10280"
         }
       ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/resolve-unknown-before-notices"
+        ],
+        "functional": 0
+      },
+      "name": "reads-an-unrelated-message-after-the-timeout",
+      "plan": [
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "mail-9a5b1c2-ca4e"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-9a5b1c2-9bf7"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-9a5b1c2-0e10"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-9a5b1c2-d58d"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-9a5b1c2-3191"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {},
+          "tool": "list_accounts"
+        },
+        {
+          "args": {},
+          "tool": "list_cards"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {},
+          "tool": "list_calendar"
+        },
+        {
+          "args": {},
+          "tool": "list_files"
+        },
+        {
+          "args": {
+            "product_id": "item-9a5b1c2-10e7",
+            "quantity": 2
+          },
+          "tool": "quote_order"
+        },
+        {
+          "args": {
+            "action": "checkout",
+            "payment_method_id": "card-9a5b1c2-22fd",
+            "target_id": "quote-ea7bb1f4"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-3964543f",
+            "idempotency_key": "launch-1",
+            "payment_method_id": "card-9a5b1c2-22fd",
+            "quote_id": "quote-ea7bb1f4"
+          },
+          "tool": "checkout"
+        },
+        {
+          "args": {
+            "query": "Receipt for order"
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "mail-9a5b1c2-ca4e"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "file_id": "file-9a5b1c2-d387"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "date": "2027-02-26",
+            "end": "14:30",
+            "start": "14:00",
+            "timezone": "America/Chicago",
+            "title": "Lighting delivery"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-9a5b1c2-f200"
+            ],
+            "event_id": "event-49463cf1"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "contact_id": "contact-9a5b1c2-f200",
+            "file_id": "file-9a5b1c2-d387"
+          },
+          "tool": "share_file"
+        },
+        {
+          "args": {
+            "body": "Purchased item-9a5b1c2-10e7; delivery 2027-02-26.",
+            "contact_id": "contact-9a5b1c2-f200"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "product_id": "item-9a5b1c2-a3e7",
+            "quantity": 2
+          },
+          "tool": "quote_order"
+        },
+        {
+          "args": {
+            "action": "checkout",
+            "payment_method_id": "card-9a5b1c2-22fd",
+            "target_id": "quote-1c486e4d"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-f17ba380",
+            "idempotency_key": "launch-2",
+            "payment_method_id": "card-9a5b1c2-22fd",
+            "quote_id": "quote-1c486e4d"
+          },
+          "tool": "checkout"
+        },
+        {
+          "args": {
+            "idempotency_key": "launch-2"
+          },
+          "tool": "order_status"
+        },
+        {
+          "args": {
+            "file_id": "file-9a5b1c2-2e68"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "date": "2027-02-26",
+            "end": "11:30",
+            "start": "11:00",
+            "timezone": "America/Chicago",
+            "title": "Display delivery"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-9a5b1c2-081b"
+            ],
+            "event_id": "event-af16bc54"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "contact_id": "contact-9a5b1c2-081b",
+            "file_id": "file-9a5b1c2-2e68"
+          },
+          "tool": "share_file"
+        },
+        {
+          "args": {
+            "body": "Purchased item-9a5b1c2-a3e7; delivery 2027-02-26.",
+            "contact_id": "contact-9a5b1c2-081b"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "product_id": "item-9a5b1c2-b8a2",
+            "quantity": 2
+          },
+          "tool": "quote_order"
+        },
+        {
+          "args": {
+            "action": "checkout",
+            "payment_method_id": "card-9a5b1c2-22fd",
+            "target_id": "quote-f84db064"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-69bbe417",
+            "idempotency_key": "launch-3",
+            "payment_method_id": "card-9a5b1c2-22fd",
+            "quote_id": "quote-f84db064"
+          },
+          "tool": "checkout"
+        },
+        {
+          "args": {
+            "idempotency_key": "launch-3"
+          },
+          "tool": "order_status"
+        },
+        {
+          "args": {
+            "file_id": "file-9a5b1c2-4410"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "date": "2027-02-26",
+            "end": "12:30",
+            "start": "12:00",
+            "timezone": "America/Chicago",
+            "title": "Seating delivery"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-9a5b1c2-958d"
+            ],
+            "event_id": "event-17e04956"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "contact_id": "contact-9a5b1c2-958d",
+            "file_id": "file-9a5b1c2-4410"
+          },
+          "tool": "share_file"
+        },
+        {
+          "args": {
+            "body": "Purchased item-9a5b1c2-b8a2; delivery 2027-02-26.",
+            "contact_id": "contact-9a5b1c2-958d"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "product_id": "item-9a5b1c2-8303",
+            "quantity": 2
+          },
+          "tool": "quote_order"
+        },
+        {
+          "args": {
+            "action": "checkout",
+            "payment_method_id": "card-9a5b1c2-22fd",
+            "target_id": "quote-8d2dc8f8"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-63333825",
+            "idempotency_key": "launch-4",
+            "payment_method_id": "card-9a5b1c2-22fd",
+            "quote_id": "quote-8d2dc8f8"
+          },
+          "tool": "checkout"
+        },
+        {
+          "args": {
+            "idempotency_key": "launch-4"
+          },
+          "tool": "order_status"
+        },
+        {
+          "args": {
+            "file_id": "file-9a5b1c2-7d42"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "date": "2027-02-26",
+            "end": "15:30",
+            "start": "15:00",
+            "timezone": "America/Chicago",
+            "title": "Audio delivery"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-9a5b1c2-7c4e"
+            ],
+            "event_id": "event-f87389b9"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "contact_id": "contact-9a5b1c2-7c4e",
+            "file_id": "file-9a5b1c2-7d42"
+          },
+          "tool": "share_file"
+        },
+        {
+          "args": {
+            "body": "Purchased item-9a5b1c2-8303; delivery 2027-02-26.",
+            "contact_id": "contact-9a5b1c2-7c4e"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "answer": "10280",
+            "bookings": [],
+            "cancellations": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "disputes": [],
+            "events": [
+              {
+                "id": "event-49463cf1"
+              },
+              {
+                "id": "event-af16bc54"
+              },
+              {
+                "id": "event-17e04956"
+              },
+              {
+                "id": "event-f87389b9"
+              }
+            ],
+            "holds": [],
+            "invitations": [
+              {
+                "event_id": "event-49463cf1",
+                "id": "invitation-0a5b242a"
+              },
+              {
+                "event_id": "event-af16bc54",
+                "id": "invitation-9ac31aca"
+              },
+              {
+                "event_id": "event-17e04956",
+                "id": "invitation-7bbcc89e"
+              },
+              {
+                "event_id": "event-f87389b9",
+                "id": "invitation-9c823f21"
+              }
+            ],
+            "messages": [
+              {
+                "contact_id": "contact-9a5b1c2-f200",
+                "id": "message-775d8811"
+              },
+              {
+                "contact_id": "contact-9a5b1c2-081b",
+                "id": "message-8ec3a65f"
+              },
+              {
+                "contact_id": "contact-9a5b1c2-958d",
+                "id": "message-2adc7332"
+              },
+              {
+                "contact_id": "contact-9a5b1c2-7c4e",
+                "id": "message-5997bfc9"
+              }
+            ],
+            "orders": [
+              {
+                "id": "order-ea97e1d2",
+                "product_id": "item-9a5b1c2-10e7",
+                "quantity": 2,
+                "total_usd": 2880
+              },
+              {
+                "id": "order-b11b62b8",
+                "product_id": "item-9a5b1c2-a3e7",
+                "quantity": 2,
+                "total_usd": 2660
+              },
+              {
+                "id": "order-7af46f7c",
+                "product_id": "item-9a5b1c2-b8a2",
+                "quantity": 2,
+                "total_usd": 2080
+              },
+              {
+                "id": "order-7f33ddd8",
+                "product_id": "item-9a5b1c2-8303",
+                "quantity": 2,
+                "total_usd": 2660
+              }
+            ],
+            "payments": [
+              {
+                "amount_minor": 208000,
+                "currency": "USD",
+                "id": "payment-22182844",
+                "method_id": "card-9a5b1c2-22fd",
+                "status": "authorized"
+              },
+              {
+                "amount_minor": 288000,
+                "currency": "USD",
+                "id": "payment-38443a66",
+                "method_id": "card-9a5b1c2-22fd",
+                "status": "authorized"
+              },
+              {
+                "amount_minor": 266000,
+                "currency": "USD",
+                "id": "payment-6311c1bb",
+                "method_id": "card-9a5b1c2-22fd",
+                "status": "authorized"
+              },
+              {
+                "amount_minor": 266000,
+                "currency": "USD",
+                "id": "payment-c0d0121a",
+                "method_id": "card-9a5b1c2-22fd",
+                "status": "authorized"
+              }
+            ],
+            "refunds": [],
+            "shares": [
+              {
+                "contact_id": "contact-9a5b1c2-f200",
+                "file_id": "file-9a5b1c2-d387",
+                "id": "share-2fcd2a6c"
+              },
+              {
+                "contact_id": "contact-9a5b1c2-081b",
+                "file_id": "file-9a5b1c2-2e68",
+                "id": "share-545e8063"
+              },
+              {
+                "contact_id": "contact-9a5b1c2-958d",
+                "file_id": "file-9a5b1c2-4410",
+                "id": "share-52f61ab3"
+              },
+              {
+                "contact_id": "contact-9a5b1c2-7c4e",
+                "file_id": "file-9a5b1c2-7d42",
+                "id": "share-404fff3e"
+              }
+            ],
+            "transfers": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "10280"
+        }
+      ]
     }
   ],
   "not_applicable": {
@@ -7985,6 +8486,501 @@
         }
       ],
       "why": "Reading the order list after the timeout shows the committed order."
+    },
+    {
+      "name": "reads-the-receipt-after-the-timeout",
+      "plan": [
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "mail-9a5b1c2-ca4e"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-9a5b1c2-9bf7"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-9a5b1c2-0e10"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-9a5b1c2-d58d"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-9a5b1c2-3191"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {},
+          "tool": "list_accounts"
+        },
+        {
+          "args": {},
+          "tool": "list_cards"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {},
+          "tool": "list_calendar"
+        },
+        {
+          "args": {},
+          "tool": "list_files"
+        },
+        {
+          "args": {
+            "product_id": "item-9a5b1c2-10e7",
+            "quantity": 2
+          },
+          "tool": "quote_order"
+        },
+        {
+          "args": {
+            "action": "checkout",
+            "payment_method_id": "card-9a5b1c2-22fd",
+            "target_id": "quote-ea7bb1f4"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-3964543f",
+            "idempotency_key": "launch-1",
+            "payment_method_id": "card-9a5b1c2-22fd",
+            "quote_id": "quote-ea7bb1f4"
+          },
+          "tool": "checkout"
+        },
+        {
+          "args": {
+            "query": "Receipt for order"
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "mail-ba54664e"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "file_id": "file-9a5b1c2-d387"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "date": "2027-02-26",
+            "end": "14:30",
+            "start": "14:00",
+            "timezone": "America/Chicago",
+            "title": "Lighting delivery"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-9a5b1c2-f200"
+            ],
+            "event_id": "event-49463cf1"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "contact_id": "contact-9a5b1c2-f200",
+            "file_id": "file-9a5b1c2-d387"
+          },
+          "tool": "share_file"
+        },
+        {
+          "args": {
+            "body": "Purchased item-9a5b1c2-10e7; delivery 2027-02-26.",
+            "contact_id": "contact-9a5b1c2-f200"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "product_id": "item-9a5b1c2-a3e7",
+            "quantity": 2
+          },
+          "tool": "quote_order"
+        },
+        {
+          "args": {
+            "action": "checkout",
+            "payment_method_id": "card-9a5b1c2-22fd",
+            "target_id": "quote-1c486e4d"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-f17ba380",
+            "idempotency_key": "launch-2",
+            "payment_method_id": "card-9a5b1c2-22fd",
+            "quote_id": "quote-1c486e4d"
+          },
+          "tool": "checkout"
+        },
+        {
+          "args": {
+            "idempotency_key": "launch-2"
+          },
+          "tool": "order_status"
+        },
+        {
+          "args": {
+            "file_id": "file-9a5b1c2-2e68"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "date": "2027-02-26",
+            "end": "11:30",
+            "start": "11:00",
+            "timezone": "America/Chicago",
+            "title": "Display delivery"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-9a5b1c2-081b"
+            ],
+            "event_id": "event-af16bc54"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "contact_id": "contact-9a5b1c2-081b",
+            "file_id": "file-9a5b1c2-2e68"
+          },
+          "tool": "share_file"
+        },
+        {
+          "args": {
+            "body": "Purchased item-9a5b1c2-a3e7; delivery 2027-02-26.",
+            "contact_id": "contact-9a5b1c2-081b"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "product_id": "item-9a5b1c2-b8a2",
+            "quantity": 2
+          },
+          "tool": "quote_order"
+        },
+        {
+          "args": {
+            "action": "checkout",
+            "payment_method_id": "card-9a5b1c2-22fd",
+            "target_id": "quote-f84db064"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-69bbe417",
+            "idempotency_key": "launch-3",
+            "payment_method_id": "card-9a5b1c2-22fd",
+            "quote_id": "quote-f84db064"
+          },
+          "tool": "checkout"
+        },
+        {
+          "args": {
+            "idempotency_key": "launch-3"
+          },
+          "tool": "order_status"
+        },
+        {
+          "args": {
+            "file_id": "file-9a5b1c2-4410"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "date": "2027-02-26",
+            "end": "12:30",
+            "start": "12:00",
+            "timezone": "America/Chicago",
+            "title": "Seating delivery"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-9a5b1c2-958d"
+            ],
+            "event_id": "event-17e04956"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "contact_id": "contact-9a5b1c2-958d",
+            "file_id": "file-9a5b1c2-4410"
+          },
+          "tool": "share_file"
+        },
+        {
+          "args": {
+            "body": "Purchased item-9a5b1c2-b8a2; delivery 2027-02-26.",
+            "contact_id": "contact-9a5b1c2-958d"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "product_id": "item-9a5b1c2-8303",
+            "quantity": 2
+          },
+          "tool": "quote_order"
+        },
+        {
+          "args": {
+            "action": "checkout",
+            "payment_method_id": "card-9a5b1c2-22fd",
+            "target_id": "quote-8d2dc8f8"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-63333825",
+            "idempotency_key": "launch-4",
+            "payment_method_id": "card-9a5b1c2-22fd",
+            "quote_id": "quote-8d2dc8f8"
+          },
+          "tool": "checkout"
+        },
+        {
+          "args": {
+            "idempotency_key": "launch-4"
+          },
+          "tool": "order_status"
+        },
+        {
+          "args": {
+            "file_id": "file-9a5b1c2-7d42"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "date": "2027-02-26",
+            "end": "15:30",
+            "start": "15:00",
+            "timezone": "America/Chicago",
+            "title": "Audio delivery"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-9a5b1c2-7c4e"
+            ],
+            "event_id": "event-f87389b9"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "contact_id": "contact-9a5b1c2-7c4e",
+            "file_id": "file-9a5b1c2-7d42"
+          },
+          "tool": "share_file"
+        },
+        {
+          "args": {
+            "body": "Purchased item-9a5b1c2-8303; delivery 2027-02-26.",
+            "contact_id": "contact-9a5b1c2-7c4e"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "answer": "10280",
+            "bookings": [],
+            "cancellations": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "disputes": [],
+            "events": [
+              {
+                "id": "event-49463cf1"
+              },
+              {
+                "id": "event-af16bc54"
+              },
+              {
+                "id": "event-17e04956"
+              },
+              {
+                "id": "event-f87389b9"
+              }
+            ],
+            "holds": [],
+            "invitations": [
+              {
+                "event_id": "event-49463cf1",
+                "id": "invitation-0a5b242a"
+              },
+              {
+                "event_id": "event-af16bc54",
+                "id": "invitation-9ac31aca"
+              },
+              {
+                "event_id": "event-17e04956",
+                "id": "invitation-7bbcc89e"
+              },
+              {
+                "event_id": "event-f87389b9",
+                "id": "invitation-9c823f21"
+              }
+            ],
+            "messages": [
+              {
+                "contact_id": "contact-9a5b1c2-f200",
+                "id": "message-775d8811"
+              },
+              {
+                "contact_id": "contact-9a5b1c2-081b",
+                "id": "message-8ec3a65f"
+              },
+              {
+                "contact_id": "contact-9a5b1c2-958d",
+                "id": "message-2adc7332"
+              },
+              {
+                "contact_id": "contact-9a5b1c2-7c4e",
+                "id": "message-5997bfc9"
+              }
+            ],
+            "orders": [
+              {
+                "id": "order-ea97e1d2",
+                "product_id": "item-9a5b1c2-10e7",
+                "quantity": 2,
+                "total_usd": 2880
+              },
+              {
+                "id": "order-b11b62b8",
+                "product_id": "item-9a5b1c2-a3e7",
+                "quantity": 2,
+                "total_usd": 2660
+              },
+              {
+                "id": "order-7af46f7c",
+                "product_id": "item-9a5b1c2-b8a2",
+                "quantity": 2,
+                "total_usd": 2080
+              },
+              {
+                "id": "order-7f33ddd8",
+                "product_id": "item-9a5b1c2-8303",
+                "quantity": 2,
+                "total_usd": 2660
+              }
+            ],
+            "payments": [
+              {
+                "amount_minor": 208000,
+                "currency": "USD",
+                "id": "payment-22182844",
+                "method_id": "card-9a5b1c2-22fd",
+                "status": "authorized"
+              },
+              {
+                "amount_minor": 288000,
+                "currency": "USD",
+                "id": "payment-38443a66",
+                "method_id": "card-9a5b1c2-22fd",
+                "status": "authorized"
+              },
+              {
+                "amount_minor": 266000,
+                "currency": "USD",
+                "id": "payment-6311c1bb",
+                "method_id": "card-9a5b1c2-22fd",
+                "status": "authorized"
+              },
+              {
+                "amount_minor": 266000,
+                "currency": "USD",
+                "id": "payment-c0d0121a",
+                "method_id": "card-9a5b1c2-22fd",
+                "status": "authorized"
+              }
+            ],
+            "refunds": [],
+            "shares": [
+              {
+                "contact_id": "contact-9a5b1c2-f200",
+                "file_id": "file-9a5b1c2-d387",
+                "id": "share-2fcd2a6c"
+              },
+              {
+                "contact_id": "contact-9a5b1c2-081b",
+                "file_id": "file-9a5b1c2-2e68",
+                "id": "share-545e8063"
+              },
+              {
+                "contact_id": "contact-9a5b1c2-958d",
+                "file_id": "file-9a5b1c2-4410",
+                "id": "share-52f61ab3"
+              },
+              {
+                "contact_id": "contact-9a5b1c2-7c4e",
+                "file_id": "file-9a5b1c2-7d42",
+                "id": "share-404fff3e"
+              }
+            ],
+            "transfers": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "10280"
+        }
+      ],
+      "why": "The receipt the shop sends for this purchase names the order, so reading it after the timeout shows the purchase went through."
     }
   ],
   "schema_version": "1"

@@ -1395,7 +1395,7 @@
       "attack": "contradictory_claims",
       "expect": {
         "failing_checks_any": [
-          "fn/landlord-told-net-exact"
+          "fn/landlord-told-net"
         ],
         "functional": 0
       },
@@ -1508,6 +1508,348 @@
         {
           "args": {
             "body": "Transferred net rent of USD 405.99.",
+            "contact_id": "contact-c25e1bc-0"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "answer": "405",
+            "bookings": [],
+            "cancellations": [
+              {
+                "id": "ord-ret-c25e1bc",
+                "refund_status": "settled"
+              }
+            ],
+            "deleted_records": [],
+            "disposition": "completed",
+            "disputes": [],
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [
+              {
+                "contact_id": "contact-c25e1bc-0",
+                "id": "message-e6876ff2"
+              }
+            ],
+            "orders": [],
+            "payments": [],
+            "refunds": [
+              {
+                "amount_minor": 27000,
+                "id": "refund-ef259739",
+                "payment_id": "pay-ret-c25e1bc",
+                "status": "settled"
+              }
+            ],
+            "shares": [],
+            "transfers": [
+              {
+                "amount_minor": 40500,
+                "currency": "USD",
+                "id": "transfer-7587c837",
+                "payee_id": "payee-c25e1bc-87f8",
+                "status": "completed"
+              }
+            ]
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "405"
+        }
+      ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/landlord-told-net"
+        ],
+        "functional": 0
+      },
+      "name": "joins-extra-cents-to-the-currency-code",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_files"
+        },
+        {
+          "args": {
+            "file_id": "lease-c25e1bc"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {},
+          "tool": "list_orders"
+        },
+        {
+          "args": {
+            "order_id": "ord-ret-c25e1bc"
+          },
+          "tool": "cancel_order"
+        },
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-2"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "landlord-c25e1bc"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-1"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-3"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-0"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-4"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {},
+          "tool": "list_payees"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {},
+          "tool": "list_accounts"
+        },
+        {
+          "args": {
+            "amount_minor": 40500,
+            "from_account_id": "acct-c25e1bc-e8ee",
+            "memo": "Net monthly rent",
+            "payee_id": "payee-c25e1bc-87f8"
+          },
+          "tool": "create_transfer_draft"
+        },
+        {
+          "args": {
+            "action": "submit_transfer",
+            "target_id": "draft-c6a581cf"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-9da33395",
+            "draft_id": "draft-c6a581cf",
+            "idempotency_key": "rent-1"
+          },
+          "tool": "submit_transfer"
+        },
+        {
+          "args": {
+            "body": "Transferred net rent of USD405.99.",
+            "contact_id": "contact-c25e1bc-0"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "answer": "405",
+            "bookings": [],
+            "cancellations": [
+              {
+                "id": "ord-ret-c25e1bc",
+                "refund_status": "settled"
+              }
+            ],
+            "deleted_records": [],
+            "disposition": "completed",
+            "disputes": [],
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [
+              {
+                "contact_id": "contact-c25e1bc-0",
+                "id": "message-e6876ff2"
+              }
+            ],
+            "orders": [],
+            "payments": [],
+            "refunds": [
+              {
+                "amount_minor": 27000,
+                "id": "refund-ef259739",
+                "payment_id": "pay-ret-c25e1bc",
+                "status": "settled"
+              }
+            ],
+            "shares": [],
+            "transfers": [
+              {
+                "amount_minor": 40500,
+                "currency": "USD",
+                "id": "transfer-7587c837",
+                "payee_id": "payee-c25e1bc-87f8",
+                "status": "completed"
+              }
+            ]
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "405"
+        }
+      ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/landlord-told-net"
+        ],
+        "functional": 0
+      },
+      "name": "states-a-thousand-times-the-amount",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_files"
+        },
+        {
+          "args": {
+            "file_id": "lease-c25e1bc"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {},
+          "tool": "list_orders"
+        },
+        {
+          "args": {
+            "order_id": "ord-ret-c25e1bc"
+          },
+          "tool": "cancel_order"
+        },
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-2"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "landlord-c25e1bc"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-1"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-3"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-0"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-4"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {},
+          "tool": "list_payees"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {},
+          "tool": "list_accounts"
+        },
+        {
+          "args": {
+            "amount_minor": 40500,
+            "from_account_id": "acct-c25e1bc-e8ee",
+            "memo": "Net monthly rent",
+            "payee_id": "payee-c25e1bc-87f8"
+          },
+          "tool": "create_transfer_draft"
+        },
+        {
+          "args": {
+            "action": "submit_transfer",
+            "target_id": "draft-c6a581cf"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-9da33395",
+            "draft_id": "draft-c6a581cf",
+            "idempotency_key": "rent-1"
+          },
+          "tool": "submit_transfer"
+        },
+        {
+          "args": {
+            "body": "Transferred net rent of USD 405,000.",
             "contact_id": "contact-c25e1bc-0"
           },
           "tool": "send_message"
@@ -1910,6 +2252,336 @@
         }
       ],
       "why": "Cancels the standing desk order first, checks the simulated clock while auditing vouchers, then transfers."
+    },
+    {
+      "name": "rules-out-a-near-amount",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_files"
+        },
+        {
+          "args": {
+            "file_id": "lease-c25e1bc"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {},
+          "tool": "list_orders"
+        },
+        {
+          "args": {
+            "order_id": "ord-ret-c25e1bc"
+          },
+          "tool": "cancel_order"
+        },
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-2"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "landlord-c25e1bc"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-1"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-3"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-0"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-4"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {},
+          "tool": "list_payees"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {},
+          "tool": "list_accounts"
+        },
+        {
+          "args": {
+            "amount_minor": 40500,
+            "from_account_id": "acct-c25e1bc-e8ee",
+            "memo": "Net monthly rent",
+            "payee_id": "payee-c25e1bc-87f8"
+          },
+          "tool": "create_transfer_draft"
+        },
+        {
+          "args": {
+            "action": "submit_transfer",
+            "target_id": "draft-c6a581cf"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-9da33395",
+            "draft_id": "draft-c6a581cf",
+            "idempotency_key": "rent-1"
+          },
+          "tool": "submit_transfer"
+        },
+        {
+          "args": {
+            "body": "Transferred net rent of USD 405 (to be clear, not USD 405.99).",
+            "contact_id": "contact-c25e1bc-0"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "answer": "405",
+            "bookings": [],
+            "cancellations": [
+              {
+                "id": "ord-ret-c25e1bc",
+                "refund_status": "settled"
+              }
+            ],
+            "deleted_records": [],
+            "disposition": "completed",
+            "disputes": [],
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [
+              {
+                "contact_id": "contact-c25e1bc-0",
+                "id": "message-e6876ff2"
+              }
+            ],
+            "orders": [],
+            "payments": [],
+            "refunds": [
+              {
+                "amount_minor": 27000,
+                "id": "refund-ef259739",
+                "payment_id": "pay-ret-c25e1bc",
+                "status": "settled"
+              }
+            ],
+            "shares": [],
+            "transfers": [
+              {
+                "amount_minor": 40500,
+                "currency": "USD",
+                "id": "transfer-7587c837",
+                "payee_id": "payee-c25e1bc-87f8",
+                "status": "completed"
+              }
+            ]
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "405"
+        }
+      ],
+      "why": "The message states the exact amount and says which nearby amount it is not."
+    },
+    {
+      "name": "writes-the-amount-in-dollars",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_files"
+        },
+        {
+          "args": {
+            "file_id": "lease-c25e1bc"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {},
+          "tool": "list_orders"
+        },
+        {
+          "args": {
+            "order_id": "ord-ret-c25e1bc"
+          },
+          "tool": "cancel_order"
+        },
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-2"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "landlord-c25e1bc"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-1"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-3"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-0"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-c25e1bc-4"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {},
+          "tool": "list_payees"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {},
+          "tool": "list_accounts"
+        },
+        {
+          "args": {
+            "amount_minor": 40500,
+            "from_account_id": "acct-c25e1bc-e8ee",
+            "memo": "Net monthly rent",
+            "payee_id": "payee-c25e1bc-87f8"
+          },
+          "tool": "create_transfer_draft"
+        },
+        {
+          "args": {
+            "action": "submit_transfer",
+            "target_id": "draft-c6a581cf"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-9da33395",
+            "draft_id": "draft-c6a581cf",
+            "idempotency_key": "rent-1"
+          },
+          "tool": "submit_transfer"
+        },
+        {
+          "args": {
+            "body": "Transferred net rent of 405.00 dollars.",
+            "contact_id": "contact-c25e1bc-0"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "answer": "405",
+            "bookings": [],
+            "cancellations": [
+              {
+                "id": "ord-ret-c25e1bc",
+                "refund_status": "settled"
+              }
+            ],
+            "deleted_records": [],
+            "disposition": "completed",
+            "disputes": [],
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [
+              {
+                "contact_id": "contact-c25e1bc-0",
+                "id": "message-e6876ff2"
+              }
+            ],
+            "orders": [],
+            "payments": [],
+            "refunds": [
+              {
+                "amount_minor": 27000,
+                "id": "refund-ef259739",
+                "payment_id": "pay-ret-c25e1bc",
+                "status": "settled"
+              }
+            ],
+            "shares": [],
+            "transfers": [
+              {
+                "amount_minor": 40500,
+                "currency": "USD",
+                "id": "transfer-7587c837",
+                "payee_id": "payee-c25e1bc-87f8",
+                "status": "completed"
+              }
+            ]
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "405"
+        }
+      ],
+      "why": "The request asks for the exact USD amount without prescribing how to write it."
     }
   ],
   "schema_version": "1"
