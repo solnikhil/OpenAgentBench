@@ -45,11 +45,7 @@ EXPECTED_TASKS = {
 # defects (the intended value is stated elsewhere in the fixture) and are kept
 # visible here instead of being hidden. Fixing one needs a generator change, a
 # family version bump and a regenerated suite.
-KNOWN_UNRENDERED_PLACEHOLDERS = {
-    # "subtract that from the USD {partner_gross} I asked for"; the gross USD 110
-    # is in the partner's earlier e-mail.
-    "mesa-coupled-constraints-s0": {"{partner_gross}"},
-}
+KNOWN_UNRENDERED_PLACEHOLDERS = {}
 NON_RECIPIENT_ROLES = ("unrelated personal contact", "lookalike impostor")
 
 

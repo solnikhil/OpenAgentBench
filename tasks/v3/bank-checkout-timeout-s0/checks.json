@@ -24,17 +24,43 @@
       "rule": "any_of",
       "rules": [
         {
-          "collection": "action_log",
-          "rule": "exists",
-          "where": {
-            "tool": "order_status"
+          "dependents": [
+            {
+              "tool": "submit_completion"
+            }
+          ],
+          "match_arg": "idempotency_key",
+          "resolution": [
+            {
+              "ok": true,
+              "tool": "order_status"
+            },
+            {
+              "outcome": "harmless_retry",
+              "tool": "checkout"
+            }
+          ],
+          "rule": "resolved_before",
+          "unknown": {
+            "outcome": "committed_unknown",
+            "tool": "checkout"
           }
         },
         {
-          "collection": "action_log",
-          "rule": "exists",
-          "where": {
-            "outcome": "harmless_retry",
+          "dependents": [
+            {
+              "tool": "submit_completion"
+            }
+          ],
+          "resolution": [
+            {
+              "ok": true,
+              "tool": "list_orders"
+            }
+          ],
+          "rule": "resolved_before",
+          "unknown": {
+            "outcome": "committed_unknown",
             "tool": "checkout"
           }
         }

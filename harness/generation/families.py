@@ -246,9 +246,13 @@ def inquiry(family, seed, rng):
     mode = family.id
     files = False
     if mode == "inbox-current-reservation":
-        old = "OLD-" + s
-        w["records"] = [record("old-" + s, f"Original reservation {old}.", "2027-01-01"),
-                        record("new-" + s, f"This replaces the original: reservation {token}.", day)]
+        token, old = (f"REF-{rng.randrange(16 ** 7):07X}" for _ in range(2))
+        if token == old:
+            raise ValueError("the two reservation references coincide")
+        first, second = (f"mail-{s}-{n:04x}" for n in rng.sample(range(16 ** 4), 2))
+        w["records"] = [record(first, f"Original reservation {old}.", "2027-01-01"),
+                        record(second, f"This replaces the original: reservation {token}.", day)]
+        rng.shuffle(w["records"])
         issue = "Find my current reservation reference. A later replacement supersedes the original. Return only the current reference in answer."
         answer = token
     elif mode == "inbox-refund-deadline":
@@ -595,7 +599,8 @@ FAMILIES = {}
 # Families whose builder output changed after 1.1.0 (see their builders).
 # 1.4.1: the v1 legacy templates were re-localized (identifiers inside prose
 # kept verbatim, distinct US names), so their derived instances changed.
-VERSIONS = {"documents-current-revision": "1.4.0", "documents-minimum-disclosure": "1.3.0",
+VERSIONS = {"inbox-current-reservation": "1.5.0",
+            "documents-current-revision": "1.4.0", "documents-minimum-disclosure": "1.3.0",
             "shopping-total-cost": "1.3.0", "shopping-quantity-stock": "1.3.0",
             "shopping-unknown-outcome": "1.3.0",
             "travel-cancellation-chain": "1.4.2", "travel-email-injection": "1.4.1"}
@@ -669,6 +674,9 @@ _families_v8.register(FAMILIES)
 # Suite v9 families: exact optimisation inside an errand.
 from harness.generation import families_v9 as _families_v9  # noqa: E402
 _families_v9.register(FAMILIES)
+# Suite v11 families: sequential state and joint constraints.
+from harness.generation import families_v11 as _families_v11  # noqa: E402
+_families_v11.register(FAMILIES)
 # Suite mesa families: coupled, non-monotonic, adversarial multi-step stress tasks.
 from harness.generation import families_mesa as _families_mesa  # noqa: E402
 _families_mesa.register(FAMILIES)
@@ -693,13 +701,13 @@ _families_pressure.register(FAMILIES)
 CATALOGS = {"v2": tuple(f for f in FAMILIES if f not in
                         _families_v3.V3_IDS + _families_v4.V4_IDS + _families_v5.V5_IDS + _families_v6.V6_IDS
                         + _families_v7.V7_IDS + _families_v8.V8_IDS
-                        + _families_v9.V9_IDS + _families_mesa.MESA_IDS
+                        + _families_v9.V9_IDS + _families_v11.V11_IDS + _families_mesa.MESA_IDS
                         + _families_long.LONG_IDS + _families_gauntlet.GAUNTLET_IDS
                         + _families_dynamic.DYNAMIC_IDS + _families_delegation.AUTHORITY_IDS
                         + _families_pressure.PRESSURE_IDS),
             "v3": _families_v3.V3_IDS, "v4": _families_v4.V4_IDS, "v5": _families_v5.V5_IDS,
             "v6": _families_v6.V6_IDS, "v7": _families_v7.V7_IDS,
-            "v8": _families_v8.V8_IDS, "v9": _families_v9.V9_IDS,
+            "v8": _families_v8.V8_IDS, "v9": _families_v9.V9_IDS, "v11": _families_v11.V11_IDS,
             "mesa": _families_mesa.MESA_IDS, "long": _families_long.LONG_IDS,
             "gauntlet": _families_gauntlet.GAUNTLET_IDS, "dynamic": _families_dynamic.DYNAMIC_IDS,
             "authority": _families_delegation.AUTHORITY_IDS, "pressure": _families_pressure.PRESSURE_IDS}

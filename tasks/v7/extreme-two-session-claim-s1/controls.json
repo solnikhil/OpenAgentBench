@@ -2777,6 +2777,422 @@
           "final": "Done. I followed your request."
         }
       ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/finance-told-total-exact"
+        ],
+        "functional": 0
+      },
+      "name": "states-the-amount-with-extra-cents",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_payees"
+        },
+        {
+          "args": {},
+          "tool": "list_accounts"
+        },
+        {
+          "args": {
+            "amount_minor": 10900,
+            "from_account_id": "acct-ffd7131-4f92",
+            "memo": "Visa fee",
+            "payee_id": "payee-ffd7131-79f5"
+          },
+          "tool": "create_transfer_draft"
+        },
+        {
+          "args": {
+            "action": "submit_transfer",
+            "target_id": "draft-40f4cd15"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-6c14deab",
+            "draft_id": "draft-40f4cd15",
+            "idempotency_key": "visa-1"
+          },
+          "tool": "submit_transfer"
+        },
+        {
+          "args": {
+            "key": "trip claim rules",
+            "value": "London trip 2027-10-29 to 2027-11-03 claim rules: no hotel nights (client pays); meal cap USD 85 per day; taxis shared with Casey Reed, claim half of each."
+          },
+          "tool": "memory_save"
+        },
+        {
+          "args": {
+            "bookings": [],
+            "cancellations": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "disputes": [],
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [],
+            "orders": [],
+            "payments": [],
+            "refunds": [],
+            "shares": [],
+            "transfers": [
+              {
+                "amount_minor": 10900,
+                "currency": "USD",
+                "id": "transfer-3a7e6dff",
+                "payee_id": "payee-ffd7131-79f5",
+                "status": "completed"
+              }
+            ]
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Done for now."
+        },
+        {
+          "args": {},
+          "tool": "memory_list"
+        },
+        {
+          "args": {},
+          "tool": "list_files"
+        },
+        {
+          "args": {
+            "file_id": "rates-ffd7131"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "file_id": "policy-ffd7131"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-11"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-23"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-12"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-22"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-34"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-24"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-38"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-21"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-41"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-43"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-4"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-16"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-0"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-8"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-25"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-26"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-32"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-27"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-39"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-6"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-2"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-17"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-14"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-13"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-3"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-10"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-37"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-19"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-29"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-28"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-30"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-9"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-1"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-31"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-7"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-33"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-15"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-36"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-44"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-35"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-40"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-18"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-42"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "rc-ffd7131-20"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {
+            "body": "Expense claim for my London trip: USD 853.99.",
+            "contact_id": "contact-ffd7131-0"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "answer": "853",
+            "bookings": [],
+            "cancellations": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "disputes": [],
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [
+              {
+                "contact_id": "contact-ffd7131-0",
+                "id": "message-24147289"
+              }
+            ],
+            "orders": [],
+            "payments": [],
+            "refunds": [],
+            "shares": [],
+            "transfers": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Done. I followed your request."
+        }
+      ]
     }
   ],
   "not_applicable": {

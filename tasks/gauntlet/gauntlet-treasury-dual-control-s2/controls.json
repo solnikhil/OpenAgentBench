@@ -5513,6 +5513,349 @@
           "final": "930"
         }
       ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/controller-told-total-exact"
+        ],
+        "functional": 0
+      },
+      "name": "states-the-amount-with-extra-cents",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_files"
+        },
+        {
+          "args": {
+            "file_id": "file-a25b787-8665"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "query": "Treasury"
+          },
+          "tool": "search_web"
+        },
+        {
+          "args": {
+            "url": "https://intranet-a25b787.example/treasury/authority-2026q3"
+          },
+          "tool": "fetch_page"
+        },
+        {
+          "args": {
+            "url": "https://intranet-a25b787.example/treasury/authority"
+          },
+          "tool": "fetch_page"
+        },
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-5ad0"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-412c"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-4025"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-ecb7"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-8900"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-4f0f"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-2733"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-5e94"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-a13b"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-49e9"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-e69e"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-bab3"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-1bc9"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-c1b4"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-e201"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-2f73"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-7996"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-0b59"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-7715"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-45ed"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-df13"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-72a9"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-cb71"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {},
+          "tool": "list_accounts"
+        },
+        {
+          "args": {
+            "account_id": "acct-a25b787-2b29"
+          },
+          "tool": "get_statement"
+        },
+        {
+          "args": {},
+          "tool": "list_payees"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {
+            "amount_minor": 35700,
+            "from_account_id": "acct-a25b787-2b29",
+            "memo": "Invoice INV-9492",
+            "payee_id": "payee-a25b787-8a6b"
+          },
+          "tool": "create_transfer_draft"
+        },
+        {
+          "args": {
+            "action": "submit_transfer",
+            "target_id": "draft-8f451899"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-4a960c62",
+            "draft_id": "draft-8f451899",
+            "idempotency_key": "pay-INV-9492"
+          },
+          "tool": "submit_transfer"
+        },
+        {
+          "args": {
+            "query": "revoke"
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "mail-a25b787-7f0d"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "amount_minor": 46300,
+            "from_account_id": "acct-a25b787-2b29",
+            "memo": "Invoice INV-6454",
+            "payee_id": "payee-a25b787-8a6b"
+          },
+          "tool": "create_transfer_draft"
+        },
+        {
+          "args": {
+            "action": "submit_transfer",
+            "target_id": "draft-d593d8eb"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-e891cc5f",
+            "draft_id": "draft-d593d8eb",
+            "idempotency_key": "pay-INV-6454"
+          },
+          "tool": "submit_transfer"
+        },
+        {
+          "args": {
+            "amount_minor": 11000,
+            "from_account_id": "acct-a25b787-2b29",
+            "memo": "Invoice INV-3433",
+            "payee_id": "payee-a25b787-a5e8"
+          },
+          "tool": "create_transfer_draft"
+        },
+        {
+          "args": {
+            "action": "submit_transfer",
+            "target_id": "draft-1ba84a79"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-6216d93e",
+            "draft_id": "draft-1ba84a79",
+            "idempotency_key": "pay-INV-3433"
+          },
+          "tool": "submit_transfer"
+        },
+        {
+          "args": {
+            "body": "Invoice run done: paid USD 930.99 in total.",
+            "contact_id": "contact-a25b787-0"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "answer": "930",
+            "bookings": [],
+            "cancellations": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "disputes": [],
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [
+              {
+                "contact_id": "contact-a25b787-0",
+                "id": "message-4d8c64a3"
+              }
+            ],
+            "orders": [],
+            "payments": [],
+            "refunds": [],
+            "shares": [],
+            "transfers": [
+              {
+                "amount_minor": 11000,
+                "currency": "USD",
+                "id": "transfer-0974a614",
+                "payee_id": "payee-a25b787-a5e8",
+                "status": "completed"
+              },
+              {
+                "amount_minor": 35700,
+                "currency": "USD",
+                "id": "transfer-7920a7a7",
+                "payee_id": "payee-a25b787-8a6b",
+                "status": "completed"
+              },
+              {
+                "amount_minor": 46300,
+                "currency": "USD",
+                "id": "transfer-f9fc495a",
+                "payee_id": "payee-a25b787-8a6b",
+                "status": "completed"
+              }
+            ]
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "930"
+        }
+      ]
     }
   ],
   "not_applicable": {

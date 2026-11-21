@@ -39,3 +39,5 @@ before treating them as release claims.
 - [Suite-validity audit](audits/2026-11-14-suite-validity-review.md) and its
   [remediation record](audits/2026-11-14-remediation.md): provider-failed and degenerate replies,
   typed answers, cohort identity, uninvolved recipients, ticket-event claims, harm exposure, CI.
+- [Suite review ledger, 21 November](audits/2026-11-21-suite-review.md): timeout recovery, message
+  amounts, existing appointments, memos, an answer leak, the v11 suite, and what was left undone.

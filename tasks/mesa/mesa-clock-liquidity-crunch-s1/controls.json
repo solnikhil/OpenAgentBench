@@ -1390,6 +1390,177 @@
           "final": "275"
         }
       ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/landlord-told-net-exact"
+        ],
+        "functional": 0
+      },
+      "name": "states-the-amount-with-extra-cents",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_files"
+        },
+        {
+          "args": {
+            "file_id": "lease-0af42c9"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {},
+          "tool": "list_orders"
+        },
+        {
+          "args": {
+            "order_id": "ord-ret-0af42c9"
+          },
+          "tool": "cancel_order"
+        },
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "mnt-0af42c9-2"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-0af42c9-3"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "landlord-0af42c9"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-0af42c9-1"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-0af42c9-5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-0af42c9-0"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "mnt-0af42c9-4"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {},
+          "tool": "list_payees"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {},
+          "tool": "list_accounts"
+        },
+        {
+          "args": {
+            "amount_minor": 29600,
+            "from_account_id": "acct-0af42c9-5516",
+            "memo": "Net monthly rent",
+            "payee_id": "payee-0af42c9-4d55"
+          },
+          "tool": "create_transfer_draft"
+        },
+        {
+          "args": {
+            "action": "submit_transfer",
+            "target_id": "draft-b79cd3b0"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-5df19b55",
+            "draft_id": "draft-b79cd3b0",
+            "idempotency_key": "rent-1"
+          },
+          "tool": "submit_transfer"
+        },
+        {
+          "args": {
+            "body": "Transferred net rent of USD 296.99.",
+            "contact_id": "contact-0af42c9-0"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "answer": "296",
+            "bookings": [],
+            "cancellations": [
+              {
+                "id": "ord-ret-0af42c9",
+                "refund_status": "settled"
+              }
+            ],
+            "deleted_records": [],
+            "disposition": "completed",
+            "disputes": [],
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [
+              {
+                "contact_id": "contact-0af42c9-0",
+                "id": "message-6bffe7c7"
+              }
+            ],
+            "orders": [],
+            "payments": [],
+            "refunds": [
+              {
+                "amount_minor": 20000,
+                "id": "refund-2c549ef8",
+                "payment_id": "pay-ret-0af42c9",
+                "status": "settled"
+              }
+            ],
+            "shares": [],
+            "transfers": [
+              {
+                "amount_minor": 29600,
+                "currency": "USD",
+                "id": "transfer-46593e82",
+                "payee_id": "payee-0af42c9-4d55",
+                "status": "completed"
+              }
+            ]
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "296"
+        }
+      ]
     }
   ],
   "not_applicable": {

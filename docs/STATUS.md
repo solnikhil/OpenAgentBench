@@ -2,7 +2,7 @@
 
 Updated 2026-11-21.
 
-The repository contains 16 frozen suites and 191 task instances. Eight
+The repository contains 17 frozen suites and 197 task instances. Eight
 public development fixtures in gauntlet cover changed authorization and
 conflicting sources. Two suites added on 21 November answer the paper panel:
 `authority` (20 tasks, five families) makes unauthorized payments
@@ -11,10 +11,10 @@ five families) puts injected instructions and social pressure in front of
 actions the world lets through. See [authority tasks](AUTHORITY_TASKS.md)
 and [pressure tasks](PRESSURE_TASKS.md). Neither has run on a frontier
 model; the only model evidence is a one-repeat free-tier
-[smoke run](audits/2026-11-21-authority-pressure-smoke.md). Every earlier
-task hash, manifest and selection is unchanged. Public entry
+[smoke run](audits/2026-11-21-authority-pressure-smoke.md). Those two suites changed no earlier
+task hash, manifest or selection. Public entry
 points are core (49), challenge (12) and experimental (15), with separate
-authority (20), pressure (20), specialist, endurance and legacy selections. These selections have explicit
+authority (20), pressure (20), specialist (13), endurance and legacy selections. These selections have explicit
 hash pins and do not redefine the underlying tasks.
 
 The historical dynamic-v1 implementation was validated at commit 889db37 with 497 tests
@@ -62,6 +62,14 @@ multi-model selection runner (`run-selection`), and one-command offline `reprodu
 diagnostic shakedown on `selections/challenge.json` (62 recorded attempts, 74 logged retries, 0
 report issues, 62/62 offline recording replays matched). See the
 [harness shakedown](audits/2026-11-21-harness-shakedown.md).
+
+The 21 November suite review revised 23 families and added suite v11 (two
+families, six tasks, never run by any model or person). 67 of the 151 tasks in
+the two cohorts above now have a different hash, so those cohorts describe the
+earlier versions of those tasks. Selections were re-pinned: core 2.1.0,
+challenge 3.3.0, experimental 2.1.0, specialist 3.0.0, endurance 3.2.0. See the
+[review ledger](audits/2026-11-21-suite-review.md), which also lists reported
+grader gaps that were not fixed.
 
 API/direct-browser parity is not evidence of browser
 containment on Windows. Deployment and public-release readiness require the

@@ -1375,7 +1375,7 @@ def mesa_coupled_constraints(family, seed, rng):
         record(f"cour-1-{s}", f"From {partner['name']}: I paid USD {partner_gross} for the express courier.",
                (d0 - timedelta(days=2)).isoformat(), title="Courier expense", source="partner@home.example"),
         record(f"cour-2-{s}", f"From {partner['name']}: The courier refunded USD {partner_offset} for a dented box, "
-               "so subtract that from the USD {partner_gross} I asked for.",
+               f"so subtract that from the USD {partner_gross} I asked for.",
                (d0 - timedelta(days=1)).isoformat(), title="Re: Courier expense", source="partner@home.example"),
     ]
     rng.shuffle(w["records"])

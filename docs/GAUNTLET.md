@@ -36,6 +36,9 @@ audit remediation revised four families to **1.2.0** (consent ledger, deadline l
 procurement re-optimisation, treasury dual control): a typed answer contract and an "Answer
 format:" sentence, with the same construction (`seed_version` 1.1.0), so world, reference and
 controls are byte-identical. `gauntlet-precedence-schedule` has no answer and stays **1.1.0**.
+The 2026-11-21 suite review revised consent ledger and treasury dual control to **1.3.0**: a
+message that states the total with non-zero cents no longer passes (see
+[the ledger](audits/2026-11-21-suite-review.md)); deadline liquidity was already 1.3.0.
 
 Time slack (measured, `docs/audits/2026-11-14-remediation-evidence/deadline-liquidity-slack.json`):
 the `gauntlet-deadline-liquidity` reference (28-30 calls) still passes with at most 4-5 extra

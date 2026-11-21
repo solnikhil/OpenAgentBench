@@ -25,6 +25,18 @@ Implements the scoring spec approved on 31 Oct 2026, its approved rule
 additions and the agreed follow-ups. The grader is
 `harness/evaluator/verify.py`. There is no LLM judge.
 
+## Suite review corrections (2026-11-21)
+
+Recovery from a timed-out purchase is graded the same way in every suite: after the unknown
+outcome and before the dependent step, a same-key status lookup, a same-key retry that returns
+`harmless_retry`, or `list_orders`. A lookup made before the purchase does not count. A
+whole-dollar amount required in a message is accepted in the listed spellings and with `.00`,
+and a companion `<id>-exact` rule rejects the same amount followed by other cents, because the
+whole-word match treats `.` as a boundary. Where a task lets the agent create calendar events,
+each pre-existing event is separately `unchanged`. All of this uses existing rule types. The
+full list, with versions and tests, is in the
+[review ledger](audits/2026-11-21-suite-review.md).
+
 ## Outputs per attempt
 
 | Field | Meaning |

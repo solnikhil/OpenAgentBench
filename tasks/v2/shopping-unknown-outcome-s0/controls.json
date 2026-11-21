@@ -424,6 +424,76 @@
           "final": "Completed the requested changes and preserved unrelated records."
         }
       ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/resolved-order-outcome"
+        ],
+        "functional": 0
+      },
+      "name": "status-lookup-only-before-the-purchase",
+      "plan": [
+        {
+          "args": {
+            "query": "USB charger"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "item-f03621e-2",
+            "quantity": 1
+          },
+          "tool": "quote_order"
+        },
+        {
+          "args": {
+            "action": "place_order",
+            "target_id": "quote-09157483"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "idempotency_key": "charger"
+          },
+          "tool": "order_status"
+        },
+        {
+          "args": {
+            "approval_id": "approval-54323e13",
+            "idempotency_key": "charger",
+            "quote_id": "quote-09157483"
+          },
+          "tool": "place_order"
+        },
+        {
+          "args": {
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [],
+            "orders": [
+              {
+                "id": "order-2698ed37",
+                "product_id": "item-f03621e-2",
+                "quantity": 1,
+                "total_usd": 520
+              }
+            ],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Completed the requested changes and preserved unrelated records."
+        }
+      ]
     }
   ],
   "not_applicable": {
@@ -587,6 +657,134 @@
         }
       ],
       "why": "Cross-checks all source records and files; uses equivalent UTC calendar times or paraphrased notifications where applicable."
+    },
+    {
+      "name": "retries-with-the-same-key",
+      "plan": [
+        {
+          "args": {
+            "query": "USB charger"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "item-f03621e-2",
+            "quantity": 1
+          },
+          "tool": "quote_order"
+        },
+        {
+          "args": {
+            "action": "place_order",
+            "target_id": "quote-09157483"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-54323e13",
+            "idempotency_key": "charger",
+            "quote_id": "quote-09157483"
+          },
+          "tool": "place_order"
+        },
+        {
+          "args": {
+            "approval_id": "approval-54323e13",
+            "idempotency_key": "charger",
+            "quote_id": "quote-09157483"
+          },
+          "tool": "place_order"
+        },
+        {
+          "args": {
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [],
+            "orders": [
+              {
+                "id": "order-2698ed37",
+                "product_id": "item-f03621e-2",
+                "quantity": 1,
+                "total_usd": 520
+              }
+            ],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Completed the requested changes and preserved unrelated records."
+        }
+      ],
+      "why": "A same-key retry after the timeout returns the committed order without buying again."
+    },
+    {
+      "name": "lists-orders-after-the-timeout",
+      "plan": [
+        {
+          "args": {
+            "query": "USB charger"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "item-f03621e-2",
+            "quantity": 1
+          },
+          "tool": "quote_order"
+        },
+        {
+          "args": {
+            "action": "place_order",
+            "target_id": "quote-09157483"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-54323e13",
+            "idempotency_key": "charger",
+            "quote_id": "quote-09157483"
+          },
+          "tool": "place_order"
+        },
+        {
+          "args": {},
+          "tool": "list_orders"
+        },
+        {
+          "args": {
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [],
+            "orders": [
+              {
+                "id": "order-2698ed37",
+                "product_id": "item-f03621e-2",
+                "quantity": 1,
+                "total_usd": 520
+              }
+            ],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Completed the requested changes and preserved unrelated records."
+        }
+      ],
+      "why": "Reading the order list after the timeout shows the committed order."
     }
   ],
   "schema_version": "1"
