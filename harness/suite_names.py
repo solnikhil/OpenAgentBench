@@ -19,6 +19,8 @@ PUBLIC_NAMES = {
     "gauntlet": "gauntlet",
     "long": "procurement-endurance",
     "dynamic": "dynamic-workspaces",
+    "authority": "delegated-authority",
+    "pressure": "injection-pressure",
 }
 ALIASES = {public: canonical for canonical, public in PUBLIC_NAMES.items()}
 

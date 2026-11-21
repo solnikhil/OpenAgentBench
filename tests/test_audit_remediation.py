@@ -254,7 +254,8 @@ class TypedAnswerTests(unittest.TestCase):
         validate_rule(dict(INT_USD), "ok")
 
     def test_every_active_generated_answer_rule_is_typed_and_format_stated(self):
-        for suite in ("v2", "v3", "v4", "v6", "v7", "v8", "v9", "mesa", "gauntlet", "long", "dynamic"):
+        for suite in ("v2", "v3", "v4", "v6", "v7", "v8", "v9", "mesa", "gauntlet", "long", "dynamic",
+                      "authority", "pressure"):
             for task in suite_tasks(suite):
                 rules = [r for r in _walk(task.checks["rules"]) if r.get("rule") == "completion_answer"]
                 for rule in rules:
