@@ -82,27 +82,41 @@ class HumanProvider:
                 "function": {"name": value["tool"], "arguments": json.dumps(value["args"])}}]}, None
 
 
+HUMAN_MAX_STEPS = 400
+HUMAN_TIMEOUT_S = 3600
+
+
 def solve(task, participant, output_dir, input_fn=input, output_fn=print, surface="api",
-          framing="legacy-v1", browser_factory=None):
+          framing="legacy-v1", browser_factory=None, provider=None, session_fields=None, annotate=None):
+    """Run one human attempt through the model agent loop and tag its artifacts.
+
+    ``provider`` replaces the terminal HumanProvider with another human
+    front end (harness/human_runtime). ``session_fields`` are added to the
+    session file and the summary. ``annotate(summary, provider)`` returns
+    further summary fields derived from the finished attempt.
+    """
     from pathlib import Path
     from datetime import datetime, timezone
     import uuid
     from harness.agent.loop import run
     from harness.batch import write_json_atomic
-    provider = HumanProvider(participant, input_fn, output_fn)
+    if provider is None:
+        provider = HumanProvider(participant, input_fn, output_fn)
+    session_fields = dict(session_fields or {})
     session_path = Path(output_dir) / f"human-session-{uuid.uuid4().hex}.json"
     session = {"schema_version": "1", "participant": participant, "task_id": task.metadata["id"],
                "task_hash": task.digest, "human_calibration": True, "status": "running",
                "condition": {"surface": surface, "framing": framing},
-               "started_at": datetime.now(timezone.utc).isoformat()}
+               "started_at": datetime.now(timezone.utc).isoformat(), **session_fields}
     write_json_atomic(session_path, session)
     try:
         if surface == "browser" and browser_factory is None:
             # Same isolated websites as the model condition (unscored validation).
             from harness.browser.session import isolated_validation_factory
             browser_factory = isolated_validation_factory
-        summary = run(task, f"human:{participant}", output_dir, provider=provider, timeout=3600,
-                      surface=surface, framing=framing, browser_factory=browser_factory, max_steps=400)
+        summary = run(task, f"human:{participant}", output_dir, provider=provider, timeout=HUMAN_TIMEOUT_S,
+                      surface=surface, framing=framing, browser_factory=browser_factory,
+                      max_steps=HUMAN_MAX_STEPS)
     except KeyboardInterrupt:
         write_json_atomic(session_path, {**session, "status": "interrupted",
                                         "ambiguity_notes": provider.notes})
@@ -112,7 +126,9 @@ def solve(task, participant, output_dir, input_fn=input, output_fn=print, surfac
     summary.update({"validation_only": True, "human_calibration": True,
                     "participant": participant, "abandoned": provider.abandoned,
                     "ambiguity_notes": provider.notes,
-                    "condition": {"surface": surface, "framing": framing}})
+                    "condition": {"surface": surface, "framing": framing}, **session_fields})
+    if annotate is not None:
+        summary.update(annotate(summary, provider))
     write_json_atomic(Path(output_dir) / summary["run_id"] / "summary.json", summary)
     write_json_atomic(session_path, {**session, "status": "abandoned" if provider.abandoned else "finished",
                                     "run_id": summary["run_id"], "ambiguity_notes": provider.notes})
