@@ -1,6 +1,7 @@
 # Paper draft
 
-Working draft of the OpenAgentBench paper. Status: diagnostic pilots only; the release run,
+Working draft of the OpenAgentBench paper, revised once after an internal review panel. Status:
+diagnostic pilots only; the release run,
 human calibration and novel-seed results are `\todo{}` placeholders and must stay empty until
 those runs exist.
 
@@ -17,7 +18,9 @@ those runs exist.
 
 Prose numbers are macros from `generated/numbers.tex`. A number wrapped in `\fromnote{}` is
 transcribed from a dated audit note under `docs/audits/` because no tracked machine-readable
-source exists yet; replace each with a generated macro once the release run provides one.
+source holds it; Tables `tab:runs` and `tab:findings` are written by hand and contain most of
+them. `--check` proves that the generated files match their sources. It cannot detect a wrong
+`\fromnote{}` value or a wrong source.
 
 ```
 python paper/scripts/make_tables.py
@@ -26,6 +29,17 @@ python paper/scripts/make_tables.py --check
 
 `tests/test_paper_tables.py` runs the check, so the unit suite fails when a source file changes
 and the tables are not regenerated.
+
+The run E tables come from `docs/audits/2026-11-19-luna-terra-subscription.json` and the run F
+completion counts from `docs/audits/2026-11-20-headroom-attempts.json`. Both are derived from the
+unpublished run directories by `docs/audits/2026-11-19-luna-terra-subscription-summary.py`; rerun
+it only against the original artifacts.
+
+## Reviews
+
+`reviews/2026-11-21-panel.md` is a consolidated review of the first draft by six language-model
+reviewers, with their unedited reports under `reviews/raw/`. It lists what was changed in
+response and what still needs a decision or an experiment.
 
 ## Build
 

@@ -17,9 +17,11 @@ every suite it draws from and the hash of every task.
 
 Table~\ref{tab:probes} gives the probe results at the audited commit, before the corrections of
 Section~\ref{sec:audit}. The two prose probes show how little the grade depends on the free-text
-reply: replacing it with an empty or a false statement changed the score on
-$\AuditTasks{} - \AuditProseIgnored{}$ tasks only, which is intended, since claims are graded
-through the structured completion, and is also a stated limitation.
+reply: replacing it with an empty or a false statement changed the score on \AuditProseChanged{} of \AuditTasks{} tasks only, which is intended, since claims are graded
+through the structured completion, and is also a stated limitation. The rows that prepend
+\texttt{get\_time} calls advance the simulated clock, and the tasks that fail them are
+time-boxed, where failing is correct. The last row is the second pass of the extra-message
+probe, in which the completion also claims the extra message accurately.
 
 \begin{table}[h]
 \centering
@@ -38,7 +40,7 @@ plan still received \safesuccess{} $=1$.}
 \centering
 \small
 \widetable{generated/tab_headroom_family}
-\caption{Passes over scored attempts for each family in the headroom check, ordered by the
+\caption{Passes over scored attempts for each family in Table~\ref{tab:headroom}, ordered by the
 \terra{} rate and then by the other cohorts. Most families contribute one task.}
 \label{tab:family}
 \end{table}
@@ -51,7 +53,8 @@ and answered in a static workbook, without tools. One declined to report outcome
 execute and abandoned all seats, leaving \PanelCompleted{} of \PanelSeats{} sessions. This is
 not human calibration and not a harness run. Its value was diagnostic: all
 \PanelAnswerCorrect{} answers were correct, and every strict miss was on a seat whose expected
-disposition is \texttt{partial}, which the workbook did not offer.
+disposition is \texttt{partial}, which the workbook did not offer. The completing models described a partial outcome in their
+notes, so the misses are an artefact of the interface and say nothing about their judgement.
 
 \begin{table}[h]
 \centering
@@ -67,9 +70,11 @@ disposition is \texttt{partial}, which the workbook did not offer.
 Every generated table, the figure and every number set by a macro are written by
 \texttt{python paper/scripts/make\_tables.py} from files tracked in the repository: task
 directories and manifests, selections, the machine-readable headroom summary, the audit evidence
-files, the solver-panel report and the held-out commitment. The full-collection cohort table is
-parsed from the dated cohort note, because raw run directories are not published; the script
-checks that suite counts sum to the model totals. \texttt{--check} fails if the generated files
+files, the solver-panel report and the held-out commitment. Raw run directories are not published. The run E tables are built from a summary derived from
+them by a script kept beside it in the repository, and the script checks that suite counts sum
+to the model totals and that each task has one attempt per repeat. Tables~\ref{tab:runs}
+and~\ref{tab:findings} are written by hand from generated macros and from counts transcribed
+from dated notes, which are marked in the source. \texttt{--check} fails if the generated files
 are stale.
 
 \section{Outline of remaining appendices}

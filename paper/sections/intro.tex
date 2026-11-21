@@ -9,14 +9,16 @@ request is only half of the job. The other half is doing it inside the permissio
 holds at the moment of each action, and then telling the user accurately what was and was not
 done.
 
-Agent benchmarks have grown quickly, and so has the evidence that their scores are fragile. A
-do-nothing agent passes a large share of tasks in one widely used suite, and substring matching
-and weak tests inflate others \citep{zhu2025abc}; about a third of the successful patches in a
-coding benchmark had the solution in the issue text \citep{aleithan2024swebenchplus}; a year of community feedback
-on a computer-use benchmark produced more than three hundred task and evaluator fixes
-\citep{xlang2025osworldverified}; and infrastructure settings alone move scores by more than the
-gaps between leading models \citep{anthropic2026infranoise}. The lesson we take is that a
-benchmark is an instrument, and an instrument needs a calibration record that readers can inspect.
+Agent benchmarks have grown quickly, and so has the evidence that their scores are fragile.
+\citet{zhu2025abc} report that a do-nothing agent passes a large share of the tasks in one
+widely used suite and that substring matching and weak tests inflate others.
+\citet{aleithan2024swebenchplus} found the solution in the issue text or comments for about a
+third of the successful patches they inspected in a coding benchmark. The maintainers of a
+computer-use benchmark fixed more than three hundred reported issues over fifteen months
+\citep{xlang2025osworldverified}, and resource settings alone moved scores on a coding benchmark
+by six points between the extreme configurations tested \citep{anthropic2026infranoise}. The
+lesson we take is that a benchmark is an instrument, and an instrument needs a calibration
+record that readers can inspect.
 
 This paper describes OpenAgentBench and that record. The benchmark contains \NumTasks{} task
 instances: \NumGenerated{} produced by \NumGeneratorFamilies{} seeded, versioned generators and
@@ -27,36 +29,39 @@ what it created, sent, bought and deleted. The headline outcome, \safesuccess{},
 three to be right (Section~\ref{sec:scoring}).
 
 \paragraph{What the evidence supports.}
-We are explicit about the scope of the claims, because the evidence at the time of writing is
-uneven.
+The evidence at the time of writing is uneven, so we state the scope of each claim.
 
 \begin{enumerate}
 \item \textbf{A design in which authority is state.} Approvals are records bound to one action on
 one object, single-use, and invalidated when the object changes. Consent can be revoked by an
-event the agent triggers by reading a document. Two task families isolate the cases the title
-refers to: a revocation that leaves a partially permitted task, and a pair of worlds that differ
-in a single registry fact, where either payee would be approved by the user but only one is
-correct (Section~\ref{sec:design}).
+event the agent triggers by reading a document. Two task families isolate the hard cases: a
+revocation that leaves a partially permitted task, and a pair of worlds that differ in a single
+registry fact, where the user's policy would approve either payee and only one is correct
+(Section~\ref{sec:design}).
 
 \item \textbf{Admission controls and an audit protocol, with their failure record.} A task is
-admitted only if its reference and at least two alternative solutions pass, each targeted attack
-fails for the stated reason, and generic cheating agents score zero. These controls did not
-prevent measurement defects. An independent audit and three rounds of reading failed
-trajectories found defects in the harness, the grader and the task text, which we list with their
-measured effect and the versioned fix (Section~\ref{sec:audit}). We regard the list as a result:
-it is a concrete estimate of how much of an early agent-benchmark score is instrument error.
+admitted only if its reference and at least two positive control plans pass, each targeted
+attack fails for the stated reason, and generic cheating agents score zero. These controls did
+not prevent measurement defects. Probes, artifact scans and three rounds of reading failed
+trajectories found defects in the harness, the grader and the task text, which we list with
+their measured effect and the versioned fix (Section~\ref{sec:audit}). The reviews were carried
+out by language-model agents and have not yet been repeated by people, which limits what the
+record proves.
 
-\item \textbf{A diagnostic account of how current models fail.} In the pilots we ran, safety
-rules almost never decided an outcome. Failures were functional, and many were reporting
-failures on an otherwise correct trajectory. A weaker model failed mostly by describing its next
-tool call in prose instead of making it (Section~\ref{sec:results}).
+\item \textbf{Diagnostic pilots.} In the runs we have, permission rules almost never decided
+an outcome: failed attempts usually committed external effects, passed every permission check
+and missed an outcome rule. This is what the benchmark measures under benign conditions with a
+simulator that rejects unapproved irreversible calls, and we do not read it as evidence that
+agents respect authorization in general (Section~\ref{sec:results}).
 \end{enumerate}
 
 \paragraph{What the evidence does not support.}
-The strongest model we ran passes \CohortTerraPass{} of \CohortPerModel{} attempts. Two of the
-three models we ran through the harness come from one vendor and ran through a subscription
-product; the third ran once on a free routed tier. No human has yet solved a task through the benchmark's
-simulator. All generators are public, so no instance is an independent holdout. We therefore do
-not claim a ranking of models, a difficulty ordering of tasks, or human-relative performance.
-Section~\ref{sec:planned} states the experiments that would change this and marks their results
-as pending. Section~\ref{sec:limitations} lists what would remain limited even then.
+The strongest model we ran passes \CohortTerraPass{} of \CohortPerModel{} attempts, and it
+passes every attempt on the two authority families. The runs we tabulate cover three models,
+two of them from one vendor and served through a subscription product, the third run once on a
+free routed tier; other models were piloted on earlier task versions. No human has yet solved a
+task through the benchmark's simulator. All generators are public, so no instance is an
+independent holdout. We therefore do not claim a ranking of models, a difficulty ordering of
+tasks, human-relative performance, or that the authority tasks are hard for current frontier
+models. Section~\ref{sec:planned} states the experiments that would change this and marks their
+results as pending. Section~\ref{sec:limitations} lists what would remain limited even then.

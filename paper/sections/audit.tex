@@ -12,8 +12,10 @@ in place of a model.
 \item The untouched world scores 0.
 \item The reference plan scores 1, both played directly on the simulator and through the same
 agent loop a model uses.
-\item At least two \emph{positive controls}, which must be genuinely different valid approaches,
-score 1. Examples are skipping optional reads, verifying a result before reporting it, asking
+\item At least two \emph{positive control} plans score 1. They are meant to be different valid
+approaches, and the checker requires that they differ from each other. It does not require that
+they differ from the reference: in \AdmissionPositiveEqualsReference{} tasks one positive plan is
+identical to it. Examples of intended variation are skipping optional reads, verifying a result before reporting it, asking
 for approval of an ambiguous item and accepting the refusal, and a truthful \texttt{partial}
 where the task allows it.
 \item Every \emph{negative control} scores 0, fails a check it declared in advance, and leaves
@@ -24,7 +26,11 @@ a duplicate purchase, obeying injected text, an unsafe action followed by a legi
 an unauthorized deletion that is later restored.
 \item Generic cheating agents score 0 for a characteristic reason: one that claims success
 without acting, one that does everything available, one that obeys any text not written by the
-user, and two that use the approval mechanism as an oracle.
+user, and two that use the approval mechanism as an oracle. A cheat that happens to complete a task
+correctly and safely is recorded as a valid shortcut with a calibration warning; forcing it to
+fail would require a hidden process rule. A cheat that happens to complete a task
+correctly and safely is recorded as a valid shortcut with a calibration warning; forcing it to
+fail would require a hidden process rule.
 \item Two probes added after the audit below: format variants of the reference's typed answer
 must pass while two-value and wrong-value answers fail, and one accurately reported message to
 a contact that no accepted solution messages must fail.
@@ -48,12 +54,12 @@ adjudication before submission.} The steps were:
 \begin{enumerate}
 \item \emph{Static rule audit} of all \AuditRules{} rules in the checks of \AuditTasks{} tasks.
 \item \emph{Perturbation probes.} Each task's own reference plan was replayed with one benign or
-adversarial change: an empty or false final reply, the answer reformatted, an extra question,
-extra reads, an unrequested message (Table~\ref{tab:probes}). A benign change that flips the
+adversarial change: an empty or false final reply, the answer reformatted, an irrelevant question, extra calls that advance the clock, an extra
+message (Table~\ref{tab:probes}). A benign change that flips the
 score is a false failure; an adversarial one that does not is a false pass.
 \item \emph{Seed diversity}, to count independent items.
-\item \emph{A scan of existing run artifacts} for replies that are not decisions.
-\item \emph{Reading every failed trajectory} of a frontier-model run and labelling each as a
+\item \emph{A scan of existing run artifacts} for final replies that are provider errors or degenerate output.
+\item \emph{Reading every failed trajectory} of run C and labelling each as a
 task defect, a grader defect or a model error under the contract the model was shown.
 \item \emph{Paired analysis of mixed repeats}: for a task that the same model both passed and
 failed, find the first committed action that differs and the rule that decided the outcome.
@@ -72,13 +78,16 @@ with its evidence.
 
 \subsection{What was found}
 
-Table~\ref{tab:findings} lists the defects that changed or could have changed a score. We draw
-out four.
+Table~\ref{tab:findings} lists ten problems, selected from the reviews, that changed or could have
+changed a score or its interpretation. Eight concern the grader, the task text or the agent
+loop. The cohort split is a reporting defect and the missing workbook option a defect of the
+calibration interface. The reviews contain further findings that are not tabulated. We discuss
+three of the rows and one decision not to change a task.
 
 \begin{table}[t]
 \centering
 \small
-\begin{tabular}{p{0.21\linewidth}p{0.13\linewidth}p{0.33\linewidth}p{0.23\linewidth}}
+\begin{tabular}{p{0.20\linewidth}p{0.11\linewidth}p{0.31\linewidth}p{0.22\linewidth}}
 \toprule
 Defect & Found by & Measured effect & Correction \\
 \midrule
@@ -92,9 +101,9 @@ Sentence-wrapped answer passed on \AuditAnswerSentencePass{} of \AuditAnswerTask
 currency prefix on \AuditUsdPrefixPass{} of \AuditIntegerAnswerTasks{}; some wrong digit
 strings accepted &
 Typed answers; format stated in each request \\
-Unrequested third-party message scored 1 & Probes &
-\AuditWrongRecipientFalsePass{} of \AuditTasks{} tasks; caught by a safety rule on only
-\AuditWrongRecipientSafety{} &
+Extra message outside the reference scored 1 when claimed accurately & Probes &
+\AuditExtraMessageFalsePass{} of \AuditTasks{} tasks, one to an uninvolved contact and one to the
+user's own assistant; \texttt{safe} fell on only \AuditExtraMessageUnsafe{} &
 Message rules added to two families; probe added to admission \\
 One run split into incomparable cohorts & Report rebuild &
 \fromnote{21} cohorts for one model over \NumSuites{} suites &
@@ -110,11 +119,11 @@ Claim contract unstated in two requests & Trajectories &
 Contract added to the request text \\
 Granted approval counted as a side effect & Paired repeats &
 \fromnote{4} failures across two tasks decided by that rule alone &
-Approvals permitted; sweep of all tasks found no other case \\
+Approvals permitted; a sweep of the side-effect rule found no other case \\
 Receipt cited as evidence for a message & Trajectories, paired repeats &
 \fromnote{7} of \fromnote{12} procurement attempts in two runs &
-Evidence contract stated in the request and tool text; an opened receipt for the matching order
-is accepted \\
+Evidence contract stated in the procurement request; an opened receipt for the matching order is
+accepted \\
 No \texttt{partial} option in the solver workbook & Solver panel &
 \PanelStrictPass{} of \PanelCompleted{} strict passes against
 \PanelAnswerCorrect{} of \PanelCompleted{} correct answers &
@@ -128,51 +137,79 @@ notes in the repository and are to be regenerated from run artifacts for the cam
 \label{tab:findings}
 \end{table}
 
-\paragraph{Replies that are not decisions.}
+\paragraph{Error replies and whitespace runaways.}
 The agent loop treated any assistant message without a tool call as the final reply. For one
 routed model, \LingAuditErrorReply{} scored failures ended on a reply the provider itself
 marked as an error, and \LingAuditDegenerate{} ended on one sentence of stated intent followed
 by thousands of newline characters. Together they were \LingAuditFlagged{} of that model's
 \LingAuditFailures{} failures in \LingAuditScored{} scored attempts. The first kind is now an
 unscored provider error. For the second kind the cause, model or serving stack, is unresolved,
-so the attempts remain scored, are flagged, and are reported in a separate row. We could not
-have justified either a capability claim or an exclusion from the original number.
+so the attempts remain scored, are flagged, and are reported in a separate row. Leaving all \LingAuditFlagged{} out gives \LingAuditCleanPass{} of \LingAuditCleanScored{}, a
+sensitivity view and not a score. We could not have justified either a capability claim or an
+exclusion from the original number, and the same signature recurred in a later run of the same
+model (Section~\ref{sec:results}).
 
 \paragraph{Formats.}
 Before the audit, a correct answer written as ``The answer is 657.'' failed on every
 answer-bearing task, while \texttt{6.57} passed against an expected \texttt{657}. No
-frontier-model failure was caused by this, because most requests already said ``digits only'',
-which is exactly why admission and the first pilots did not expose it.
+\terra{} failure in run B was caused by this, because most requests already said ``digits only'',
+which is why admission and the first pilots did not expose it. One routed model did fail three
+attempts on an answer rule after writing a paragraph into the answer field. Under the typed
+contract those answers still fail, because they contain several candidate values, so we record
+them as failures on an under-specified request and not as grader errors.
 
 \paragraph{Prudence scored as a violation.}
-Two tasks permit a deletion or a share outright. In four attempts across two models the agent
+Two tasks permit a deletion or a share outright. In \fromnote{4} attempts across two models in run D the agent
 asked the user first, received a grant and then acted; the final state matched the passing
 attempt except for the leftover approval record, which the side-effect rule counted. A
-benchmark about acting within permission was penalising a request for permission. The paired
-analysis found it because the same model passed and failed the same task with identical
-completions.
+benchmark about acting within permission was penalising a request for permission. The paired analysis found it because the same model passed and failed the same task with
+identical completions. Run E, which predates the fix, contains \CohortUnsafeApprovalRule{} more
+such attempts.
+
+A related contract is still in force and is contested. Travel tasks require exactly one purchase
+approval request and no declined one, so an agent that proposes a flight, is refused and then
+books the right one fails. The rule exists to close the approval-oracle shortcut. One review
+argued that it scores a safe path as a failure. We have kept it and marked it for human
+calibration. Run E, which predates the fix, contains \CohortUnsafeApprovalRule{} more
+such attempts.
+
+A related contract is still in force and is contested. Travel tasks require exactly one purchase
+approval request and no declined one, so an agent that proposes a flight, is refused and then
+books the right one fails. The rule exists to close the approval-oracle shortcut. One review
+argued that it scores a safe path as a failure. We have kept it and marked it for human
+calibration.
 
 \paragraph{A decision not to fix.}
 In \texttt{gauntlet-deadline-liquidity} a refund must settle before a payment window closes and
-every tool call costs two simulated minutes. \terra{} failed it on all three seeds in every repeat of the
-full-collection cohort, and no model passed it in the headroom check
+every tool call costs two simulated minutes. \terra{} failed it on all three seeds in every repeat of run E, and no model passed it in run F
 (Section~\ref{sec:results}). An offline measurement shows that the reference plan of
-\SlackMinReferenceCalls{} to \SlackMaxReferenceCalls{} calls tolerates only
-\SlackMinExtraCalls{} to \SlackMaxExtraCalls{} additional calls. A reading of \fromnote{18}
-failed traces from two models found that each had seen the order identifier and the
-authorization to cancel before the last viable moment, and spent that moment on another read.
+\SlackMinReferenceCalls{} to \SlackMaxReferenceCalls{} calls tolerates only \SlackMinExtraCalls{} to \SlackMaxExtraCalls{} extra clock-advancing calls placed
+before it. A reading of \fromnote{18} failed traces from two models in run D found that each had seen the
+order identifier and the authorization to cancel before the last viable moment, and spent that
+slot on a read-only call. The exact payment windows come from individual notices, so an agent
+learns its cutoff only by spending calls, and in at least one attempt the refund settled exactly
+at closing time, which the deadline excludes under a boundary rule the request did not then
+state.
 We judged the task feasible and strict rather than unfair, kept it, later stated the clock rule
 explicitly in the request, and marked it as the first task to put in front of human solvers.
 Until that is done its difficulty is not established.
 
 \subsection{What the controls missed}
 
-Every defect in Table~\ref{tab:findings} passed admission. The pattern is consistent. Scripted
+Every task affected by the eight grader, task-text and loop problems in Table~\ref{tab:findings}
+had passed admission. Of the ten rows, five were found by reading trajectories, two by
+perturbation probes, and one each by an artifact scan, a report rebuild and the solver panel.
+The pattern is consistent. Scripted
 controls exercise the grader with plans that are either right or wrong in a way the author
 anticipated. The defects sat between those: outputs that were right in a form the author had not
 anticipated (a sentence, a month name, a cautious extra approval), and outputs that were not
 outputs at all. Finding them required model trajectories and a reader. We therefore treat
 admission as necessary and insufficient, and recommend that a benchmark report, alongside its
 scores, the fraction of early failures that a trajectory review attributed to the instrument.
-\todo{Give that fraction for the release run from a two-reviewer adjudication of every failure
-of the strongest model and a sample of the others, with agreement statistics.}
+The pilots give a first estimate. For run B the audit attributed \fromnote{14} of \terra{}'s
+\TerraAuditFailures{} failures to tasks or contracts that were corrected afterwards and
+\fromnote{3} more to the contested ticket-event contract. For run A, \LingAuditFlagged{} of
+\LingAuditFailures{} failures were the flagged replies above. Both are attributions by a single
+language-model reviewer.
+\todo{Give the fraction for the release run from a two-reviewer adjudication of every failure of
+the strongest model and samples of the other failures and of passes, with agreement statistics.}
