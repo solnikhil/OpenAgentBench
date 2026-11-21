@@ -317,6 +317,10 @@ def build_run_manifest(spec: dict, repo_root: Path = ROOT) -> dict:
             "role": entry.get("role"),
         })
 
+    unpriced = [m["label"] for m in models if m["provider"] != "mock" and m["input_per_mtok"] is None]
+    if spending_limit is not None and unpriced:
+        raise ValueError(f"spending_limit_usd needs input_per_mtok and output_per_mtok for {unpriced}; "
+                         "prices are never fetched or guessed")
     if spending_limit == 0 and any((m["input_per_mtok"] or 0) > 0 or (m["output_per_mtok"] or 0) > 0 for m in models):
         raise ValueError("spending_limit_usd of 0 is permitted only for zero-priced models")
 
@@ -391,6 +395,19 @@ def _load_state(path: Path) -> dict:
     if state.get("schema_version") != RUN_STATE_SCHEMA_VERSION or state.get("state_sha256") != _sha(body):
         raise ValueError("run checkpoint state is corrupt or modified; refusing to resume")
     return state
+
+
+def _committed_usd(state: dict, attempts_root: Path, skip: dict | None = None) -> float:
+    """Observed, unverified and in-flight spend of every slot ledger, so the limit holds across the run."""
+    total = 0.0
+    for slot in state["slots"]:
+        if slot is skip or not slot.get("batch_id"):
+            continue
+        ledger_path = (attempts_root / slot["model_slug"] / slot["selection"] / slot["suite"]
+                       / slot["batch_id"] / "budget.json")
+        if ledger_path.is_file():
+            total += json.loads(ledger_path.read_text(encoding="utf-8"))["committed_usd"]
+    return total
 
 
 def _append_retry_events(log_path: Path, model_label: str, group: dict, summary: dict) -> None:
@@ -535,7 +552,8 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
         zero_price_checked = set()
 
         for slot in state["slots"]:
-            if slot["status"] in ("completed", "completed_with_interruptions", "provider_quota", "skipped_quota"):
+            if slot["status"] in ("completed", "completed_with_interruptions", "provider_quota", "skipped_quota",
+                                  "budget_stopped"):
                 continue
             model_cfg = models_by_label[slot["model"]]
             group = groups_by_id[slot["group_id"]]
@@ -575,19 +593,26 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
                           "max_total_tokens_per_batch", "authorized_by"):
                     if manifest.get(k) is not None:
                         bcfg[k] = manifest[k]
-                if bcfg.get("spending_limit_usd") is not None and price is None:
-                    bcfg.pop("spending_limit_usd")
-                if any(bcfg.get(k) is not None for k in (
-                        "spending_limit_usd", "max_total_tokens_per_attempt", "max_total_tokens_per_batch")):
-                    ledger_path = model_attempts_dir / batch_id / "budget.json"
-                    pv = (manifest.get("pricing") or {}).get("pricing_version")
-                    if continuing and ledger_path.exists():
-                        stored = json.loads(ledger_path.read_text(encoding="utf-8"))
-                        ledger = BudgetLedger.resume(ledger_path, stored["budget"], price, pv,
-                                                     capabilities=model_cfg.get("capabilities"))
-                    else:
-                        ledger = BudgetLedger(bcfg, price, pv, ledger_path,
-                                              capabilities=model_cfg.get("capabilities"))
+                ledger_path = model_attempts_dir / batch_id / "budget.json"
+                pv = (manifest.get("pricing") or {}).get("pricing_version")
+                if continuing:
+                    if not ledger_path.is_file():
+                        raise ValueError(f"cannot resume: budget ledger missing at {ledger_path}")
+                    stored = json.loads(ledger_path.read_text(encoding="utf-8"))
+                    ledger = BudgetLedger.resume(ledger_path, stored["budget"], price, pv,
+                                                 capabilities=model_cfg.get("capabilities"))
+                else:
+                    limit = bcfg.get("spending_limit_usd")
+                    if limit is not None:
+                        remaining = limit - _committed_usd(state, attempts_root, skip=slot)
+                        if remaining < 0 or (limit > 0 and remaining <= 0):
+                            slot.update(status="budget_stopped", reason="no spending allowance remains",
+                                        finished_at=_now())
+                            _write_state(state_path, state)
+                            continue
+                        bcfg["spending_limit_usd"] = remaining
+                    ledger = BudgetLedger(bcfg, price, pv, ledger_path,
+                                          capabilities=model_cfg.get("capabilities"))
 
             slot.update(batch_id=batch_id, status="running", started_at=slot.get("started_at") or _now())
             _write_state(state_path, state)

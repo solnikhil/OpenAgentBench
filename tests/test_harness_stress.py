@@ -25,7 +25,7 @@ from harness import batch as batches
 from harness import cli, reporting
 from harness.agent import loop, recording
 from harness.agent.loop import run
-from harness.agent.providers import LocalProvider, _rate_limit_headers, _usage_subset
+from harness.agent.providers import LocalProvider, ProviderError, _rate_limit_headers, _usage_subset
 from harness.batch import manifest_sha256
 from harness.budget import BudgetLedger
 from harness.locking import exclusive_lock
@@ -265,6 +265,57 @@ class InterruptResumeTests(_Case):
         _Stub.hook = None
         next((self.root / "out").rglob("batch.json")).unlink()
         with self.assertRaisesRegex(ValueError, "no batch.json"):
+            execute_run_manifest(manifest, self.root / "out", resume=True, provider_factory=_factory)
+        self.assertEqual(len(_Stub.calls), 3)
+
+
+class SelectionBudgetTests(_Case):
+    def _failing(self, count):
+        raise ProviderError("Provider request failed (HTTP 400)", http_status=400)
+
+    def test_spending_limit_holds_across_every_model_of_a_selection_run(self):
+        _Stub.hook = self._failing
+        manifest = build_run_manifest(_spec(_selection(self.root), spending_limit_usd=0.05))
+        result = execute_run_manifest(manifest, self.root / "out", provider_factory=_factory)
+        ledgers = [b["_ledger"] for b in _batches(self.root / "out")]
+        committed = sum(Fraction(str(ledger["committed_usd"])) for ledger in ledgers)
+        self.assertLessEqual(committed, Fraction("0.05"))
+        self.assertEqual([s["status"] for s in result["slots"]], ["budget_stopped", "budget_stopped"])
+        self.assertFalse(result["all_completed"])
+        for batch in _batches(self.root / "out"):
+            self.assertTrue(all(s["scores"] is None for s in batch["_summaries"]))
+
+    def test_resume_never_reopens_a_budget_stopped_slot_under_a_fresh_ledger(self):
+        _Stub.hook = self._failing
+        manifest = build_run_manifest(_spec(_selection(self.root), labels=("a",), spending_limit_usd=0.05))
+        execute_run_manifest(manifest, self.root / "out", provider_factory=_factory)
+        calls = len(_Stub.calls)
+        before = [(b["batch_id"], b["attempts"], b["_ledger"]) for b in _batches(self.root / "out")]
+        _Stub.hook = None
+        result = execute_run_manifest(manifest, self.root / "out", resume=True, provider_factory=_factory)
+        self.assertEqual(len(_Stub.calls), calls)
+        self.assertEqual([(b["batch_id"], b["attempts"], b["_ledger"]) for b in _batches(self.root / "out")], before)
+        self.assertEqual(result["slots"][0]["status"], "budget_stopped")
+
+    def test_spending_limit_is_refused_for_a_model_without_declared_prices(self):
+        spec = _spec(_selection(self.root), labels=("a",))
+        del spec["models"][0]["input_per_mtok"], spec["models"][0]["output_per_mtok"]
+        for limit in (0, 5):
+            with self.subTest(limit=limit), self.assertRaisesRegex(ValueError, "input_per_mtok"):
+                build_run_manifest(dict(spec, spending_limit_usd=limit))
+
+    def test_resume_refuses_a_running_slot_whose_ledger_is_missing(self):
+        manifest = build_run_manifest(_spec(_selection(self.root), labels=("a",)))
+
+        def interrupt(count):
+            if count == 3:
+                raise KeyboardInterrupt
+        _Stub.hook = interrupt
+        with self.assertRaises(KeyboardInterrupt):
+            execute_run_manifest(manifest, self.root / "out", provider_factory=_factory)
+        _Stub.hook = None
+        next((self.root / "out").rglob("budget.json")).unlink()
+        with self.assertRaisesRegex(ValueError, "ledger missing"):
             execute_run_manifest(manifest, self.root / "out", resume=True, provider_factory=_factory)
         self.assertEqual(len(_Stub.calls), 3)
 
