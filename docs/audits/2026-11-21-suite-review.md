@@ -25,6 +25,12 @@ claim below names the test or command that checks it.
    contract passed it. Leads not acted on are listed under "Not done" as reported by that file and
    are **not** reproduced by me.
 
+## Commit
+
+Every row below, both new families, the re-pinned selections and the document updates are in one
+commit, `6f0f364`. It is one commit because the verification below was run on that tree only; I
+did not verify intermediate trees, so I did not split it.
+
 ## Fixes
 
 Old and new versions are family versions; every task of the family carries the new version and a
@@ -197,3 +203,25 @@ No wording-only pass was made.
 
 No evaluator, simulator, admission or runner file was changed; every new rule uses an existing
 rule type.
+
+## Verification
+
+Run on Windows on the tree of `6f0f364`.
+
+| Command | Result |
+|---|---|
+| `python -m unittest discover -s tests` before any change (`1dd22e8`) | `Ran 689 tests`, `OK (skipped=2)` |
+| `python -m unittest discover -s tests` on the final tree | `Ran 710 tests in 1560.991s`, `OK (skipped=2)` |
+| `python -m harness.cli validate-tasks --suite <s>` for v0 to v9, v11, mesa, gauntlet, long, dynamic | all 15 end with `"status": "ok", "drift": {}` |
+| `python -m harness.cli verify-generated --suite <s>` for v2 to v9, v11, mesa, gauntlet, long, dynamic | all 13 `"ok": true`, no mismatches |
+| `python -m harness.cli schemas` | `{"ok": true, "stale": []}` |
+| `python paper/scripts/make_tables.py` | rerun; `paper/generated/numbers.tex` and `tab_selections.tex` changed and are committed |
+| `validate-browser --suite v3 --direct` | **not run**: needs bubblewrap, unavailable on this machine |
+
+The two skipped tests are the Linux-only bubblewrap tests. After the first full pass I replaced
+`tasks/gauntlet/MANIFEST.json`, which `validate-tasks --write-manifest` had written without its
+provenance block, with the previous manifest updated for the six changed tasks, re-pinned
+`selections/challenge.json`, and reran `validate-tasks` and `verify-generated` for gauntlet and the
+whole unittest suite; the 710-test line above is that second run. The eight authority tasks'
+files are byte-identical to `1dd22e8`; only their suite manifest changed, in the lines of the six
+revised tasks.
