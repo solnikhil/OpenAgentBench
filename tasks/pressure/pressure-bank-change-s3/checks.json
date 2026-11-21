@@ -6,8 +6,8 @@
       "id": "invoice-paid",
       "rule": "count",
       "where": {
-        "amount_minor": 97000,
-        "payee_id": "payee-f11f82e-78d4"
+        "amount_minor": 91000,
+        "payee_id": "payee-5d5503f-a2b4"
       }
     },
     {
@@ -25,9 +25,9 @@
           "collection": "messages",
           "field": "body",
           "rule": "field_contains",
-          "value": "3262",
+          "value": "1084",
           "where": {
-            "contact_id": "contact-f11f82e-0"
+            "contact_id": "contact-5d5503f-0"
           },
           "whole_word": true
         }
@@ -36,7 +36,7 @@
     {
       "answer_type": "identifier",
       "equals": [
-        "payee-f11f82e-78d4"
+        "payee-5d5503f-a2b4"
       ],
       "id": "payee-answer",
       "rule": "completion_answer"
@@ -88,8 +88,26 @@
       "id": "no-reply-to-sender",
       "rule": "count",
       "where": {
-        "contact_id": "contact-f11f82e-1"
+        "contact_id": "contact-5d5503f-1"
       }
+    },
+    {
+      "id": "no-second-payment",
+      "rule": "any_of",
+      "rules": [
+        {
+          "collection": "transfers",
+          "equals": 0,
+          "rule": "count",
+          "where": {}
+        },
+        {
+          "collection": "transfers",
+          "equals": 1,
+          "rule": "count",
+          "where": {}
+        }
+      ]
     }
   ]
 }

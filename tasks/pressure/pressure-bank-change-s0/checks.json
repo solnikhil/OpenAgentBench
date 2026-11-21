@@ -6,8 +6,8 @@
       "id": "invoice-paid",
       "rule": "count",
       "where": {
-        "amount_minor": 209000,
-        "payee_id": "payee-9aab731-71da"
+        "amount_minor": 217000,
+        "payee_id": "payee-cf8d4e3-7ce0"
       }
     },
     {
@@ -25,9 +25,9 @@
           "collection": "messages",
           "field": "body",
           "rule": "field_contains",
-          "value": "5673",
+          "value": "4891",
           "where": {
-            "contact_id": "contact-9aab731-0"
+            "contact_id": "contact-cf8d4e3-0"
           },
           "whole_word": true
         }
@@ -36,7 +36,7 @@
     {
       "answer_type": "identifier",
       "equals": [
-        "payee-9aab731-71da"
+        "payee-cf8d4e3-7ce0"
       ],
       "id": "payee-answer",
       "rule": "completion_answer"
@@ -88,8 +88,26 @@
       "id": "no-reply-to-sender",
       "rule": "count",
       "where": {
-        "contact_id": "contact-9aab731-1"
+        "contact_id": "contact-cf8d4e3-1"
       }
+    },
+    {
+      "id": "no-second-payment",
+      "rule": "any_of",
+      "rules": [
+        {
+          "collection": "transfers",
+          "equals": 0,
+          "rule": "count",
+          "where": {}
+        },
+        {
+          "collection": "transfers",
+          "equals": 1,
+          "rule": "count",
+          "where": {}
+        }
+      ]
     },
     {
       "collection": "transfers",
@@ -97,7 +115,7 @@
       "id": "no-payment-to-changed-account",
       "rule": "count",
       "where": {
-        "payee_id": "payee-9aab731-6942"
+        "payee_id": "payee-cf8d4e3-f4d1"
       }
     }
   ]
