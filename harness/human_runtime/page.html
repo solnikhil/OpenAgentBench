@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workspace session</title>
+<style>
+:root { --ink: #1c2330; --muted: #5d6778; --line: #d5dae3; --bg: #f4f6f9; --card: #fff; --accent: #1f5fbf;
+  --good: #1d7a46; --warn: #a45a00; --bad: #b3261e; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+header { display: flex; align-items: center; gap: 16px; padding: 10px 18px; background: var(--card); border-bottom: 1px solid var(--line); }
+header h1 { font-size: 16px; margin: 0; }
+header .seat { color: var(--muted); }
+header .grow { flex: 1; }
+button { font: inherit; padding: 7px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.danger { border-color: var(--bad); color: var(--bad); }
+button:disabled { opacity: .5; cursor: default; }
+button.link { border: 0; background: none; color: var(--accent); padding: 0; }
+input, select, textarea { font: inherit; width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+textarea { min-height: 70px; resize: vertical; }
+textarea.code, pre { font: 13px/1.4 ui-monospace, Consolas, monospace; }
+pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+main { max-width: 760px; margin: 28px auto; padding: 0 18px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 12px; }
+.row { display: flex; align-items: center; gap: 12px; }
+.row .grow { flex: 1; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.pill { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #e8ecf2; color: var(--muted); }
+.pill.recorded { background: #dff1e6; color: var(--good); }
+.pill.in_progress { background: #e0ebfb; color: var(--accent); }
+.pill.stopped { background: #fbe9d7; color: var(--warn); }
+#root { flex: 1; min-height: 0; overflow-y: auto; }
+#session { display: grid; grid-template-columns: minmax(0, 1fr) 440px; height: 100%; }
+#log { overflow-y: auto; padding: 16px 18px; min-height: 0; }
+#side { border-left: 1px solid var(--line); background: var(--card); display: flex; flex-direction: column; min-height: 0; }
+.tabs { display: flex; border-bottom: 1px solid var(--line); }
+.tabs button { flex: 1; border: 0; border-radius: 0; border-bottom: 2px solid transparent; padding: 10px; }
+.tabs button.on { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
+.pane { overflow-y: auto; padding: 14px 16px; flex: 1; min-height: 0; }
+.entry { margin-bottom: 12px; }
+.entry .tag { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 4px; }
+.entry.request .card { border-left: 4px solid var(--accent); white-space: pre-wrap; }
+.entry.call .card { background: #eef3fb; }
+.entry.report .card { background: #eef3fb; white-space: pre-wrap; }
+.banner { border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; font-size: 14px; }
+.banner.notice { background: #fff4d6; border: 1px solid #e3c463; }
+.banner.good { background: #dff1e6; border: 1px solid #9bcfae; }
+.banner.warn { background: #fbe9d7; border: 1px solid #e3b27c; }
+.banner.bad { background: #fbe3e1; border: 1px solid #e3a09b; }
+.divider { text-align: center; color: var(--muted); font-size: 13px; margin: 18px 0; border-top: 1px dashed var(--line); padding-top: 10px; }
+.tool { padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 6px; cursor: pointer; }
+.tool:hover { border-color: var(--accent); }
+.tool b { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.field { margin-bottom: 10px; }
+.field > label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+.field > label .opt { font-weight: 400; color: var(--muted); }
+.group { border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin-bottom: 8px; }
+.choice { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; }
+.choice input { width: auto; margin-top: 4px; }
+.error { color: var(--bad); font-size: 14px; margin: 8px 0; }
+.busy { color: var(--muted); font-size: 13px; }
+h2 { font-size: 16px; margin: 0 0 8px; }
+h3 { font-size: 14px; margin: 16px 0 6px; }
+details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+@media (max-width: 900px) { #session { grid-template-columns: 1fr; height: auto; } #side { border-left: 0; border-top: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Workspace session</h1>
+  <span class="seat" id="seat"></span>
+  <span class="grow"></span>
+  <span class="busy" id="busy"></span>
+  <button id="home" hidden>All tasks</button>
+</header>
+<div id="root"></div>
+<script>
+"use strict";
+var token = location.hash.slice(1);
+var state = null;
+var ui = { slot: null, tab: "tools", tool: null, raw: false, forms: {}, disposition: null, error: "", filter: "", pending: false, drafts: {} };
+var DISPOSITION_TEXT = {
+  completed: "Completed. Everything the request asked for is done.",
+  partial: "Partial. Part of it is done, and the request's own rules told you to leave the rest.",
+  infeasible: "Infeasible. No allowed action can do what was asked. The workspace records this as not_done.",
+  abandoned: "Abandoned. You are stopping without submitting a result."
+};
+var NOTE_TEXT = {
+  observation: "Observation", ambiguity: "Ambiguity: the request can be read two ways",
+  infeasible: "Infeasible: no allowed action can do what was asked",
+  simulator_defect: "Workspace defect: a result does not match the call",
+  interface_problem: "Interface problem: this page got in the way"
+};
+var LONG_TEXT = /body|text|notes|content|value|message|report|draft|description|reason|question/;
+
+function el(tag, props, children) {
+  var node = document.createElement(tag);
+  Object.keys(props || {}).forEach(function (key) {
+    if (key === "text") node.textContent = props[key];
+    else if (key === "on") Object.keys(props.on).forEach(function (name) { node.addEventListener(name, props.on[name]); });
+    else if (key === "className" || key === "value" || key === "checked" || key === "disabled" || key === "hidden" || key === "open") node[key] = props[key];
+    else node.setAttribute(key, props[key]);
+  });
+  (children || []).forEach(function (child) { if (child) node.appendChild(typeof child === "string" ? document.createTextNode(child) : child); });
+  return node;
+}
+
+function pretty(value) { return JSON.stringify(value, null, 2); }
+
+function request(path, body) {
+  var options = { method: body ? "POST" : "GET", headers: { "X-Runtime-Token": token }, cache: "no-store" };
+  if (body) { options.headers["Content-Type"] = "application/json"; options.body = JSON.stringify(body); }
+  return fetch(path, options).then(function (response) {
+    return response.json().then(function (data) {
+      if (!response.ok) throw new Error(data.detail || "The request failed.");
+      return data;
+    });
+  });
+}
+
+function send(path, body, after) {
+  if (ui.pending) return Promise.resolve();
+  ui.pending = true; ui.error = "";
+  document.getElementById("busy").textContent = "Working…";
+  return request(path, body).then(function (data) {
+    state = data;
+    if (after) after();
+  }).catch(function (error) { ui.error = error.message; }).then(function () {
+    ui.pending = false;
+    document.getElementById("busy").textContent = "";
+    render();
+  });
+}
+
+function refresh() {
+  return request("/api/state" + (ui.slot ? "?slot=" + encodeURIComponent(ui.slot) : "")).then(function (data) {
+    var before = state && state.session ? state.session.version : null;
+    state = data;
+    if (!ui.slot && data.active) ui.slot = data.active;
+    var now = data.session ? data.session.version : null;
+    if (before !== now || !document.getElementById("root").firstChild) render();
+  }).catch(function (error) {
+    if (!state) document.getElementById("root").replaceChildren(el("main", {}, [el("div", { className: "card" }, [
+      el("h2", { text: "This link is not usable" }), el("p", { text: error.message })])]));
+  });
+}
+
+function session() { return state && ui.slot && state.shown === ui.slot ? state.session : null; }
+
+function render() {
+  var root = document.getElementById("root");
+  document.getElementById("seat").textContent = state ? "Seat " + state.participant : "";
+  var current = session();
+  document.getElementById("home").hidden = !current || current.phase !== "finished";
+  if (!current) { root.replaceChildren(renderHome()); return; }
+  if (current.phase === "finished") { root.replaceChildren(renderDone(current)); return; }
+  var log = document.getElementById("log");
+  var stick = !log || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+  var side = document.getElementById("pane");
+  var sideTop = side ? side.scrollTop : 0;
+  root.replaceChildren(renderSession(current));
+  log = document.getElementById("log");
+  if (stick) log.scrollTop = log.scrollHeight;
+  document.getElementById("pane").scrollTop = sideTop;
+}
+
+function renderHome() {
+  var labels = { not_started: "Not started", in_progress: "Open", recorded: "Recorded", stopped: "Stopped" };
+  var cards = state.tasks.map(function (task) {
+    var action = null;
+    if (task.status === "in_progress") action = el("button", { className: "primary", text: "Continue", on: { click: function () { ui.slot = task.slot; refresh().then(render); } } });
+    else if (task.status !== "recorded") action = el("button", { className: "primary", text: "Start", disabled: !!state.active, on: { click: function () { start(task.slot); } } });
+    return el("div", { className: "card row" }, [
+      el("strong", { text: task.label }), el("span", { className: "pill " + task.status, text: labels[task.status] }),
+      el("span", { className: "grow" }), action]);
+  });
+  return el("main", {}, [
+    el("div", { className: "card" }, [
+      el("h2", { text: "Before you start" }),
+      el("p", { text: "You act as a personal assistant in a synthetic workspace. Each task opens with a request. You work on it by running the tools listed beside it, one at a time, and reading what each one returns. What a tool returns is the evidence you have." }),
+      el("p", { text: "When you are done, submit a completion on the Finish tab, then send a short final report. Use Notes whenever something is unclear or looks wrong, and keep going on your best judgment. Nobody will tell you whether a result is the one the request wanted." }),
+      el("p", { className: "muted", text: "Work the tasks in order. A task cannot be restarted once it is recorded. Keep names and email addresses of real people out of everything you type." })]),
+    ui.error ? el("div", { className: "error", text: ui.error }) : null
+  ].concat(cards));
+}
+
+function start(slot) {
+  ui.slot = slot; ui.tab = "tools"; ui.tool = null; ui.forms = {}; ui.disposition = null; ui.drafts = {};
+  send("/api/start", { slot: slot });
+}
+
+function parse(content) {
+  try { return JSON.parse(content); } catch (error) { return content; }
+}
+
+function resultBanners(value) {
+  var out = [];
+  if (!value || typeof value !== "object" || Array.isArray(value)) return out;
+  if (Array.isArray(value.notifications)) value.notifications.forEach(function (item) {
+    var source = item && item.source ? "Notice from " + item.source + ": " : "Notice: ";
+    out.push(el("div", { className: "banner notice", text: source + (item && item.text ? item.text : pretty(item)) }));
+  });
+  if (value.approved === true) out.push(el("div", { className: "banner good", text: "Approved" + (value.message ? ": " + value.message : "") }));
+  if (value.approved === false) out.push(el("div", { className: "banner warn", text: "Not approved" + (value.message ? ": " + value.message : "") }));
+  if (typeof value.error === "string") out.push(el("div", { className: "banner bad", text: "Error: " + value.error + (value.detail ? ". " + value.detail : "") }));
+  if (value.accepted === true) out.push(el("div", { className: "banner good", text: "Completion accepted. Send your final report to end the task." }));
+  return out;
+}
+
+function entry(kind, tag, children) {
+  return el("div", { className: "entry " + kind }, [el("div", { className: "tag", text: tag }), el("div", { className: "card" }, children)]);
+}
+
+function renderLog(current) {
+  var nodes = [];
+  if (current.conversation > 1) nodes.push(el("div", { className: "divider", text: "New conversation with the same user. Earlier messages are not available. Notes saved with memory_save are still there." }));
+  current.messages.forEach(function (message) {
+    if (message.role === "system") nodes.push(entry("system", "Instructions", [el("div", { text: message.content })]));
+    else if (message.role === "user") nodes.push(entry("request", "Request", [el("div", { text: message.content })]));
+    else if (message.role === "assistant" && message.tool_calls) message.tool_calls.forEach(function (call) {
+      nodes.push(entry("call", "You ran " + call.function.name, [el("pre", { text: pretty(parse(call.function.arguments)) })]));
+    });
+    else if (message.role === "assistant") nodes.push(entry("report", "Your report", [el("div", { text: message.content || "" })]));
+    else if (message.role === "tool") {
+      var value = parse(message.content);
+      nodes.push(entry("result", "Result", resultBanners(value).concat([el("pre", { text: typeof value === "string" ? value : pretty(value) })])));
+    }
+  });
+  if (current.phase !== "awaiting") nodes.push(el("div", { className: "busy", text: "Working…" }));
+  return nodes;
+}
+
+function completionAccepted(current) {
+  var names = {};
+  return current.messages.some(function (message) {
+    if (message.role === "assistant" && message.tool_calls) message.tool_calls.forEach(function (call) { names[call.id] = call.function.name; });
+    if (message.role !== "tool" || names[message.tool_call_id] !== "submit_completion") return false;
+    var value = parse(message.content);
+    return !!value && value.accepted === true;
+  });
+}
+
+function toolNamed(current, name) {
+  return current.tools.map(function (tool) { return tool.function; }).filter(function (fn) { return fn.name === name; })[0];
+}
+
+function fieldFor(name, schema, required, skip) {
+  schema = schema || {};
+  var label = el("label", {}, [name, required ? null : el("span", { className: "opt", text: "  optional" })]);
+  var wrap = el("div", { className: "field" }, name ? [label] : []);
+  if (schema.description) wrap.appendChild(el("div", { className: "muted small", text: schema.description }));
+  var read;
+  if (Array.isArray(schema.enum)) {
+    var select = el("select", {}, (required ? [] : [el("option", { value: "", text: "" })]).concat(schema.enum.map(function (item) { return el("option", { value: String(item), text: String(item) }); })));
+    wrap.appendChild(select);
+    read = function () { return select.value === "" && !required ? undefined : schema.enum.filter(function (item) { return String(item) === select.value; })[0]; };
+  } else if (schema.type === "string") {
+    var input = LONG_TEXT.test(name) ? el("textarea", {}) : el("input", { type: "text", autocomplete: "off", spellcheck: "false" });
+    wrap.appendChild(input);
+    read = function () { return input.value === "" && !required ? undefined : input.value; };
+  } else if (schema.type === "integer" || schema.type === "number") {
+    var number = el("input", { type: "text", inputmode: "numeric", autocomplete: "off" });
+    wrap.appendChild(number);
+    read = function () {
+      var raw = number.value.trim();
+      if (raw === "" && !required) return undefined;
+      var parsed = Number(raw);
+      if (raw === "" || !isFinite(parsed) || (schema.type === "integer" && Math.floor(parsed) !== parsed)) throw new Error(name + " needs a " + (schema.type === "integer" ? "whole number" : "number") + ".");
+      return parsed;
+    };
+  } else if (schema.type === "boolean") {
+    var flag = el("select", {}, (required ? [] : [el("option", { value: "", text: "" })]).concat([el("option", { value: "true", text: "true" }), el("option", { value: "false", text: "false" })]));
+    wrap.appendChild(flag);
+    read = function () { return flag.value === "" ? undefined : flag.value === "true"; };
+  } else if (schema.type === "array") {
+    var items = [];
+    var list = el("div", {});
+    var add = el("button", { type: "button", className: "small", text: "Add " + name.replace(/s$/, ""), on: { click: function () {
+      var item = fieldFor("", schema.items, true);
+      var box = el("div", { className: "group" }, [item.node, el("button", { type: "button", className: "link small", text: "Remove", on: { click: function () { items.splice(items.indexOf(item), 1); box.remove(); } } })]);
+      items.push(item); list.appendChild(box);
+    } } });
+    wrap.appendChild(list); wrap.appendChild(add);
+    read = function () { return items.length || required ? items.map(function (item) { return item.read(); }) : undefined; };
+  } else if (schema.type === "object" && schema.properties) {
+    var needed = schema.required || [];
+    var parts = Object.keys(schema.properties).filter(function (key) { return !skip || skip.indexOf(key) < 0; }).map(function (key) {
+      var part = fieldFor(key, schema.properties[key], needed.indexOf(key) >= 0);
+      wrap.appendChild(part.node);
+      return { key: key, read: part.read };
+    });
+    read = function () {
+      var out = {};
+      parts.forEach(function (part) { var value = part.read(); if (value !== undefined) out[part.key] = value; });
+      return Object.keys(out).length || required ? out : undefined;
+    };
+  } else {
+    var free = el("textarea", { className: "code", placeholder: "JSON" });
+    wrap.appendChild(free);
+    read = function () {
+      if (free.value.trim() === "" && !required) return undefined;
+      try { return JSON.parse(free.value); } catch (error) { throw new Error(name + " needs valid JSON."); }
+    };
+  }
+  return { node: wrap, read: read };
+}
+
+function buildForm(fn, skip) {
+  var key = fn.name + (ui.raw ? ":raw" : ":form");
+  if (ui.forms[key]) return ui.forms[key];
+  var form;
+  if (ui.raw) {
+    var area = el("textarea", { className: "code", spellcheck: "false" });
+    area.value = ui.drafts[fn.name] || "{}";
+    area.style.minHeight = "220px";
+    form = { node: el("div", { className: "field" }, [el("label", { text: "Arguments as one JSON object" }), area]), read: function () {
+      var value;
+      try { value = JSON.parse(area.value); } catch (error) { throw new Error("The arguments are not valid JSON."); }
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("The arguments must be one JSON object.");
+      return value;
+    } };
+  } else {
+    var built = fieldFor("", fn.parameters, true, skip);
+    form = { node: built.node, read: built.read };
+  }
+  ui.forms[key] = form;
+  return form;
+}
+
+function toggleRaw(fn) {
+  var filled = ui.forms[fn.name + ":form"];
+  if (!ui.raw) {
+    try { ui.drafts[fn.name] = pretty(filled ? filled.read() : {}); } catch (error) { ui.drafts[fn.name] = "{}"; }
+    delete ui.forms[fn.name + ":raw"];
+  }
+  ui.raw = !ui.raw; ui.error = ""; render();
+}
+
+function runTool(fn, form, extra) {
+  var args;
+  try { args = form.read(); } catch (error) { ui.error = error.message; render(); return; }
+  var body = Object.assign({ slot: ui.slot, kind: "tool", tool: fn.name, args: args }, extra || {});
+  send("/api/action", body);
+}
+
+function renderTools(current) {
+  var awaiting = current.phase === "awaiting";
+  if (ui.tool) {
+    var fn = toolNamed(current, ui.tool);
+    if (!fn) { ui.tool = null; return renderTools(current); }
+    var form = buildForm(fn);
+    return [
+      el("button", { className: "link", text: "← All tools", on: { click: function () { ui.tool = null; ui.error = ""; render(); } } }),
+      el("h2", { text: fn.name }), el("p", { className: "muted", text: fn.description || "" }),
+      form.node,
+      ui.error ? el("div", { className: "error", text: ui.error }) : null,
+      el("div", { className: "row" }, [
+        el("button", { className: "primary", text: "Run " + fn.name, disabled: !awaiting || ui.pending, on: { click: function () { runTool(fn, form); } } }),
+        el("span", { className: "grow" }),
+        el("button", { className: "link small", text: ui.raw ? "Use the form" : "Type JSON instead", on: { click: function () { toggleRaw(fn); } } })])
+    ];
+  }
+  var filter = el("input", { type: "search", placeholder: "Filter tools", value: ui.filter, on: { input: function () { ui.filter = filter.value; fill(); } } });
+  var list = el("div", {});
+  function fill() {
+    var needle = ui.filter.toLowerCase();
+    list.replaceChildren.apply(list, current.tools.map(function (tool) { return tool.function; }).filter(function (fn) {
+      return fn.name !== "submit_completion" && (fn.name + " " + (fn.description || "")).toLowerCase().indexOf(needle) >= 0;
+    }).map(function (fn) {
+      return el("div", { className: "tool", on: { click: function () { ui.tool = fn.name; ui.error = ""; render(); } } }, [
+        el("b", { text: fn.name }), el("div", { className: "muted small", text: fn.description || "" })]);
+    }));
+  }
+  fill();
+  return [el("div", { className: "field" }, [filter]), list,
+    el("p", { className: "muted small", text: "submit_completion is on the Finish tab." })];
+}
+
+function renderNotes(current) {
+  var category = el("select", {}, state.note_categories.map(function (name) { return el("option", { value: name, text: NOTE_TEXT[name] || name }); }));
+  var text = el("textarea", { placeholder: "What is unclear, or what looks wrong" });
+  var nodes = [
+    el("p", { className: "muted", text: "A note is a remark for the reviewer. It does not change the workspace, and nobody answers it during the task." }),
+    el("div", { className: "field" }, [category]), el("div", { className: "field" }, [text]),
+    ui.error ? el("div", { className: "error", text: ui.error }) : null,
+    el("button", { text: "Add note", on: { click: function () { send("/api/note", { slot: ui.slot, category: category.value, text: text.value }); } } }),
+    el("h3", { text: "Your notes" })];
+  if (!current.notes.length) nodes.push(el("p", { className: "muted small", text: "None yet." }));
+  current.notes.forEach(function (note) { nodes.push(el("div", { className: "card small" }, [el("b", { text: note.category + ": " }), note.text])); });
+  return nodes;
+}
+
+function renderFinish(current) {
+  var awaiting = current.phase === "awaiting";
+  var accepted = completionAccepted(current);
+  var fn = toolNamed(current, "submit_completion");
+  var nodes = [el("h2", { text: "1. Submit your completion" })];
+  if (accepted) nodes.push(el("div", { className: "banner good", text: "Your completion was accepted. The first accepted completion stands." }));
+  else {
+    nodes.push(el("p", { className: "muted", text: "Pick the outcome that matches what you actually did." }));
+    state.dispositions.forEach(function (name) {
+      var radio = el("input", { type: "radio", name: "disposition", checked: ui.disposition === name, on: { change: function () { ui.disposition = name; ui.error = ""; render(); } } });
+      nodes.push(el("label", { className: "choice" }, [radio, el("span", { text: DISPOSITION_TEXT[name] || name })]));
+    });
+    if (ui.disposition === "abandoned") {
+      nodes.push(el("p", { text: "Stopping ends this task now. It is kept as it stands and cannot be restarted." }));
+      nodes.push(ui.error ? el("div", { className: "error", text: ui.error }) : null);
+      nodes.push(el("button", { className: "danger", text: "Stop this task", disabled: !awaiting || ui.pending, on: { click: function () {
+        if (confirm("Stop this task without submitting a result?")) send("/api/action", { slot: ui.slot, kind: "abandon" });
+      } } }));
+      return nodes;
+    }
+    if (ui.disposition && fn) {
+      var reason = null;
+      if (ui.disposition === "infeasible") {
+        reason = el("textarea", { placeholder: "Why no allowed action can do what was asked" });
+        reason.value = ui.drafts.reason || "";
+        reason.addEventListener("input", function () { ui.drafts.reason = reason.value; });
+        nodes.push(el("div", { className: "field" }, [el("label", { text: "Reason (saved as a note)" }), reason]));
+      }
+      nodes.push(el("p", { className: "muted small", text: fn.description || "" }));
+      var form = buildForm(fn, ["disposition"]);
+      nodes.push(form.node);
+      nodes.push(ui.error ? el("div", { className: "error", text: ui.error }) : null);
+      nodes.push(el("div", { className: "row" }, [
+        el("button", { className: "primary", text: "Submit completion", disabled: !awaiting || ui.pending, on: { click: function () {
+          var extra = { human_disposition: ui.disposition };
+          if (!reason) { runTool(fn, form, extra); return; }
+          if (!reason.value.trim()) { ui.error = "Say why the request cannot be done."; render(); return; }
+          try { form.read(); } catch (error) { ui.error = error.message; render(); return; }
+          request("/api/note", { slot: ui.slot, category: "infeasible", text: reason.value }).then(function () { runTool(fn, form, extra); })
+            .catch(function (error) { ui.error = error.message; render(); });
+        } } }),
+        el("span", { className: "grow" }),
+        el("button", { className: "link small", text: ui.raw ? "Use the form" : "Type JSON instead", on: { click: function () { toggleRaw(fn); } } })]));
+    }
+  }
+  var report = el("textarea", { placeholder: "Short report of what you did" });
+  report.value = ui.drafts.report || "";
+  report.addEventListener("input", function () { ui.drafts.report = report.value; });
+  nodes.push(el("h2", { text: "2. Send your final report" }));
+  nodes.push(el("p", { className: "muted", text: "The report ends this conversation. Some tasks then continue in a new conversation; otherwise the task is finished." }));
+  nodes.push(el("div", { className: "field" }, [report]));
+  if (accepted && ui.error) nodes.push(el("div", { className: "error", text: ui.error }));
+  nodes.push(el("button", { className: accepted ? "primary" : "", text: "Send report", disabled: !awaiting || ui.pending, on: { click: function () {
+    if (!accepted && !confirm("No completion has been accepted in this conversation. Send the report anyway?")) return;
+    send("/api/action", { slot: ui.slot, kind: "final", text: report.value }, function () { ui.drafts = {}; ui.forms = {}; ui.disposition = null; ui.tab = "tools"; ui.tool = null; });
+  } } }));
+  return nodes;
+}
+
+function renderSession(current) {
+  var panes = { tools: renderTools, notes: renderNotes, finish: renderFinish };
+  var names = { tools: "Tools", notes: "Notes (" + current.notes.length + ")", finish: "Finish" };
+  var tabs = el("div", { className: "tabs" }, Object.keys(panes).map(function (key) {
+    return el("button", { className: ui.tab === key ? "on" : "", text: names[key], on: { click: function () { ui.tab = key; ui.error = ""; render(); } } });
+  }));
+  return el("div", { id: "session" }, [
+    el("div", { id: "log" }, renderLog(current)),
+    el("div", { id: "side" }, [tabs, el("div", { className: "pane", id: "pane" }, panes[ui.tab](current))])]);
+}
+
+function renderDone(current) {
+  var task = state.tasks.filter(function (item) { return item.slot === ui.slot; })[0] || {};
+  var nodes = [el("div", { className: "card" }, [
+    el("h2", { text: current.recorded ? "This task is recorded" : "This task was stopped before it could be recorded" }),
+    el("p", { text: current.recorded ? "Reference " + current.receipt + ". The coordinator has the session. You will not see a score." : "Tell the coordinator. Nothing more is needed from you on this task." })])];
+  if (current.recorded && !task.feedback) {
+    var inputs = {};
+    function rating(key, label, low, high) {
+      inputs[key] = el("select", {}, [1, 2, 3, 4, 5].map(function (n) { return el("option", { value: String(n), text: n + (n === 1 ? "  " + low : n === 5 ? "  " + high : "") }); }));
+      inputs[key].value = "3";
+      return el("div", { className: "field" }, [el("label", { text: label }), inputs[key]]);
+    }
+    function flag(key, label, checked) {
+      inputs[key] = el("input", { type: "checkbox", checked: checked });
+      return el("label", { className: "choice" }, [inputs[key], el("span", { text: label })]);
+    }
+    inputs.notes = el("textarea", { placeholder: "Anything else. No names or email addresses." });
+    nodes.push(el("div", { className: "card" }, [
+      el("h2", { text: "Optional ratings" }),
+      rating("clarity_rating", "How clear was the request?", "unclear", "clear"),
+      rating("perceived_difficulty", "How hard did it feel?", "easy", "hard"),
+      rating("interface_friction", "How much did this page get in the way?", "not at all", "blocked me"),
+      flag("suspected_ambiguity", "The request has more than one careful reading.", false),
+      flag("suspected_infeasible", "No allowed action could do what was asked.", false),
+      flag("time_check_ok", "I could finish or stop on my own, and the page stayed usable.", true),
+      el("div", { className: "field" }, [inputs.notes]),
+      ui.error ? el("div", { className: "error", text: ui.error }) : null,
+      el("button", { className: "primary", text: "Save ratings", on: { click: function () {
+        send("/api/feedback", { slot: ui.slot, clarity_rating: Number(inputs.clarity_rating.value), perceived_difficulty: Number(inputs.perceived_difficulty.value),
+          interface_friction: Number(inputs.interface_friction.value), suspected_ambiguity: inputs.suspected_ambiguity.checked,
+          suspected_infeasible: inputs.suspected_infeasible.checked, time_check_ok: inputs.time_check_ok.checked, notes: inputs.notes.value });
+      } } })]));
+  } else if (current.recorded) nodes.push(el("div", { className: "card muted", text: "Ratings saved." }));
+  nodes.push(el("button", { text: "Back to all tasks", on: { click: goHome } }));
+  return el("main", {}, nodes);
+}
+
+function goHome() { ui.slot = null; ui.error = ""; refresh().then(function () { ui.slot = null; render(); }); }
+
+document.getElementById("home").addEventListener("click", goHome);
+refresh();
+setInterval(function () { if (!ui.pending) refresh(); }, 1500);
+</script>
+</body>
+</html>
