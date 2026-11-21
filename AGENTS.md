@@ -37,6 +37,13 @@ The connected world (v3) and its websites are fixture-only. Browser runs need
 bubblewrap and an unprivileged runner account; never weaken the sandbox or
 fall back to an unisolated browser for a scored run.
 
+The paper draft under `paper/` takes every table, figure and number macro from
+tracked files via `python paper/scripts/make_tables.py`. After changing a task,
+a selection, the held-out commitment or an audit evidence file it reads, rerun
+it and commit `paper/generated/`; `tests/test_paper_tables.py` fails otherwise.
+Never type a result into the paper by hand and never fill a `\todo{}` result
+placeholder without the run behind it.
+
 Never make a paid model call without a written authorization naming the plan
 (`run-plan`) or an explicit `--budget`. Keep credentials in environment
 variables; artifacts must never contain them. Human calibration evidence must
