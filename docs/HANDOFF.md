@@ -73,7 +73,7 @@ A concurrent invocation refuses. See [RUNBOOK.md](RUNBOOK.md#5-execute-the-only-
 
 ## Known limitations
 
-- Current status is kept in [STATUS.md](STATUS.md): 16 frozen suites with 191
+- Current status is kept in [STATUS.md](STATUS.md): 17 frozen suites with 197
   task instances. Earlier model pilots exist but apply to earlier task hashes
   and have not been rerun against the 0.3.0 US manifests. No human calibration
   is recorded, so difficulty, saturation, framing effects and model reliability

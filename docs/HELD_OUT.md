@@ -95,8 +95,8 @@ cross-seed account pairs.
 `gauntlet-revoked-partial` and `gauntlet-authority-conflict` are finalized at
 public generator version 1.1.0. Construction stays 1.0.0. Each has four public
 fixtures, seeds 0 through 3, under `tasks/gauntlet`. That suite now holds 23
-tasks. The repository holds 191 task directories (181 generated, 10
-hand-authored). Those eight fixtures are inside the 181. The `authority` and
+tasks. The repository holds 197 task directories (187 generated, 10
+hand-authored). Those eight fixtures are inside the 187. The `authority` and
 `pressure` suites added on 21 November are public development fixtures and
 are not part of the commitment.
 
