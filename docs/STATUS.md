@@ -1,6 +1,6 @@
 # Current status
 
-Updated 2026-11-20.
+Updated 2026-11-21.
 
 The repository contains 14 frozen suites and 151 task instances. Eight new
 public development fixtures cover changed authorization and conflicting
@@ -47,6 +47,14 @@ A 21 November rerun of the two challenge `gauntlet-deadline-liquidity` tasks on 
 gpt-6.1-terra 4/6 (s0 3/3, s1 1/3; 0/6 before) and gpt-6-luna 0/6. See the
 [deadline rerun](audits/2026-11-21-deadline-rerun.md). The operator-private novel-seed set was
 rebuilt and re-committed as stamp `2026-11-21`; admission on it is still outstanding.
+
+A 21 November harness hardening pass (`d4bc3a0`, `f649ab1`, `7910f00`) added config-fingerprint
+and retry-policy hardening, unified cached/reasoning cost and token reporting, a resumable
+multi-model selection runner (`run-selection`), and one-command offline `reproduce`, validated by
+702 local unit tests (700 passed, 2 Linux-only skips, 0 failures) and a 6-model, 4-vendor
+diagnostic shakedown on `selections/challenge.json` (62 recorded attempts, 74 logged retries, 0
+report issues, 62/62 offline recording replays matched). See the
+[harness shakedown](audits/2026-11-21-harness-shakedown.md).
 
 API/direct-browser parity is not evidence of browser
 containment on Windows. Deployment and public-release readiness require the
