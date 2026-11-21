@@ -10,7 +10,8 @@ browser isolation in [ISOLATION.md](ISOLATION.md); runner deployment in
 ## Interpret results
 
 Read [RESULTS_POLICY.md](RESULTS_POLICY.md), [GRADING.md](GRADING.md),
-[HUMAN_PROTOCOL.md](HUMAN_PROTOCOL.md) and [STATUS.md](STATUS.md).
+[HUMAN_PROTOCOL.md](HUMAN_PROTOCOL.md), [HUMAN_RUNTIME.md](HUMAN_RUNTIME.md)
+and [STATUS.md](STATUS.md).
 Coverage maps [COVERAGE.md](COVERAGE.md) and [COVERAGE-v3.md](COVERAGE-v3.md)
 apply specifically to v2 and v3.
 

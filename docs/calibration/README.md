@@ -16,12 +16,14 @@ recruited, and no `solve` session has been recorded. The templates under
 | [templates/pass-sample-review.template.json](templates/pass-sample-review.template.json) | The adjudicator, copied into `runs/humans/` before pass review |
 | [templates/solver-feedback.template.json](templates/solver-feedback.template.json) | The operator, optional, copied into `runs/humans/` |
 | [PARTICIPANT_HOWTO.md](PARTICIPANT_HOWTO.md) | Solvers (`participant-19a`, `participant-19b`) and the adjudicator (`reviewer-19`). Safe to hand out. |
+| The link `python -m harness.human_runtime --seat <pseudonym>` prints | That one solver. The live session page ([../HUMAN_RUNTIME.md](../HUMAN_RUNTIME.md)). |
 | [app/index.html](app/index.html) | The same three seats, after `build_calibration_app.py --verify` exits 0. Built workbook. Do not edit by hand. |
 | [ai-panel/README.md](ai-panel/README.md) | Operator and adjudicator only. AI-solver comparison panel (NOT human calibration data; never shown to human solvers and refused by default human scoring). |
 
 The two solver packets differ by the packet letter. The instructions inside
-them are the same. On the CLI path, hand a solver that one packet file. On
-the workbook path, hand
+them are the same. On the live page, hand a solver the printed link and
+[PARTICIPANT_HOWTO.md](PARTICIPANT_HOWTO.md). On the CLI path, hand a solver
+that one packet file. On the workbook path, hand
 [PARTICIPANT_HOWTO.md](PARTICIPANT_HOWTO.md) and
 [app/index.html](app/index.html), or send a hosted link to the page. Do not
 hand them this directory, the operator kit, the seat file, or the checkout.
@@ -35,6 +37,13 @@ The publication rules those seats serve are in
 ## Commands
 
 From the repository root. None of these commands calls a model.
+
+Run one solver's seat on the live page. The solver acts in the same world,
+through the same loop and grader, as a model attempt:
+
+```bash
+python -m harness.human_runtime --seat participant-19a
+```
 
 Preflight the seat file, manifests, metadata versions, and packet leaks:
 

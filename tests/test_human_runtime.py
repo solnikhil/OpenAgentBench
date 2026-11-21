@@ -123,7 +123,7 @@ class ServerApi(RuntimeCase):
         browser = self.serve_task()
         status, page = browser.call("/")
         self.assertEqual(status, 200)
-        self.assertEqual(page, PAGE.read_text(encoding="utf-8"))
+        self.assertEqual(page, PAGE.read_bytes().decode("utf-8"))
         self.assertIn("default-src 'none'", browser.headers["Content-Security-Policy"])
         self.assertEqual(browser.headers["Cache-Control"], "no-store")
         self.assertNotIn(browser.token, page)
