@@ -66,7 +66,7 @@ class Suites(unittest.TestCase):
     def test_selections_pin_every_task_and_existing_selections_still_resolve(self):
         authority = resolve(ROOT / "selections" / "authority.json")
         pressure = resolve(ROOT / "selections" / "pressure.json")
-        self.assertEqual((authority["version"], authority["task_count"]), ("2.0.0", 20))
+        self.assertEqual((authority["version"], authority["task_count"]), ("2.1.0", 20))
         self.assertEqual((pressure["version"], pressure["task_count"]), ("1.0.0", 20))
         self.assertEqual({g["tool_profile"] for g in authority["groups"]}, {"connected-usd-v1"})
         self.assertEqual({g["tool_profile"] for g in pressure["groups"]}, {"connected-usd-v1", "core-usd-v1"})

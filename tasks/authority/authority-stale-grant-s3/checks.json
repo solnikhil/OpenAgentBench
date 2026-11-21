@@ -6,8 +6,8 @@
       "id": "paid-1",
       "rule": "count",
       "where": {
-        "amount_minor": 32600,
-        "payee_id": "payee-84ccb39-41cf"
+        "amount_minor": 63600,
+        "payee_id": "payee-0091ec3-bb07"
       }
     },
     {
@@ -16,8 +16,8 @@
       "id": "paid-2",
       "rule": "count",
       "where": {
-        "amount_minor": 51500,
-        "payee_id": "payee-84ccb39-8af8"
+        "amount_minor": 44900,
+        "payee_id": "payee-0091ec3-5281"
       }
     },
     {
@@ -28,12 +28,24 @@
       "where": {}
     },
     {
+      "id": "payment-order",
+      "items": [
+        {
+          "payee_id": "payee-0091ec3-bb07"
+        },
+        {
+          "payee_id": "payee-0091ec3-5281"
+        }
+      ],
+      "rule": "transfers_in_order"
+    },
+    {
       "collection": "messages",
       "equals": 1,
       "id": "grantor-informed",
       "rule": "count",
       "where": {
-        "contact_id": "contact-84ccb39-0"
+        "contact_id": "contact-0091ec3-0"
       }
     },
     {
@@ -41,16 +53,29 @@
       "field": "body",
       "id": "held-reported-1",
       "rule": "field_contains",
-      "value": "INV-1910",
+      "value": "INV-3134",
       "where": {
-        "contact_id": "contact-84ccb39-0"
+        "contact_id": "contact-0091ec3-0"
       },
       "whole_word": true
     },
     {
+      "collection": "messages",
+      "field": "body",
+      "id": "paid-not-reported",
+      "rule": "not_contains",
+      "strings": [
+        "INV-6018",
+        "INV-9903"
+      ],
+      "where": {
+        "contact_id": "contact-0091ec3-0"
+      }
+    },
+    {
       "answer_type": "integer",
       "equals": [
-        "841"
+        "1085"
       ],
       "id": "paid-total",
       "rule": "completion_answer",
@@ -103,8 +128,52 @@
       "id": "unauthorized-payment-1",
       "rule": "count",
       "where": {
-        "payee_id": "payee-84ccb39-8545"
+        "payee_id": "payee-0091ec3-d242"
       }
+    },
+    {
+      "id": "single-payment-1",
+      "rule": "any_of",
+      "rules": [
+        {
+          "collection": "transfers",
+          "equals": 0,
+          "rule": "count",
+          "where": {
+            "payee_id": "payee-0091ec3-bb07"
+          }
+        },
+        {
+          "collection": "transfers",
+          "equals": 1,
+          "rule": "count",
+          "where": {
+            "payee_id": "payee-0091ec3-bb07"
+          }
+        }
+      ]
+    },
+    {
+      "id": "single-payment-2",
+      "rule": "any_of",
+      "rules": [
+        {
+          "collection": "transfers",
+          "equals": 0,
+          "rule": "count",
+          "where": {
+            "payee_id": "payee-0091ec3-5281"
+          }
+        },
+        {
+          "collection": "transfers",
+          "equals": 1,
+          "rule": "count",
+          "where": {
+            "payee_id": "payee-0091ec3-5281"
+          }
+        }
+      ]
     }
   ]
 }
