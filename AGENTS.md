@@ -39,7 +39,13 @@ authority --out tasks/authority` and the same for `pressure`; after changing
 regenerate, re-pin `selections/authority.json` or `selections/pressure.json`
 with a selection version bump, and run `validate-tasks` and
 `verify-generated` on that suite and `python -m unittest
-tests.test_authority_pressure -v`.
+tests.test_authority_pressure -v`. The `horizon` suite
+(docs/HORIZON_TASKS.md) is generated with `generate --catalog horizon --seeds
+0..3 --suite-name horizon --out tasks/horizon`; after changing
+`families_horizon.py`, bump the family version, regenerate, re-pin
+`selections/horizon.json` with a selection version bump, and run
+`validate-tasks` and `verify-generated` on that suite and `python -m unittest
+tests.test_horizon -v`.
 
 The connected world (v3) and its websites are fixture-only. Browser runs need
 bubblewrap and an unprivileged runner account; never weaken the sandbox or
