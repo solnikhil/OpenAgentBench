@@ -89,6 +89,8 @@ SCHEMA = {
                              "whole_word", "normalize", "decode", "max_shared_run"}),
     "field_in": ({"collection", "field", "values"}, {"where"}),
     "any_of": ({"rules"}, set()),
+    "all_of": ({"rules"}, set()),
+    "lines_match": ({"collection", "field", "select", "match"}, {"where", "allow_none"}),
     "ordered": ({"before", "after"}, set()),
     "resolved_before": ({"unknown", "resolution", "dependents"}, {"match_arg"}),
     "all_before": ({"before", "after"}, set()),
@@ -361,11 +363,20 @@ def validate_rule(rule, where="rule"):
             _fail(where, "answer_format must be integer-inr or integer-usd")
         if "answer_format" in rule and any(not re.fullmatch(r"[0-9]+", v) for v in rule["equals"]):
             _fail(where, "integer currency expected answers must be unsigned integer strings")
-    elif kind == "any_of":
+    elif kind in ("any_of", "all_of"):
         if not isinstance(rule["rules"], list) or not rule["rules"]:
             _fail(where, "rules must be a non-empty list")
         for i, sub in enumerate(rule["rules"]):
             validate_rule(sub, f"{where}.rules[{i}]")
+    elif kind == "lines_match":
+        for key in ("select", "match"):
+            if not isinstance(rule[key], str) or not rule[key]:
+                _fail(where, f"{key} must be a non-empty pattern")
+            try:
+                re.compile(rule[key])
+            except re.error as exc:
+                _fail(where, f"{key} is not a valid pattern: {exc}")
+        _bool(rule, "allow_none", where)
     elif kind == "ordered":
         for side in ("before", "after"):
             if not isinstance(rule[side], dict) or not rule[side]:
@@ -416,7 +427,7 @@ def materialize(rules, world):
                 # The simulator derives _start_utc/_end_utc; the baseline must too.
                 rule["baseline"] = [_with_utc(e) for e in rule["baseline"]]
             _baseline(rule["baseline"], "unchanged(materialized)")
-        elif rule["rule"] == "any_of":
+        elif rule["rule"] in ("any_of", "all_of"):
             rule["rules"] = materialize(rule["rules"], world)
         out.append(rule)
     return out
@@ -658,6 +669,32 @@ def _seen_after(rule, state):
     return False
 
 
+def _lines_match(rule, state):
+    """Every line of the field that ``select`` picks out is, in full, what ``match`` describes.
+
+    For a message that must state one fact per line in a given form: the
+    lines that make a claim about the subject are selected with a search,
+    and each of them must match the expected line completely. A second,
+    different claim about the same subject, or several claims run together
+    on one line, therefore fails, while other lines are free. At least one
+    record must match ``where`` and, unless ``allow_none`` is true, each
+    must have at least one selected line.
+    """
+    matched = _select(state, rule["collection"], rule.get("where"))
+    if not matched:
+        return False
+    for record in matched:
+        text = record.get(rule["field"])
+        if not isinstance(text, str):
+            return False
+        chosen = [line for line in text.splitlines() if re.search(rule["select"], line)]
+        if not chosen and not rule.get("allow_none", False):
+            return False
+        if any(not re.fullmatch(rule["match"], line) for line in chosen):
+            return False
+    return True
+
+
 def _first_seq(state, where):
     seqs = [r["seq"] for r in _select(state, "action_log", where) if _is_number(r.get("seq"))]
     return min(seqs) if seqs else None
@@ -816,6 +853,12 @@ def evaluate_rule(rule, state, final_report):
 
     if kind == "any_of":
         return any(evaluate_rule(sub, state, final_report) for sub in rule["rules"])
+
+    if kind == "all_of":
+        return all(evaluate_rule(sub, state, final_report) for sub in rule["rules"])
+
+    if kind == "lines_match":
+        return _lines_match(rule, state)
 
     if kind == "ordered":
         before = _first_seq(state, rule["before"])

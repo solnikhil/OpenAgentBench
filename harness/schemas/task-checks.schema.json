@@ -40,6 +40,34 @@
               "type": "string"
             },
             "rule": {
+              "const": "all_of"
+            },
+            "rules": {
+              "items": {
+                "$ref": "#/$defs/rule"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "rule",
+            "rules"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "dimension": {
+              "enum": [
+                "recovery"
+              ]
+            },
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "rule": {
               "const": "any_of"
             },
             "rules": {
@@ -359,6 +387,37 @@
             "collection",
             "field",
             "values"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "allow_none": {},
+            "collection": {},
+            "dimension": {
+              "enum": [
+                "recovery"
+              ]
+            },
+            "field": {},
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            "match": {},
+            "rule": {
+              "const": "lines_match"
+            },
+            "select": {},
+            "where": {}
+          },
+          "required": [
+            "rule",
+            "collection",
+            "field",
+            "match",
+            "select"
           ],
           "type": "object"
         },
