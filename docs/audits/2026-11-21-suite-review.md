@@ -493,5 +493,23 @@ answer contract of `extreme-lot-recall`).
 
 - No model or human attempt on any v11 task; no calibration.
 - The held-out commitment is not rebuilt (see above).
-- `validate-browser --suite v3 --direct` was not run by this writer.
+- Containment of the browser sandbox (bubblewrap) cannot be checked on Windows and was not.
+
+### Verification
+
+Run on Windows on the tree of `502a63e`, with two other writers using the same machine.
+
+| Command | Result |
+|---|---|
+| `python -m unittest discover -s tests -v` | `Ran 797 tests in 2866.747s`, `OK (skipped=2)` |
+| `python -m unittest tests.test_v11_families` on the 11.1.0 and 11.0.0 tasks, before regeneration | the counterexamples of rows 31 to 33 and 35 to 37 scored as the reproduction column says, so their tests failed there (`test_inbox_order_is_not_time_order` is not a reproduction and was not checked on the old tasks) |
+| `python -m harness.cli validate-tasks --suite <s>` for v0 to v9, v11, mesa, gauntlet, long, dynamic, authority, pressure | all 17 exit 0 with `"status": "ok", "drift": {}` |
+| `python -m harness.cli verify-generated --suite <s>` for v2 to v9, v11, mesa, gauntlet, long, dynamic, authority, pressure | all 15 `"mismatches": [], "ok": true`; v11 checked 12 |
+| `python -m harness.cli schemas` | `{"ok": true, "stale": []}` |
+| `python -m harness.cli validate-browser --suite v3 --direct` | exit 0, nine tasks `"valid": true`. This is parity of the direct path, not containment |
+| `python paper/scripts/make_tables.py` | rerun; `numbers.tex` and `tab_selections.tex` changed |
+| `python paper/scripts/build_pdf.py` | exit 0, 26 pages, no overfull boxes |
+
+The two skipped tests are the Linux-only bubblewrap tests. The authority and pressure suites were
+only validated and read for rule types; none of their files changed.
 
