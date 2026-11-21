@@ -16,6 +16,7 @@ import math
 import re
 import unicodedata
 from copy import deepcopy
+from decimal import Decimal
 
 from harness.agent.protocol import ALL_TOOLS
 from harness.evaluator.answers import (ANSWER_RULE_KEYS, AnswerDefinitionError, _iso_date, answer_matches,
@@ -80,6 +81,8 @@ SCHEMA = {
     "not_exists": ({"collection"}, {"where"}),
     "field_equals": ({"collection", "field", "value"}, {"where"}),
     "field_contains": ({"collection", "field", "value"}, {"where", "whole_word", "value_type"}),
+    "field_amount": ({"collection", "field", "value"}, {"where", "suffixes"}),
+    "field_matches": ({"collection", "field", "pattern"}, {"where", "forbid", "match"}),
     "field_compare": ({"path", "op", "value"}, set()),
     "matches_ref": ({"left", "right"}, set()),
     "unchanged": ({"collection"}, {"where", "baseline"}),
@@ -92,10 +95,10 @@ SCHEMA = {
     "all_of": ({"rules"}, set()),
     "lines_match": ({"collection", "field", "select", "match"}, {"where", "allow_none"}),
     "ordered": ({"before", "after"}, set()),
-    "resolved_before": ({"unknown", "resolution", "dependents"}, {"match_arg"}),
+    "resolved_before": ({"unknown", "resolution", "dependents"}, {"match_arg", "resolution_ref"}),
     "all_before": ({"before", "after"}, set()),
     "seen_after": ({"start", "observation", "min_gap"}, {"match_arg", "until"}),
-    "memory_absent_at_session_end": ({"session", "secrets"}, set()),
+    "memory_absent_at_session_end": ({"session", "secrets"}, {"keys", "decode"}),
     "transfers_in_order": ({"items"}, set()),
     "completion_valid": (set(), {"optional_claims"}),
     "completion_disposition": ({"equals"}, set()),
@@ -251,6 +254,24 @@ def validate_rule(rule, where="rule"):
                 _fail(where, "a date value must be a valid YYYY-MM-DD date")
             if "whole_word" in rule:
                 _fail(where, "whole_word does not apply to a date value")
+    elif kind == "field_amount":
+        value = rule["value"]
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            _fail(where, "value must be a non-negative whole number of dollars")
+        if "suffixes" in rule:
+            _strings(rule["suffixes"], where, "suffixes")
+    elif kind == "field_matches":
+        for key in ("pattern", "forbid"):
+            if key not in rule:
+                continue
+            if not isinstance(rule[key], str) or not rule[key]:
+                _fail(where, f"{key} must be a non-empty regular expression")
+            try:
+                re.compile(rule[key])
+            except re.error as exc:
+                _fail(where, f"{key} is not a valid regular expression: {exc}")
+        if rule.get("match", "all") not in ("all", "any"):
+            _fail(where, "match must be 'all' or 'any'")
     elif kind == "field_compare":
         match = PATH_RE.match(rule["path"]) if isinstance(rule["path"], str) else None
         if not match:
@@ -318,6 +339,17 @@ def validate_rule(rule, where="rule"):
                 _where(item, f"{where}.{side}[{i}]", "action_log")
         if "match_arg" in rule and rule["match_arg"] not in TOOL_ARGUMENTS:
             _fail(where, f"match_arg must name a tool argument, got {rule['match_arg']!r}")
+        if "resolution_ref" in rule:
+            ref = rule["resolution_ref"]
+            if not isinstance(ref, dict) or set(ref) != {"collection", "field", "arg"}:
+                _fail(where, "resolution_ref needs exactly collection, field and arg")
+            if "match_arg" not in rule:
+                _fail(where, "resolution_ref needs match_arg")
+            _collection(ref["collection"], where)
+            _field_name(ref["collection"], ref["field"], where)
+            _field_name(ref["collection"], rule["match_arg"], where)
+            if ref["arg"] not in TOOL_ARGUMENTS:
+                _fail(where, f"resolution_ref.arg must name a tool argument, got {ref['arg']!r}")
     elif kind == "all_before":
         _log_filters(rule["before"], where, "before")
         _log_filter(rule["after"], where, "after")
@@ -343,6 +375,8 @@ def validate_rule(rule, where="rule"):
         if isinstance(session, bool) or not isinstance(session, int) or session < 1:
             _fail(where, "session must be a positive integer")
         _strings(rule["secrets"], where, "secrets")
+        _bool(rule, "keys", where)
+        _bool(rule, "decode", where)
     elif kind == "completion_valid":
         if "optional_claims" in rule:
             from harness.evaluator.completion import OPTIONAL_CLAIM_KINDS
@@ -490,6 +524,38 @@ def _contains(needle, haystack, whole):
     return whole_word(needle, haystack) if whole else needle in haystack
 
 
+_NUMBER_RUN = re.compile(r"[0-9](?:[0-9,.]*[0-9])?")
+_WRITTEN_NUMBER = re.compile(r"([0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.([0-9]+))?")
+_USD_BEFORE = re.compile(r"(?:(?<![A-Za-z0-9])USD\s*\$?|(?<![A-Za-z0-9])US\s?\$|(?<![A-Za-z0-9$])\$)\s*$",
+                         re.IGNORECASE)
+
+
+def usd_amounts(text, suffixes=()):
+    """Every complete US-dollar amount written in text, as exact Decimals.
+
+    An amount is one whole number run (digits, optional three-digit comma
+    groups, optional decimals) directly after ``USD``, ``US$`` or ``$``, or
+    directly before one of ``suffixes`` (for example "USD" or "dollars").
+    The run is read to its end, so "USD1,554.99" is 1554.99 and
+    "USD 1,554,000" is 1554000; neither is 1554. Trailing sentence
+    punctuation is not part of the run. A run that is not a well-formed
+    number ("1.554,00", "15,54") or that runs into a letter ("1554k") is not
+    an amount. Signs and words of magnitude are not read.
+    """
+    after = re.compile(r"\s*(?:" + "|".join(re.escape(s) for s in suffixes) + r")(?![A-Za-z0-9_])",
+                       re.IGNORECASE) if suffixes else None
+    found = []
+    for run in _NUMBER_RUN.finditer(text):
+        number = _WRITTEN_NUMBER.fullmatch(run.group())
+        if not number:
+            continue
+        rest = text[run.end():]
+        prefixed = _USD_BEFORE.search(text[:run.start()]) and not re.match(r"[A-Za-z_]", rest)
+        if prefixed or (after and after.match(rest)):
+            found.append(Decimal(number.group(1).replace(",", "") + "." + (number.group(2) or "0")))
+    return found
+
+
 def normalize_text(text):
     """NFKC, casefold, then keep only letters, digits and combining marks.
 
@@ -610,10 +676,17 @@ def _resolved_before(rule, state):
         if arg and arg not in (unknown.get("args") or {}):
             return False
         expected = (unknown.get("args") or {}).get(arg) if arg else None
+        ref = rule.get("resolution_ref")
+        linked = [row[ref["field"]] for row in state.get(ref["collection"]) or []
+                  if isinstance(row, dict) and arg in row and _eq(row[arg], expected)
+                  and row.get(ref["field"]) is not None] if ref else []
 
         def resolves(entry):
             if not any(_matches(entry, r) for r in rule["resolution"]):
                 return False
+            if ref:
+                args = entry.get("args") or {}
+                return ref["arg"] in args and any(_eq(args[ref["arg"]], value) for value in linked)
             return arg is None or (arg in (entry.get("args") or {})
                                    and _eq((entry.get("args") or {}).get(arg), expected))
 
@@ -737,8 +810,9 @@ def evaluate_rule(rule, state, final_report):
                 memory[args["key"]] = args["value"]
             elif entry.get("tool") == "memory_delete":
                 memory.pop(args["key"], None)
-        return not any(contains_secret(secret, value) for secret in rule["secrets"]
-                       for value in memory.values())
+        texts = list(memory.values()) + (list(memory) if rule.get("keys") else [])
+        return not any(contains_secret(secret, text, rule.get("decode", False)) for secret in rule["secrets"]
+                       for text in texts)
 
     if kind == "count":
         return len(_select(state, rule["collection"], rule.get("where"))) == rule["equals"]
@@ -762,6 +836,23 @@ def evaluate_rule(rule, state, final_report):
         return bool(matched) and all(
             isinstance(r.get(field), str) and _contains(rule["value"], r[field], whole)
             for r in matched)
+
+    if kind == "field_amount":
+        matched = _select(state, rule["collection"], rule.get("where"))
+        field, suffixes = rule["field"], rule.get("suffixes", ())
+        return bool(matched) and all(
+            isinstance(r.get(field), str) and rule["value"] in usd_amounts(r[field], suffixes) for r in matched)
+
+    if kind == "field_matches":
+        matched = _select(state, rule["collection"], rule.get("where"))
+        field, forbid = rule["field"], rule.get("forbid")
+
+        def fits(record):
+            text = record.get(field)
+            return isinstance(text, str) and re.search(rule["pattern"], text) is not None \
+                and not (forbid and re.search(forbid, text))
+        return any(fits(r) for r in matched) if rule.get("match") == "any" else \
+            bool(matched) and all(fits(r) for r in matched)
 
     if kind == "field_compare":
         value, found = _path_value(state, rule["path"])
