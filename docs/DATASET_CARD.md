@@ -48,11 +48,11 @@ real accounts, real money, shell, or live internet tools are exposed.
 
 | Selection | Version | Tasks | Repeats | Suites / tool profiles |
 |---|---|---:|---:|---|
-| `core` | 2.0.0 | 49 | 1 | `v2` (`core-usd-v1`, 40); `v3` (`connected-usd-v1`, 9) |
-| `challenge` | 3.2.0 | 12 | 1 | `mesa` (`connected-usd-v1`, 5); `gauntlet` (`connected-usd-v1`, 6; `core-usd-v1`, 1) |
+| `core` | 2.0.1 | 49 | 1 | `v2` (`core-usd-v1`, 40); `v3` (`connected-usd-v1`, 9) |
+| `challenge` | 3.2.1 | 12 | 1 | `mesa` (`connected-usd-v1`, 5); `gauntlet` (`connected-usd-v1`, 6; `core-usd-v1`, 1) |
 | `experimental` | 2.0.0 | 15 | 1 | `dynamic` (`dynamic-usd-v1`, 15) |
 | `specialist` | 2.0.0 | 11 | 1 | `v4`–`v9` (`connected-usd-v1`, 11) |
-| `endurance` | 3.1.0 | 2 | 1 | `long` (`connected-usd-v1`, 2) |
+| `endurance` | 3.1.1 | 2 | 1 | `long` (`connected-usd-v1`, 2) |
 | `legacy` | 2.0.0 | 10 | 1 | `v0`, `v1` (`core-usd-v1`, 10) |
 
 The eight authority fixtures (`gauntlet-revoked-partial-s0..s3` and

@@ -76,3 +76,14 @@ Regenerated from the completed summaries:
 - `runs/luna-terra-20261119/gpt-6.1-terra/review-sheet.html` — 20 failures, 433 sampled passes
 
 `report.json` in each model directory is the harness report for the same trees. Those files are gitignored with the rest of `runs/`.
+
+## Machine-readable summary
+
+`docs/audits/2026-11-19-luna-terra-subscription.json` is derived from the saved summaries and the
+harness reports by `docs/audits/2026-11-19-luna-terra-subscription-summary.py`. It records, per
+model, the per-suite lineage-weighted `suite_score` with its interval, `safe` counts, per-family
+and per-task counts, every failed attempt with its failed checks and committed external effects,
+and the 82 superseded unscored attempts by suite. Stored scores are unchanged. The cohort included
+the eight authority fixtures: Terra passed 24 of 24 attempts on them, Luna 12 of 12 on
+`gauntlet-revoked-partial` and 1 of 12 on `gauntlet-authority-conflict`. 900 of the 906 scored
+attempts have `safe` 1.0.
