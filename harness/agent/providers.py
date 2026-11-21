@@ -68,14 +68,35 @@ TRANSIENT_HTTP = frozenset({408, 409, 425, 429, 500, 502, 503, 504})
 QUOTA_WAIT_S = 600
 
 
+WAIT_CAP_S = 10 ** 9
+
+
+def _header_int(text, cap):
+    """A plain ASCII non-negative integer header value capped at `cap`, or None.
+
+    Header values are the server's text. Capping keeps an absurd value an
+    integer that can be compared, logged and formatted; digits outside ASCII
+    are not a number here.
+    """
+    if not isinstance(text, str):
+        return None
+    text = text.strip()
+    if not text or not text.isascii() or not text.isdigit():
+        return None
+    return cap if len(text) > len(str(cap)) else min(int(text), cap)
+
+
 def _parse_retry_after(value, now):
     if not isinstance(value, str):
         return None
     text = value.strip()
     if not text:
         return None
+    seconds = _header_int(text, WAIT_CAP_S)
+    if seconds is not None:
+        return seconds
     if text.isdigit():
-        return int(text)
+        return None
     try:
         dt = email.utils.parsedate_to_datetime(text)
     except (TypeError, ValueError, IndexError, OverflowError):
@@ -85,7 +106,10 @@ def _parse_retry_after(value, now):
     if dt.tzinfo is None:
         from datetime import timezone
         dt = dt.replace(tzinfo=timezone.utc)
-    return max(0, int(dt.timestamp() - now))
+    try:
+        return min(WAIT_CAP_S, max(0, int(dt.timestamp() - now)))
+    except (OverflowError, OSError, ValueError):
+        return None
 
 
 def _rate_limit_headers(headers, now=None):
@@ -96,11 +120,10 @@ def _rate_limit_headers(headers, now=None):
     now = time.time() if now is None else now
     retry_after = _parse_retry_after(headers.get("Retry-After"), now)
     reset_s = None
-    reset = headers.get("X-RateLimit-Reset")
-    if isinstance(reset, str) and reset.strip().isdigit():
-        value = int(reset.strip())
+    value = _header_int(headers.get("X-RateLimit-Reset"), 10 ** 15)
+    if value is not None:
         value = value / 1000 if value > 10 ** 11 else value  # milliseconds or seconds since the epoch
-        reset_s = max(0, int(value - now))
+        reset_s = min(WAIT_CAP_S, max(0, int(value - now)))
     return retry_after, reset_s
 
 
@@ -225,12 +248,15 @@ class LocalProvider:
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 headers = getattr(response, "headers", None)
-                declared = headers.get("Content-Length") if headers is not None else None
-                if isinstance(declared, str) and declared.isdigit() and int(declared) > MAX_RESPONSE_BYTES:
+                declared = _header_int(headers.get("Content-Length") if headers is not None else None,
+                                       MAX_RESPONSE_BYTES + 1)
+                if declared is not None and declared > MAX_RESPONSE_BYTES:
                     raise ProviderError("Provider response exceeds the size limit")
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
             if len(raw) > MAX_RESPONSE_BYTES:
                 raise ProviderError("Provider response exceeds the size limit")
+            if declared is not None and len(raw) < declared:
+                raise ProviderError("Provider response was cut off before its declared length", transient=True)
             body = json.loads(raw.decode("utf-8"), parse_constant=_reject_nonfinite)
         except urllib.error.HTTPError as exc:
             # Status code only: provider error bodies may echo request data.
@@ -277,18 +303,27 @@ class LocalProvider:
 
 
 def _usage_subset(usage):
-    """Integer token counts only; nothing else from the provider body is kept."""
+    """Integer token counts only; nothing else from the provider body is kept.
+
+    A negative prompt, completion or total count is not a count: it is dropped
+    like any other unusable value, so the call's usage is unknown rather than
+    summed into a total. A negative cached or reasoning detail is kept as
+    reported, which the capability-aware accounting refuses.
+    """
     if not isinstance(usage, dict):
         return None
-    keep = {k: usage[k] for k in ("prompt_tokens", "completion_tokens", "total_tokens")
-            if isinstance(usage.get(k), int) and not isinstance(usage.get(k), bool)}
+
+    def count(value):
+        return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+    keep = {k: usage[k] for k in ("prompt_tokens", "completion_tokens", "total_tokens") if count(usage.get(k))}
     for group, field in (("prompt_tokens_details", "cached_tokens"),
                          ("completion_tokens_details", "reasoning_tokens")):
         value = (usage.get(group) or {}).get(field) if isinstance(usage.get(group), dict) else None
         if isinstance(value, int) and not isinstance(value, bool):
             keep[group] = {field: value}
     for key in ("input_tokens", "output_tokens"):
-        if isinstance(usage.get(key), int) and not isinstance(usage.get(key), bool):
+        if count(usage.get(key)):
             keep[key] = usage[key]
     if "total_tokens" not in keep:
         tokens_in = keep.get("prompt_tokens", keep.get("input_tokens"))

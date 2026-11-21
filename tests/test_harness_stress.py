@@ -344,6 +344,96 @@ class LiveBatchLedgerTests(_Case):
         self.assertEqual((batch_dir / "budget.json").read_bytes(), before)
 
 
+class _HttpCase(_Case):
+    def attempt(self, script, retries=0, budget=True, max_steps=4, **provider):
+        server = _Server(script)
+        self.addCleanup(server.close)
+        self.sleeps = []
+        self.ledger = BudgetLedger({"schema_version": "1", "max_output_tokens_per_call": 64,
+                                    "spending_limit_usd": 100, "authorized_by": "stress-test"}, PRICE, "stress",
+                                   self.root / "budget.json") if budget else None
+        with mock.patch.object(loop.time, "sleep", side_effect=self.sleeps.append):
+            summary = run(_task(), "local:m", self.root / "runs", max_steps=max_steps, budget=self.ledger,
+                          provider=LocalProvider("m", server.url, max_tokens=64, **provider),
+                          provider_retries=retries)
+        self.server = server
+        return summary
+
+    def assert_unscored_provider_error(self, summary, requests=1):
+        self.assertEqual(summary["status"], "provider_error")
+        self.assertIsNone(summary["scores"])
+        self.assertEqual(summary["model_calls"], 0)
+        self.assertEqual(len(self.server.requests), requests)
+        if self.ledger is not None:
+            self.assertIsNone(self.ledger.state["pending"])
+            self.assertEqual(self.ledger.state["provider_errors"], requests)
+            self.assertEqual(self.ledger.state["observed_usd"], 0)
+            self.assertGreater(self.ledger.state["unverified_usd"], 0)
+
+
+def _status(code, **headers):
+    return {"status": code, "headers": headers, "body": b"{}"}
+
+
+class RateLimitTests(_HttpCase):
+    def test_retry_after_that_is_not_a_plain_integer_never_becomes_a_harness_error(self):
+        for value in ("\u00b2", "9" * 5000, "-5", "1.5", "soon", "", "0x10", "1e3", "\u00bd"):
+            with self.subTest(retry_after=value[:12]):
+                summary = self.attempt([_status(429, **{"Retry-After": value})], retries=1)
+                self.assertIn(summary["status"], ("finished", "provider_error"))
+                self.assertIsNone(self.ledger.state["pending"])
+                self.assertEqual(self.ledger.state["provider_errors"], 1)
+                self.assertLess(len((summary["error"] or {}).get("detail") or ""), 120)
+
+    def test_rate_limit_header_values_are_capped_integers(self):
+        now = 1_800_000_000.0
+        self.assertEqual(_rate_limit_headers({"Retry-After": "9" * 5000}, now=now), (10 ** 9, None))
+        self.assertEqual(_rate_limit_headers({"X-RateLimit-Reset": "9" * 5000}, now=now), (None, 10 ** 9))
+        self.assertEqual(_rate_limit_headers({"Retry-After": "\u00b2", "X-RateLimit-Reset": "\u0663"}, now=now),
+                         (None, None))
+        self.assertEqual(_rate_limit_headers({"Retry-After": "Fri, 31 Dec 9999 23:59:59 GMT"}, now=now)[0], 10 ** 9)
+        self.assertEqual(_rate_limit_headers({"Retry-After": " 30 "}, now=now), (30, None))
+
+    def test_absurd_retry_after_is_a_quota_stop_with_a_bounded_detail(self):
+        summary = self.attempt([_status(429, **{"Retry-After": "9" * 400})], retries=3)
+        self.assert_unscored_provider_error(summary)
+        self.assertEqual(self.sleeps, [])
+        self.assertIn("quota resets in", summary["error"]["detail"])
+        self.assertLess(len(summary["error"]["detail"]), 120)
+
+    def test_body_cut_off_before_its_declared_length_is_transient(self):
+        cut = {"status": 200, "body": b'{"model": "m", "choi', "declared_length": 400}
+        summary = self.attempt([cut], retries=1)
+        self.assertEqual(summary["status"], "finished")
+        self.assertEqual(summary["provider_retries"], 1)
+        self.assertEqual(self.sleeps, [5])
+        self.assertEqual(len(self.server.requests), 2)
+        self.assertEqual(self.ledger.state["provider_errors"], 1)
+        summary = self.attempt([cut, cut], retries=1)
+        self.assert_unscored_provider_error(summary, requests=2)
+        self.assertIn("cut off", summary["error"]["detail"])
+
+
+class UsageAccountingTests(_HttpCase):
+    def test_negative_token_counts_are_unknown_usage_not_a_total(self):
+        for usage in ({"prompt_tokens": -5, "completion_tokens": 10},
+                      {"prompt_tokens": 50, "completion_tokens": -1},
+                      {"prompt_tokens": 50, "completion_tokens": 5, "total_tokens": -9}):
+            with self.subTest(usage=usage):
+                self.assertNotIn("total_tokens", {k: v for k, v in _usage_subset(usage).items() if v < 0})
+                summary = self.attempt([_reply(usage=usage)], budget=False)
+                self.assertEqual(summary["status"], "finished")
+                known = all(v >= 0 for k, v in usage.items() if k != "total_tokens")
+                self.assertEqual(summary["usage_known"], known)
+                self.assertEqual(summary["total_tokens"], 55 if known else None)
+                self.assertEqual(reporting._attempt_token_totals(summary) is not None, known)
+        summary = self.attempt([_reply(usage={"prompt_tokens": -5, "completion_tokens": 10})])
+        self.assertEqual(summary["status"], "budget_unverifiable")
+        self.assertIsNone(summary["scores"])
+        self.assertEqual(self.ledger.state["requests_without_usage"], 1)
+        self.assertEqual(self.ledger.state["observed_usd"], 0)
+
+
 class SelectionBudgetTests(_Case):
     def _failing(self, count):
         raise ProviderError("Provider request failed (HTTP 400)", http_status=400)
