@@ -25,6 +25,7 @@ second concurrent invocation refuses instead of spending the same allowance.
 import hashlib
 import json
 import math
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -452,7 +453,9 @@ def execute_plan(plan_doc, auth, output_dir, record_dir=None, provider_factory=N
             reasoning_effort = plan_doc.get("reasoning_effort")
             seed = plan_doc.get("seed")
 
-            def make_provider(model=model, caps=caps):
+            pacing = (threading.Lock(), [0.0])
+
+            def make_provider(model=model, caps=caps, pacing=pacing):
                 if provider_factory is not None:
                     return provider_factory(model, plan_doc["max_output_tokens_per_call"])
                 inner = LocalProvider(model["model"], model["base_url"], plan_doc["max_output_tokens_per_call"],
@@ -464,7 +467,7 @@ def execute_plan(plan_doc, auth, output_dir, record_dir=None, provider_factory=N
                 interval = model.get("min_request_interval_s", 0)
                 if interval and interval > 0:
                     from harness.multirun import PacedProvider
-                    return PacedProvider(inner, interval)
+                    return PacedProvider(inner, interval, lock=pacing[0], next_slot=pacing[1])
                 return inner
 
             def attempt(task, label, out, ledger=ledger, make_provider=make_provider, **kwargs):

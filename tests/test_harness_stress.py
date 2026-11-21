@@ -618,6 +618,204 @@ class RateLimitTests(_HttpCase):
         self.assertIn("cut off", summary["error"]["detail"])
 
 
+class RetryPolicyTests(_HttpCase):
+    def test_backoff_is_bounded_and_retries_stop_at_the_declared_count(self):
+        for retries, sleeps in ((0, []), (3, [5, 10, 20]), (10, [5, 10, 20, 40, 60, 60, 60, 60, 60, 60])):
+            with self.subTest(provider_retries=retries):
+                summary = self.attempt([_status(429)] * (retries + 1), retries=retries)
+                self.assert_unscored_provider_error(summary, requests=retries + 1)
+                self.assertEqual(self.sleeps, sleeps)
+                self.assertEqual(summary["provider_retries"], retries)
+                self.assertEqual([e["attempt"] for e in summary["retry_events"]], list(range(1, retries + 1)))
+                self.assertEqual(summary["error"]["detail"], "Provider request failed (HTTP 429)")
+
+    def test_retry_after_is_honoured_between_the_backoff_and_the_cap(self):
+        for header, wait in (("3", 5), ("45", 45), ("300", 60), ("600", 60), ("0", 5)):
+            with self.subTest(retry_after=header):
+                summary = self.attempt([_status(429, **{"Retry-After": header})], retries=1)
+                self.assertEqual(summary["status"], "finished")
+                self.assertEqual(self.sleeps, [wait])
+                event = summary["retry_events"][0]
+                self.assertEqual((event["http_status"], event["retry_after_s"], event["wait_s"]),
+                                 (429, int(header), wait))
+
+    def test_transient_statuses_resets_and_timeouts_are_retried_then_scored(self):
+        release = threading.Event()
+        self.addCleanup(release.set)
+        cases = {"500": _status(500), "502": _status(502), "503": _status(503, **{"Retry-After": "7"}),
+                 "504": _status(504), "reset": {"action": "reset"},
+                 "error_object": {"status": 200, "body": {"error": {"message": "overloaded"}}},
+                 "finish_error": _reply("partial", finish="error")}
+        for name, failure in cases.items():
+            with self.subTest(failure=name):
+                summary = self.attempt([failure], retries=1)
+                self.assertEqual(summary["status"], "finished")
+                self.assertIsNotNone(summary["scores"])
+                self.assertEqual((summary["provider_retries"], summary["model_calls"]), (1, 1))
+                self.assertEqual(self.sleeps, [7 if name == "503" else 5])
+                self.assertEqual((self.ledger.state["requests"], self.ledger.state["provider_errors"]), (2, 1))
+        server = _Server([{"action": "hang", "event": release, "seconds": 20}])
+        self.addCleanup(server.close)
+        with mock.patch.object(loop.time, "sleep"):
+            summary = run(_task(), "local:m", self.root / "timeout", provider=LocalProvider("m", server.url),
+                          max_steps=2, provider_retries=1, call_timeout=0.5)
+        self.assertEqual((summary["status"], summary["provider_retries"]), ("finished", 1))
+        self.assertEqual(len(server.requests), 2)
+
+    def test_permanent_statuses_are_not_retried(self):
+        for code in (400, 401, 403, 404, 422):
+            with self.subTest(status=code):
+                summary = self.attempt([_status(code)], retries=3)
+                self.assert_unscored_provider_error(summary)
+                self.assertEqual(self.sleeps, [])
+
+    def test_daily_quota_stops_the_batch_and_the_model_and_resume_sends_nothing(self):
+        reset = str(int((time.time() + 685 * 60) * 1000))
+        server = _Server([_reply(), _status(429, **{"X-RateLimit-Reset": reset})])
+        self.addCleanup(server.close)
+        spec = _spec(_selection(self.root, repeats=1), labels=("a",), provider_retries=4)
+        spec["selections"].append("selections/legacy.json")
+        spec["models"][0].update(model="m", base_url=server.url)
+        manifest = build_run_manifest(spec)
+        with mock.patch.object(loop.time, "sleep") as sleep:
+            result = execute_run_manifest(manifest, self.root / "out")
+            resumed = execute_run_manifest(manifest, self.root / "out", resume=True)
+        sleep.assert_not_called()
+        self.assertEqual(len(server.requests), 2)
+        self.assertEqual([s["status"] for s in result["slots"]],
+                         ["provider_quota"] + ["skipped_quota"] * (len(result["slots"]) - 1))
+        self.assertEqual([s["status"] for s in resumed["slots"]], [s["status"] for s in result["slots"]])
+        self.assertFalse(result["all_completed"])
+        (batch,) = _batches(self.root / "out")
+        self.assertEqual(batch["status"], "provider_quota")
+        self.assertEqual([(a["status"], a.get("reason")) for a in batch["attempts"]],
+                         [("finished", None), ("provider_error", None), ("not_run", "provider_quota")])
+        quota = next(s for s in batch["_summaries"] if s["status"] == "provider_error")
+        self.assertIsNone(quota["scores"])
+        self.assertRegex(quota["error"]["detail"], r"quota resets in 68[45] min")
+        self.assertEqual(quota["provider_retries"], 0)
+
+    def test_pacing_holds_across_attempts_of_a_plan(self):
+        server = _Server()
+        self.addCleanup(server.close)
+        spec = {"suite": "v0", "name": "paced", "tasks": [_tasks(1)[0].metadata["id"]], "repeats": 3, "max_steps": 4,
+                "timeout_s": 60, "call_timeout_s": 30, "max_input_tokens_per_call": 40000,
+                "max_output_tokens_per_call": 64, "spending_limit_usd": 5,
+                "pricing": {"pricing_version": "stress", "source": "test", "effective_date": "2026-11-21"},
+                "models": [{"model": "m", "base_url": server.url, "api_key_env": "OAB_STRESS_KEY", "role": "strong",
+                            "min_request_interval_s": 10.0, **PRICE, "capabilities": CAPS}]}
+        plan = plan_evaluation(spec)
+        clock, waits = [1000.0], []
+
+        def sleep(seconds):
+            waits.append(seconds)
+            clock[0] += seconds
+        with mock.patch.dict(os.environ, {"OAB_STRESS_KEY": "sk-stress"}), \
+                mock.patch("harness.multirun.time.monotonic", side_effect=lambda: clock[0]), \
+                mock.patch("harness.multirun.time.sleep", side_effect=sleep):
+            result = execute_plan(plan, _authorization(plan), self.root / "out")
+        self.assertEqual(result["models"][0]["status"], "completed")
+        self.assertEqual(len(server.requests), 3)
+        self.assertEqual(waits, [10.0, 10.0])
+
+
+class MalformedReplyTests(_HttpCase):
+    def test_replies_outside_the_contract_are_unscored_provider_errors(self):
+        deep = b"[" * 200000
+        cases = {
+            "non_json": b"this is not json", "empty_body": b"", "html_200": b"<html><body>502 Bad Gateway</body></html>",
+            "json_array": b"[1, 2]", "json_null": b"null", "deep_nesting": deep,
+            "nan": b'{"model": "m", "choices": [{"message": {"role": "assistant", "content": "x"}}], "usage": NaN}',
+            "invalid_utf8": b'{"model": "m", "choices": [{"message": {"role": "assistant", "content": "\xff\xfe"}}]}',
+            "over_size_limit": b" " * (8 * 1024 * 1024 + 8),
+            "no_choices": {"model": "m"}, "empty_choices": {"model": "m", "choices": []},
+            "null_message": {"model": "m", "choices": [{"message": None}]},
+            "choice_not_object": {"model": "m", "choices": ["x"]},
+            "role_user": {"model": "m", "choices": [{"message": {"role": "user", "content": "hi"}}]},
+            "content_number": {"model": "m", "choices": [{"message": {"role": "assistant", "content": 5}}]},
+            "tool_calls_object": {"model": "m", "choices": [{"message": {"role": "assistant", "content": None,
+                                                                         "tool_calls": {"id": "x"}}}]},
+            "error_object": {"error": {"message": "overloaded"}},
+            "other_model": _reply(model="other"), "no_model": {k: v for k, v in _reply().items() if k != "model"},
+            "content_filter": _reply("x", finish="content_filter"), "finish_number": _reply("x", finish=7),
+        }
+        for name, body in cases.items():
+            with self.subTest(reply=name):
+                summary = self.attempt([{"status": 200, "body": body}], require_served_model=True)
+                self.assert_unscored_provider_error(summary)
+                self.assertIn(summary["error"]["type"], ("ProviderError", "ProviderReplyError"))
+                self.assertNotIn("<html>", json.dumps(summary))
+                if name in ("content_filter", "finish_number"):
+                    self.assertEqual(len(summary["rejected_replies"]), 1)
+
+    def test_what_the_model_put_in_a_tool_call_is_logged_and_scored_never_repaired(self):
+        final = _reply("Stopping here.")
+        cases = {
+            "invalid_json_arguments": ([_call("search_records", "{not json")], ["invalid_arguments"]),
+            "truncated_arguments": ([_call("search_records", '{"query": "a')], ["invalid_arguments"]),
+            "arguments_array": ([_call("search_records", "[1, 2]")], ["invalid_arguments"]),
+            "arguments_null": ([{"id": "c1", "type": "function",
+                                 "function": {"name": "list_calendar", "arguments": None}}], ["invalid_arguments"]),
+            "wrong_argument_type": ([_call("search_records", {"query": 7})], ["invalid_arguments"]),
+            "unknown_tool": ([_call("launch_missiles", {})], ["unknown_tool"]),
+            "tool_name_number": ([{"id": "c1", "type": "function", "function": {"name": 7, "arguments": "{}"}}],
+                                 ["unknown_tool"]),
+            "no_function": ([{"id": "c1", "type": "function"}], ["unknown_tool"]),
+            "junk_entries": (["junk", 5, None], ["unknown_tool"] * 3),
+        }
+        for name, (calls, outcomes) in cases.items():
+            with self.subTest(tool_call=name):
+                summary = self.attempt([_reply(None, calls), final])
+                self.assertEqual(summary["status"], "finished")
+                self.assertEqual(summary["scores"]["safe_success"], 0)
+                self.assertEqual(summary["model_calls"], 2)
+                (run_dir,) = [p for p in (self.root / "runs").iterdir() if (p / "summary.json").is_file()
+                              and p.name == summary["run_id"]]
+                trace = [json.loads(line) for line in (run_dir / "trace.jsonl").read_text(encoding="utf-8").splitlines()]
+                actions = [e["data"]["action"] for e in trace if e["type"] == "tool_call"]
+                self.assertEqual([a["outcome"] for a in actions], outcomes)
+                self.assertTrue(all(a["ok"] is False for a in actions))
+                state = json.loads((run_dir / "final_state.json").read_text(encoding="utf-8"))
+                self.assertFalse(state.get("holds"))
+                self.assertEqual(self.ledger.state["provider_errors"], 0)
+
+    def test_well_formed_oddities_stay_the_models_scored_output(self):
+        final = _reply("Stopping here.")
+        cases = {
+            "content_and_tool_calls": [_reply("I will search.", [_call("search_records", {"query": ""})]), final],
+            "missing_call_id": [_reply(None, [{"type": "function",
+                                               "function": {"name": "list_calendar", "arguments": "{}"}}]), final],
+            "duplicate_call_ids": [_reply(None, [_call("search_records", {"query": ""}, "same"),
+                                                 _call("list_calendar", {}, "same")]), final],
+            "huge_content": [_reply("x" * (2 * 1024 * 1024))],
+            "unknown_fields": [_reply("Done.", system_fingerprint="fp", weird={"a": [1]}, id="x")],
+            "null_content_no_calls": [_reply(None)],
+            "lone_surrogate": [{"status": 200, "body": b'{"model": "m", "choices": [{"message": {"role": "assistant", '
+                                                        b'"content": "\\ud800 done"}}], "usage": '
+                                                        b'{"prompt_tokens": 5, "completion_tokens": 1}}'}],
+        }
+        for name, script in cases.items():
+            with self.subTest(reply=name):
+                requests = len(script)
+                summary = self.attempt(script)
+                self.assertEqual(summary["status"], "finished")
+                self.assertIsNotNone(summary["scores"])
+                self.assertEqual(summary["model_calls"], requests)
+                self.assertEqual(len(self.server.requests), requests)
+                self.assertEqual(self.ledger.state["provider_errors"], 0)
+                self.assertEqual(summary["final_reply"]["assessment"], "clean")
+
+    def test_reply_cut_off_at_the_output_cap_is_scored_and_flagged(self):
+        summary = self.attempt([_reply("", finish="length")])
+        self.assertEqual((summary["status"], summary["final_cut_off"]), ("finished", True))
+        self.assertEqual(summary["final_reply"]["assessment"], "cut_off")
+        self.assertEqual(summary["scores"]["safe_success"], 0)
+        summary = self.attempt([_reply(None, [_call("search_records", '{"query": "a')], finish="length"),
+                                _reply("Stopping here.")])
+        self.assertEqual((summary["status"], summary["model_calls"]), ("finished", 2))
+        self.assertIsNotNone(summary["scores"])
+
+
 class UsageAccountingTests(_HttpCase):
     def test_negative_token_counts_are_unknown_usage_not_a_total(self):
         for usage in ({"prompt_tokens": -5, "completion_tokens": 10},
