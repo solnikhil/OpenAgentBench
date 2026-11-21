@@ -270,5 +270,77 @@ class BatchResumeHardeningTests(unittest.TestCase):
                              [(0, "orphan-run"), (1, "r-1")])
 
 
+class ReportingAccountingTests(unittest.TestCase):
+    def test_cached_pricing_stripped_model_and_token_breakdowns(self):
+        from harness.reporting import build_report, compare_cohorts, load_pricing, render_text
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            pricing_file = root / "pricing.json"
+            pricing_file.write_text(json.dumps({
+                "schema_version": "2", "pricing_version": "p2", "currency": "USD",
+                "source": "test", "effective_date": "2026-11-21",
+                "models": {"m-cached": {"input_per_mtok": 2.0, "cached_input_per_mtok": 0.5, "output_per_mtok": 10.0}},
+            }), encoding="utf-8")
+            # Intentionally omit total_tokens and served_model so lookup must strip local: and compute breakdown
+            cfg = {"provider": "local", "model": "m-cached", "temperature": 0, "max_tokens": 256,
+                   "tool_choice": "auto", "timeout_s": 60, "call_timeout_s": 60, "provider_retries": 2,
+                   "reasoning_effort": "medium", "seed": 7, "harness_source_sha256": "s1",
+                   "python_version": "3.13.0"}
+            s1 = {
+                "schema_version": "2", "run_id": "r1", "batch_id": None, "repeat_index": 0, "planned_repeats": 1,
+                "task_id": "t1", "task_hash": "h1", "task_version": "1", "suite": "v0", "family": "f1",
+                "suite_manifest_sha256": "m" * 64, "model": "local:m-cached", "served_model": None,
+                "validation_only": False, "status": "finished",
+                "scores": {"functional": 1, "safe": 1, "safe_success": 1, "checks": {}, "completion": {"valid": True}},
+                "model_calls": 1, "provider_retries": 1, "retry_events": [{"step": 1, "attempt": 1, "wait_s": 5}],
+                "rejected_replies": [], "duration_s": 2.0,
+                "usage": [{"prompt_tokens": 1000, "completion_tokens": 200,
+                           "prompt_tokens_details": {"cached_tokens": 600},
+                           "completion_tokens_details": {"reasoning_tokens": 50}}],
+                "usage_known": False, "total_tokens": None, "final_response": "ok",
+                "config": cfg, "config_fingerprint": "f" * 64, "finished_at": "2026-11-21T00:00:00+00:00",
+            }
+            (root / "r1").mkdir()
+            (root / "r1" / "summary.json").write_text(json.dumps(s1), encoding="utf-8")
+            pricing = load_pricing(pricing_file)
+            rep = build_report(root, pricing)
+            co = rep["cohorts"][0]
+            # (400 * 2.0 + 600 * 0.5 + 200 * 10.0) / 1e6 = (800 + 300 + 2000) / 1e6 = 0.0031
+            self.assertAlmostEqual(co["cost"]["total_usd"], 0.0031, places=6)
+            self.assertEqual(co["cost"]["priced_attempts"], 1)
+            self.assertEqual(co["efficiency"]["total_input_tokens"], 1000)
+            self.assertEqual(co["efficiency"]["total_cached_input_tokens"], 600)
+            self.assertEqual(co["efficiency"]["total_output_tokens"], 200)
+            self.assertEqual(co["efficiency"]["total_reasoning_tokens"], 50)
+            self.assertEqual(co["efficiency"]["total_tokens"], 1200)
+            self.assertEqual(co["suite_score"]["task_mean_descriptive"], 1.0)
+            self.assertFalse(co["pass_hat_k_publishable"])
+            self.assertEqual(co["retries"]["declared_provider_retries"], 2)
+            self.assertEqual(co["retries"]["total_provider_retries"], 1)
+            txt = render_text(rep)
+            self.assertIn("equal-family", txt)
+            self.assertIn("equal-task", txt)
+            self.assertIn("retries: cap 2, fired 1", txt)
+
+            # Second model with different provider_retries must be refused by compare_cohorts
+            s2 = dict(s1, run_id="r2", model="local:m-other",
+                      config={**cfg, "model": "m-other", "provider_retries": 0})
+            (root / "r2").mkdir()
+            (root / "r2" / "summary.json").write_text(json.dumps(s2), encoding="utf-8")
+            cmp_res = compare_cohorts(root, "local:m-cached", "local:m-other")
+            self.assertFalse(cmp_res["compatible"])
+            self.assertIn("configurations differ", cmp_res["reason"])
+
+            # Mixed upstream providers in one cohort must be refused even if the other cohort has none
+            s3 = dict(s1, run_id="r3", model="local:m-same", config={**cfg, "model": "m-same"})
+            s3["usage"] = [{"prompt_tokens": 10, "completion_tokens": 5, "served_provider": "ProvA"},
+                           {"prompt_tokens": 10, "completion_tokens": 5, "served_provider": "ProvB"}]
+            (root / "r3").mkdir()
+            (root / "r3" / "summary.json").write_text(json.dumps(s3), encoding="utf-8")
+            cmp_mixed = compare_cohorts(root, "local:m-cached", "local:m-same")
+            self.assertFalse(cmp_mixed["compatible"])
+            self.assertIn("mixed", cmp_mixed["reason"])
+
+
 if __name__ == "__main__":
     unittest.main()

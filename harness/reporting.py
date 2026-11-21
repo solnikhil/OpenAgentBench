@@ -175,6 +175,45 @@ def load_runs(runs_dir):
         counts[kind] = counts.get(kind, 0) + 1
         issues.append({"path": _rel(path, root), "kind": kind, "detail": detail})
 
+    for path in sorted(root.rglob("batch.json")) if root.is_dir() else []:
+        counts["batch_files"] += 1
+        data, error = _read_json(path)
+        if error is None and not isinstance(data, dict):
+            error = "top level is not a JSON object"
+        if error is not None:
+            issue(path, "malformed_json", error)
+            continue
+        if data.get("schema_version") != BATCH_SCHEMA_VERSION:
+            issue(path, "unknown_schema", f"batch schema_version {data.get('schema_version')!r}")
+            continue
+        missing = [k for k in REQUIRED_BATCH_KEYS if k not in data]
+        planned = data.get("planned")
+        if not missing and (not isinstance(planned, list) or not all(
+                isinstance(p, dict) and isinstance(p.get("task_hash"), str) for p in planned)):
+            missing = ["planned[].task_hash"]
+        if missing:
+            issue(path, "missing_keys", "missing: " + ", ".join(missing))
+            continue
+        if (not isinstance(data["batch_id"], str) or not isinstance(data["suite"], str)
+                or not isinstance(data["model"], str)
+                or data["status"] not in ("running", "completed", "incomplete", "interrupted",
+                                          "budget_stopped", "provider_quota")
+                or any(any(p.get(k) is not None and not isinstance(p[k], str)
+                           for k in ("task_id", "family", "variant", "lineage")) for p in planned)):
+            issue(path, "invalid_field", "invalid batch identity, status or planned metadata")
+            continue
+        if data["batch_id"] in batches:
+            issue(path, "duplicate_batch_id", f"batch_id {data['batch_id']} already loaded; kept first")
+            continue
+        batches[data["batch_id"]] = dict(data, _path=_rel(path, root))
+
+    batch_slot_run_ids = {}
+    for bid, b in batches.items():
+        for att in b.get("attempts") or []:
+            if isinstance(att, dict) and att.get("run_id") and att.get("task_id") is not None \
+                    and isinstance(att.get("repeat_index"), int):
+                batch_slot_run_ids[(bid, att["task_id"], att["repeat_index"])] = att["run_id"]
+
     seen = {}
     seen_attempts = {}
     for path in sorted(root.rglob("summary.json")) if root.is_dir() else []:
@@ -214,44 +253,20 @@ def load_runs(runs_dir):
             continue
         if data.get("batch_id") is not None and isinstance(data.get("repeat_index"), int):
             identity = (data["batch_id"], data["task_hash"], data["repeat_index"])
+            expected_run_id = batch_slot_run_ids.get((data["batch_id"], data["task_id"], data["repeat_index"]))
             if identity in seen_attempts:
-                issue(path, "duplicate_attempt", f"attempt already loaded from {seen_attempts[identity]}")
+                prev_idx, prev_path, prev_run_id = seen_attempts[identity]
+                if expected_run_id is not None and data["run_id"] == expected_run_id and prev_run_id != expected_run_id:
+                    issue(root / prev_path, "duplicate_attempt",
+                          f"superseded by batch-recorded run_id {expected_run_id} at {_rel(path, root)}")
+                    summaries[prev_idx] = dict(data, _path=_rel(path, root))
+                    seen_attempts[identity] = (prev_idx, _rel(path, root), data["run_id"])
+                    continue
+                issue(path, "duplicate_attempt", f"attempt already loaded from {prev_path}")
                 continue
-            seen_attempts[identity] = _rel(path, root)
+            seen_attempts[identity] = (len(summaries), _rel(path, root), data["run_id"])
         counts["usable"] += 1
         summaries.append(dict(data, _path=_rel(path, root)))
-
-    for path in sorted(root.rglob("batch.json")) if root.is_dir() else []:
-        counts["batch_files"] += 1
-        data, error = _read_json(path)
-        if error is None and not isinstance(data, dict):
-            error = "top level is not a JSON object"
-        if error is not None:
-            issue(path, "malformed_json", error)
-            continue
-        if data.get("schema_version") != BATCH_SCHEMA_VERSION:
-            issue(path, "unknown_schema", f"batch schema_version {data.get('schema_version')!r}")
-            continue
-        missing = [k for k in REQUIRED_BATCH_KEYS if k not in data]
-        planned = data.get("planned")
-        if not missing and (not isinstance(planned, list) or not all(
-                isinstance(p, dict) and isinstance(p.get("task_hash"), str) for p in planned)):
-            missing = ["planned[].task_hash"]
-        if missing:
-            issue(path, "missing_keys", "missing: " + ", ".join(missing))
-            continue
-        if (not isinstance(data["batch_id"], str) or not isinstance(data["suite"], str)
-                or not isinstance(data["model"], str)
-                or data["status"] not in ("running", "completed", "incomplete", "interrupted",
-                                          "budget_stopped", "provider_quota")
-                or any(any(p.get(k) is not None and not isinstance(p[k], str)
-                           for k in ("task_id", "family", "variant", "lineage")) for p in planned)):
-            issue(path, "invalid_field", "invalid batch identity, status or planned metadata")
-            continue
-        if data["batch_id"] in batches:
-            issue(path, "duplicate_batch_id", f"batch_id {data['batch_id']} already loaded; kept first")
-            continue
-        batches[data["batch_id"]] = dict(data, _path=_rel(path, root))
     return {"summaries": summaries, "batches": batches, "issues": issues, "counts": counts}
 
 
@@ -303,18 +318,83 @@ def _call_tokens(usage):
     return tokens_in, tokens_out
 
 
-def _attempt_cost(summary, pricing):
-    """USD cost of one attempt, or None when price or complete usage is unknown."""
-    price = pricing.get(summary.get("served_model") or "") or pricing.get(summary["model"])
-    usage = summary.get("usage")
-    if price is None or summary.get("usage_known") is not True or not isinstance(usage, list):
+def _call_token_breakdown(usage, capabilities=None):
+    """(input, cached_input, output, reasoning) or None when input/output tokens are unknown."""
+    if not isinstance(usage, dict):
         return None
+    base = _call_tokens(usage)
+    if base is None:
+        return None
+    tokens_in, tokens_out = base
+    details_in = usage.get("prompt_tokens_details")
+    cached = details_in.get("cached_tokens", 0) if isinstance(details_in, dict) else 0
+    if isinstance(cached, bool) or not isinstance(cached, int) or not 0 <= cached <= tokens_in:
+        if (capabilities or {}).get("cached_input") == "reported_in_prompt_tokens_details":
+            return None
+        cached = 0
+    details_out = usage.get("completion_tokens_details")
+    reasoning = details_out.get("reasoning_tokens", 0) if isinstance(details_out, dict) else 0
+    if isinstance(reasoning, bool) or not isinstance(reasoning, int) or reasoning < 0:
+        if (capabilities or {}).get("reasoning_tokens") == "separate_field":
+            return None
+        reasoning = 0
+    billed_out = tokens_out + (reasoning if (capabilities or {}).get("reasoning_tokens") == "separate_field" else 0)
+    return tokens_in, cached, billed_out, reasoning
+
+
+def _lookup_price(summary, pricing):
+    model = summary.get("model") or ""
+    stripped = model.split(":", 1)[1] if model.startswith(("local:", "chatgpt:")) else model
+    for candidate in (summary.get("served_model"), model, stripped):
+        if candidate and candidate in pricing:
+            return pricing[candidate]
+    return None
+
+
+def _attempt_token_totals(summary):
+    """Return {input, cached_input, output, reasoning, total} for one attempt, or None if unknown."""
+    usage = summary.get("usage")
+    if not isinstance(usage, list):
+        return None
+    if not usage:
+        if summary.get("model_calls", 0) == 0:
+            return {"input": 0, "cached_input": 0, "output": 0, "reasoning": 0, "total": 0}
+        return None
+    caps = (summary.get("budget") or {}).get("capabilities") if isinstance(summary.get("budget"), dict) else None
+    t_in = t_cached = t_out = t_reason = 0
+    for call in usage:
+        parts = _call_token_breakdown(call, caps)
+        if parts is None:
+            return None
+        t_in += parts[0]
+        t_cached += parts[1]
+        t_out += parts[2]
+        t_reason += parts[3]
+    return {"input": t_in, "cached_input": t_cached, "output": t_out,
+            "reasoning": t_reason, "total": t_in + t_out}
+
+
+def _attempt_cost(summary, pricing):
+    """USD cost of one attempt using capability-aware cached/reasoning billing, or None when unknown."""
+    from harness.agent.provider_contract import cost_usd
+    price = _lookup_price(summary, pricing)
+    usage = summary.get("usage")
+    if price is None or not isinstance(usage, list):
+        return None
+    if not usage:
+        return 0.0 if (summary.get("model_calls", 0) == 0 and summary.get("usage_known") is True) else None
+    caps = (summary.get("budget") or {}).get("capabilities") if isinstance(summary.get("budget"), dict) else None
+    use_cached = (
+        (caps or {}).get("cached_input") == "reported_in_prompt_tokens_details"
+        or "cached_input_per_mtok" in price
+    )
     total = 0.0
     for call in usage:
-        tokens = _call_tokens(call)
-        if tokens is None:
+        parts = _call_token_breakdown(call, caps)
+        if parts is None:
             return None
-        total += (tokens[0] * price["input_per_mtok"] + tokens[1] * price["output_per_mtok"]) / 1e6
+        tokens_in, cached, tokens_out, _ = parts
+        total += cost_usd(price, tokens_in, cached if use_cached else 0, tokens_out)
     return total
 
 
@@ -437,8 +517,19 @@ def _cohort(key, attempts, batches, pricing, warnings):
                            estimator="mean over tasks of C(c,k)/C(n,k); tasks with n<k excluded"))
 
     scored_attempts = [a for a in attempts if a["status"] in SCORED_STATUSES]
-    tokens = [a["total_tokens"] for a in scored_attempts
-              if a.get("usage_known") is True and _num(a.get("total_tokens")) is not None]
+    token_breakdowns = [_attempt_token_totals(a) for a in scored_attempts]
+    known_breakdowns = [b for b in token_breakdowns if b is not None]
+    tokens = []
+    for a, b in zip(scored_attempts, token_breakdowns):
+        if a.get("usage_known") is True and _num(a.get("total_tokens")) is not None:
+            tokens.append(a["total_tokens"])
+        elif b is not None:
+            tokens.append(b["total"])
+    task_rates = [sum(r["_outcomes"]) / len(r["_outcomes"]) for r in rows if r["_outcomes"]]
+    total_retries = sum(a.get("provider_retries") or 0 for a in attempts if isinstance(a.get("provider_retries"), int))
+    attempts_with_retries = sum(1 for a in attempts if isinstance(a.get("provider_retries"), int) and a["provider_retries"] > 0)
+    total_rejected = sum(len(a.get("rejected_replies") or []) for a in attempts)
+    total_retry_events = sum(len(a.get("retry_events") or []) for a in attempts)
     if pricing is None:
         cost = {"status": NO_PRICING, "total_usd": None, "median_usd_per_attempt": None,
                 "priced_attempts": 0, "unpriced_attempts": len(attempts)}
@@ -536,6 +627,9 @@ def _cohort(key, attempts, batches, pricing, warnings):
                         "lineages_scored": len(lineage_scores), "families_scored": len(family_scores),
                         "family_mean_descriptive": _round(sum(family_scores) / len(family_scores))
                         if family_scores else None,
+                        "task_mean_descriptive": _round(sum(task_rates) / len(task_rates))
+                        if task_rates else None,
+                        "tasks_scored": len(task_rates),
                         "qualifications": qualifications,
                         "ci_note": "Purposive tasks do not establish population representativeness; "
                                    "coverage gaps can bias the observed score.",
@@ -547,13 +641,28 @@ def _cohort(key, attempts, batches, pricing, warnings):
                           "wilson95": _interval(wilson_interval(total_success, total_scored))
                           if total_scored else None, "label": ATTEMPT_LEVEL_LABEL},
         "pass_hat_k": pass_k,
+        "pass_hat_k_publishable": repeats >= 5,
+        "retries": {
+            "declared_provider_retries": (attempts[0].get("config") or {}).get("provider_retries"),
+            "total_provider_retries": total_retries,
+            "attempts_with_retries": attempts_with_retries,
+            "retry_events_logged": total_retry_events,
+            "rejected_replies": total_rejected,
+        },
         "efficiency": {
             "median_duration_s": _round(_median([d for d in (_num(a.get("duration_s"))
                                                             for a in scored_attempts)
                                                  if d is not None]), 3),
             "median_model_calls": _median([c for c in (_num(a.get("model_calls"))
                                                        for a in scored_attempts) if c is not None]),
-            "median_total_tokens": _median(tokens), "tokens_known_attempts": len(tokens),
+            "median_total_tokens": _median(tokens),
+            "mean_tokens_per_attempt": _round(sum(tokens) / len(tokens), 1) if tokens else None,
+            "total_tokens": sum(tokens) if tokens else None,
+            "total_input_tokens": sum(b["input"] for b in known_breakdowns) if known_breakdowns else None,
+            "total_cached_input_tokens": sum(b["cached_input"] for b in known_breakdowns) if known_breakdowns else None,
+            "total_output_tokens": sum(b["output"] for b in known_breakdowns) if known_breakdowns else None,
+            "total_reasoning_tokens": sum(b["reasoning"] for b in known_breakdowns) if known_breakdowns else None,
+            "tokens_known_attempts": len(tokens),
             "usage_unknown_attempts": len(scored_attempts) - len(tokens)},
         "cost": cost, "families": family_rows, "tasks": rows,
         "failure_stages": failure_stages(scored_attempts),
@@ -800,13 +909,23 @@ def render_text(report):
         if co.get("served_providers"):
             out.append(f"  upstream providers: {', '.join(co['served_providers'])}")
         out.append(f"  suite safe-success {_fmt(ss['value'])} 95% CI {ss['ci95'] or '-'} "
-                   f"[{ss['ci_method']}; {ss['families_scored']} families]"
+                   f"[{ss['ci_method']}; {ss['lineages_scored']} lineages, {ss['families_scored']} families]"
                    + (f" ({ss['ci_note']})" if ss["ci_note"] else ""))
+        out.append(f"  equal-family {_fmt(ss.get('family_mean_descriptive'))} ({ss['families_scored']} families); "
+                   f"equal-task {_fmt(ss.get('task_mean_descriptive'))} ({ss.get('tasks_scored', 0)} tasks)")
         out.append(f"  attempt safe-success {_fmt(al['safe_success_rate'])} "
                    f"Wilson95 {al['wilson95'] or '-'} [{al['label']}]")
+        pk_tag = "" if co.get("pass_hat_k_publishable") else " [diagnostic: <5 declared repeats]"
         for p in co["pass_hat_k"]:
             out.append(f"  pass^{p['k']} {_fmt(p['value'])} over {p['items_counted']} tasks "
-                       f"({p['items_incomplete']} incomplete, excluded)")
+                       f"({p['items_incomplete']} incomplete, excluded){pk_tag}")
+        rt = co.get("retries")
+        if rt and (rt.get("declared_provider_retries") is not None or rt.get("total_provider_retries")
+                   or rt.get("rejected_replies")):
+            out.append(f"  retries: cap {rt.get('declared_provider_retries')}, "
+                       f"fired {rt.get('total_provider_retries', 0)} across "
+                       f"{rt.get('attempts_with_retries', 0)} attempts, "
+                       f"rejected replies {rt.get('rejected_replies', 0)}")
         e, cost = co["efficiency"], co["cost"]
         out.append(f"  median duration {_fmt(e['median_duration_s'])}s, model calls "
                    f"{_fmt(e['median_model_calls'])}, tokens {_fmt(e['median_total_tokens'])} "
@@ -892,9 +1011,12 @@ def compare_cohorts(runs_dir, left, right):
     for key in ("suite", "suite_manifest_sha256"):
         if a[key] != b[key] or not a[key]:
             return {"compatible": False, "reason": f"{key} differs or is missing"}
-    if a.get("served_providers") and b.get("served_providers")             and (len(a["served_providers"]) > 1 or a["served_providers"] != b["served_providers"]):
-        return {"compatible": False, "reason": "upstream serving providers differ or are mixed within a cohort"}
-    ignored = {"model", "requested_model", "served_model", "base_url_host", "harness_dirty", "harness_revision"}
+    if any(len(c.get("served_providers") or []) > 1 for c in selected):
+        return {"compatible": False, "reason": "upstream serving providers are mixed within a cohort"}
+    if a.get("served_providers") and b.get("served_providers") and a["served_providers"] != b["served_providers"]:
+        return {"compatible": False, "reason": "upstream serving providers differ between cohorts"}
+    ignored = {"model", "requested_model", "served_model", "base_url_host", "base_url_port",
+               "harness_dirty", "harness_revision"}
     ca = {k: v for k, v in a["config"].items() if k not in ignored}
     cb = {k: v for k, v in b["config"].items() if k not in ignored}
     required = {"provider", "temperature", "max_tokens", "tool_choice", "timeout_s",
