@@ -269,6 +269,210 @@ class InterruptResumeTests(_Case):
         self.assertEqual(len(_Stub.calls), 3)
 
 
+class SelectionCheckpointTests(_Case):
+    def _interrupt_at(self, call):
+        def hook(count):
+            if count == call:
+                raise KeyboardInterrupt
+        _Stub.hook = hook
+
+    def test_interrupt_between_reservation_and_response_then_resume(self):
+        manifest = build_run_manifest(_spec(_selection(self.root)))
+        self._interrupt_at(3)
+        with self.assertRaises(KeyboardInterrupt):
+            execute_run_manifest(manifest, self.root / "out", provider_factory=_factory)
+        _Stub.hook = None
+        (batch,) = _batches(self.root / "out")
+        self.assertEqual(batch["status"], "interrupted")
+        pending = batch["_ledger"]["ledger"]["pending"]
+        self.assertIsNotNone(pending)
+        with exclusive_lock(self.root / "out" / f"run-{manifest['manifest_sha256'][:12]}"):
+            pass
+        result = execute_run_manifest(manifest, self.root / "out", resume=True, provider_factory=_factory)
+        self.assertEqual(Counter(_Stub.calls), {"a": 6, "b": 6})
+        first, second = _batches(self.root / "out")
+        if first["model"] != "local:stub-a":
+            first, second = second, first
+        self.assertEqual([a["status"] for a in first["attempts"]],
+                         ["finished", "finished", "interrupted", "finished", "finished", "finished"])
+        self.assert_every_attempt_once(first, status=None)
+        self.assert_every_attempt_once(second)
+        ledger = first["_ledger"]["ledger"]
+        self.assertEqual([e["kind"] for e in ledger["events"]], ["interrupted_request"])
+        self.assertEqual(ledger["unverified_usd"], pending["worst_usd"])
+        self.assertEqual(ledger["requests"], 6)
+        self.assertEqual([(s["status"], s["scored"]) for s in result["slots"]], [("incomplete", 5), ("completed", 6)])
+        self.assertFalse(result["all_completed"])
+        self.assertFalse(result["all_scored"])
+        report = json.loads(Path(result["summary_report_json"]).read_text(encoding="utf-8"))
+        cohort = next(c for c in report["cohorts"] if c["model"] == "local:stub-a")
+        self.assertEqual((cohort["attempts"]["planned"], cohort["attempts"]["scored"],
+                          cohort["attempts"]["not_run_or_interrupted"]), (6, 5, 1))
+
+    def test_slot_counters_survive_a_kill_between_attempt_and_checkpoint(self):
+        manifest = build_run_manifest(_spec(_selection(self.root), labels=("a",)))
+        for name, nth in (("batch.json", 3), ("run-state.json", 3)):
+            with self.subTest(killed_writing=name):
+                _Stub.calls = []
+                out = self.root / name
+                with _fail_write(name, nth), self.assertRaises(OSError):
+                    execute_run_manifest(manifest, out, provider_factory=_factory)
+                result = execute_run_manifest(manifest, out, resume=True, provider_factory=_factory)
+                self.assertEqual(len(_Stub.calls), 6)
+                (batch,) = _batches(out)
+                self.assert_every_attempt_once(batch)
+                self.assertEqual((result["slots"][0]["scored"], result["all_completed"], result["all_scored"]),
+                                 (6, True, True))
+                state = json.loads(Path(result["state_file"]).read_text(encoding="utf-8"))
+                self.assertEqual(state["slots"][0]["scored"], 6)
+
+    def test_interrupt_during_summary_generation_resumes_without_a_request(self):
+        manifest = build_run_manifest(_spec(_selection(self.root), labels=("a",)))
+        with _fail_write("summary-report.json", error=KeyboardInterrupt()), self.assertRaises(KeyboardInterrupt):
+            execute_run_manifest(manifest, self.root / "out", provider_factory=_factory)
+        result = execute_run_manifest(manifest, self.root / "out", resume=True, provider_factory=_factory)
+        self.assertEqual(len(_Stub.calls), 6)
+        self.assertTrue(result["all_completed"])
+        self.assertTrue(Path(result["summary_report_md"]).is_file())
+
+    def test_damaged_checkpoints_are_refused_by_name_and_nothing_runs(self):
+        manifest = build_run_manifest(_spec(_selection(self.root), labels=("a",)))
+        for name in ("run-state.json", "batch.json", "budget.json"):
+            with self.subTest(damaged=name):
+                _Stub.calls = []
+                out = self.root / name
+                self._interrupt_at(3)
+                with self.assertRaises(KeyboardInterrupt):
+                    execute_run_manifest(manifest, out, provider_factory=_factory)
+                _Stub.hook = None
+                path = next(out.rglob(name))
+                path.write_bytes(path.read_bytes()[: path.stat().st_size // 2])
+                with self.assertRaisesRegex(ValueError, name.replace(".", r"\.")):
+                    execute_run_manifest(manifest, out, resume=True, provider_factory=_factory)
+                self.assertEqual(len(_Stub.calls), 3)
+
+    def test_edited_checkpoint_changed_manifest_and_changed_source_are_refused(self):
+        manifest = build_run_manifest(_spec(_selection(self.root), labels=("a",)))
+        self._interrupt_at(3)
+        with self.assertRaises(KeyboardInterrupt):
+            execute_run_manifest(manifest, self.root / "out", provider_factory=_factory)
+        _Stub.hook = None
+        with self.assertRaisesRegex(ValueError, "pass --resume"):
+            execute_run_manifest(manifest, self.root / "out", provider_factory=_factory)
+        state_file = next((self.root / "out").rglob("run-state.json"))
+        original = state_file.read_text(encoding="utf-8")
+        state_file.write_text(original.replace('"interrupted"', '"not_started"'), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "corrupt or modified"):
+            execute_run_manifest(manifest, self.root / "out", resume=True, provider_factory=_factory)
+        state_file.write_text(original, encoding="utf-8")
+        other = build_run_manifest(_spec(_selection(self.root), labels=("a",), spending_limit_usd=50))
+        self.assertNotEqual(other["manifest_sha256"], manifest["manifest_sha256"])
+        with self.assertRaisesRegex(ValueError, "no checkpoint found"):
+            execute_run_manifest(other, self.root / "out", resume=True, provider_factory=_factory)
+        tampered = dict(manifest, spending_limit_usd=50)
+        with self.assertRaisesRegex(ValueError, "manifest_sha256 does not match"):
+            execute_run_manifest(tampered, self.root / "out", resume=True, provider_factory=_factory)
+        with mock.patch("harness.multirun.harness_source_sha256", return_value="0" * 64), \
+                self.assertRaisesRegex(ValueError, "harness source changed"):
+            execute_run_manifest(manifest, self.root / "out", resume=True, provider_factory=_factory)
+        self.assertEqual(len(_Stub.calls), 3)
+
+    def test_provider_failures_complete_a_slot_but_never_count_as_scored(self):
+        def fail(count):
+            raise ProviderError("Provider request failed (HTTP 429)", transient=True, http_status=429)
+        _Stub.hook = fail
+        manifest = build_run_manifest(_spec(_selection(self.root), labels=("a",), provider_retries=2))
+        with mock.patch.object(loop.time, "sleep") as sleep:
+            result = execute_run_manifest(manifest, self.root / "out", provider_factory=_factory)
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [5, 10] * 6)
+        slot = result["slots"][0]
+        self.assertEqual((slot["status"], slot["scored"], slot["provider_errors"], slot["retries_fired"]),
+                         ("completed", 0, 6, 12))
+        self.assertTrue(result["all_completed"])
+        self.assertFalse(result["all_scored"])
+        (batch,) = _batches(self.root / "out")
+        self.assert_every_attempt_once(batch, status="provider_error")
+        self.assertTrue(all(s["scores"] is None for s in batch["_summaries"]))
+        rows = [json.loads(line) for line in Path(result["retry_log"]).read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(len(rows), 12)
+        self.assertEqual({(r["http_status"], r["final_status"]) for r in rows}, {(429, "provider_error")})
+        ledger = batch["_ledger"]["ledger"]
+        self.assertEqual((ledger["requests"], ledger["provider_errors"], ledger["observed_usd"]), (18, 18, 0))
+        report = json.loads(Path(result["summary_report_json"]).read_text(encoding="utf-8"))
+        (cohort,) = report["cohorts"]
+        self.assertEqual((cohort["attempts"]["planned"], cohort["attempts"]["scored"]), (6, 0))
+        self.assertIsNone(cohort["suite_score"]["value"])
+        self.assertEqual(cohort["retries"]["total_provider_retries"], 12)
+        _Stub.hook = None
+        calls = len(_Stub.calls)
+        execute_run_manifest(manifest, self.root / "out", resume=True, provider_factory=_factory)
+        self.assertEqual(len(_Stub.calls), calls)
+
+    def test_run_selection_exit_code_is_nonzero_when_attempts_are_unscored(self):
+        server = _Server(default={"status": 429, "body": b"{}"})
+        self.addCleanup(server.close)
+        spec = _spec(_selection(self.root, repeats=1, count=1), labels=("a",))
+        spec["models"][0].update(model="m", base_url=server.url)
+        (self.root / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = cli.main(["run-selection", "--manifest", str(self.root / "spec.json"),
+                             "--output-dir", str(self.root / "out")])
+        result = json.loads(out.getvalue())
+        self.assertEqual(code, 2)
+        self.assertEqual((result["all_completed"], result["all_scored"]), (True, False))
+        self.assertEqual(len(server.requests), 1)
+
+    def test_models_that_would_share_a_cohort_or_a_directory_are_refused(self):
+        selection = _selection(self.root)
+        spec = _spec(selection)
+        spec["models"][1]["model"] = spec["models"][0]["model"]
+        with self.assertRaisesRegex(ValueError, "listed twice"):
+            build_run_manifest(spec)
+        spec = _spec(selection, labels=("org/model", "org_model"))
+        with self.assertRaisesRegex(ValueError, "same artifact directory"):
+            build_run_manifest(spec)
+
+
+class PlanCheckpointTests(_Case):
+    def test_plan_interrupt_resume_and_damaged_checkpoint(self):
+        plan, out = _plan(), self.root / "out"
+        auth = _authorization(plan)
+
+        def hook(count):
+            if count == 3:
+                raise KeyboardInterrupt
+        _Stub.hook = hook
+        with self.assertRaises(KeyboardInterrupt):
+            execute_plan(plan, auth, out, provider_factory=_factory)
+        _Stub.hook = None
+        state_file = next(out.rglob("plan-state.json"))
+        original = state_file.read_bytes()
+        state_file.write_bytes(original[: len(original) // 2])
+        with self.assertRaisesRegex(ValueError, r"plan-state\.json"):
+            execute_plan(plan, auth, out, provider_factory=_factory, resume=True)
+        state_file.write_bytes(original)
+        with self.assertRaisesRegex(ValueError, "original plan and authorization"):
+            execute_plan(plan, dict(auth, spending_limit_usd=4), out, provider_factory=_factory, resume=True)
+        with self.assertRaisesRegex(ValueError, "use --resume"):
+            execute_plan(plan, auth, out, provider_factory=_factory)
+        self.assertEqual(len(_Stub.calls), 3)
+        result = execute_plan(plan, auth, out, provider_factory=_factory, resume=True)
+        self.assertEqual(len(_Stub.calls), 6)
+        (batch,) = _batches(out)
+        self.assertEqual([a["status"] for a in batch["attempts"]],
+                         ["finished", "finished", "interrupted", "finished", "finished", "finished"])
+        self.assert_every_attempt_once(batch, status=None)
+        ledger = batch["_ledger"]
+        self.assertEqual([e["kind"] for e in ledger["ledger"]["events"]], ["interrupted_request"])
+        self.assertEqual(result["models"][0]["status"], "completed_with_interruptions")
+        self.assertEqual(result["committed_usd"], ledger["committed_usd"])
+        observed = 5 * (50 * Fraction(1) + 5 * Fraction(2)) / 10 ** 6
+        self.assertAlmostEqual(ledger["ledger"]["observed_usd"], float(observed), places=12)
+        self.assertAlmostEqual(result["committed_usd"],
+                               float(observed) + ledger["ledger"]["unverified_usd"], places=12)
+
+
 class LiveBatchLedgerTests(_Case):
     def _interrupted_batch(self):
         """A one-task, two-repeat budgeted batch stopped mid-request on its second attempt."""

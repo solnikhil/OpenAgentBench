@@ -231,9 +231,24 @@ class BudgetLedger:
             # been billed, so its worst case is charged.
             self._charge_unverified(pending, "interrupted_request")
 
+    @staticmethod
+    def _stored(path):
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = None
+        if not isinstance(data, dict) or not isinstance(data.get("budget"), dict):
+            raise BudgetDefinitionError(f"budget ledger {path} is unreadable; refusing to resume")
+        return data
+
+    @classmethod
+    def reopen(cls, path, price=None, pricing_version=None, capabilities=None):
+        """Resume a ledger under the budget it stored (a plan or manifest already pins that budget)."""
+        return cls.resume(path, cls._stored(path)["budget"], price, pricing_version, capabilities)
+
     @classmethod
     def resume(cls, path, budget, price=None, pricing_version=None, capabilities=None):
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        data = cls._stored(path)
         if data.get("budget") != validate_budget(dict(budget)):
             raise BudgetDefinitionError("resumed budget differs from the original batch budget")
         if data.get("price") != (dict(price) if price is not None else None):

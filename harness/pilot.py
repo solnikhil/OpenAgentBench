@@ -333,10 +333,13 @@ def _write_state(path, state):
 
 
 def load_state(path):
-    state = json.loads(Path(path).read_text(encoding="utf-8"))
-    body = {k: v for k, v in state.items() if k != "state_sha256"}
-    if state.get("schema_version") != STATE_SCHEMA_VERSION or state.get("state_sha256") != _sha(body):
-        raise ValueError("plan checkpoint is unreadable or was modified; refusing to resume")
+    try:
+        state = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        state = None
+    body = {k: v for k, v in state.items() if k != "state_sha256"} if isinstance(state, dict) else None
+    if body is None or state.get("schema_version") != STATE_SCHEMA_VERSION or state.get("state_sha256") != _sha(body):
+        raise ValueError(f"plan checkpoint {path} is unreadable or was modified; refusing to resume")
     return state
 
 
@@ -427,9 +430,7 @@ def execute_plan(plan_doc, auth, output_dir, record_dir=None, provider_factory=N
             if continuing:
                 batch_id = entry["batch_id"]
                 ledger_path = output_dir / batch_id / "budget.json"
-                stored = json.loads(ledger_path.read_text(encoding="utf-8"))
-                ledger = BudgetLedger.resume(ledger_path, stored["budget"], price,
-                                             plan_doc["pricing"]["pricing_version"], caps)
+                ledger = BudgetLedger.reopen(ledger_path, price, plan_doc["pricing"]["pricing_version"], caps)
             else:
                 batch_id = entry["batch_id"] if checkpointed else batches.new_batch_id()
                 entry.update(batch_id=batch_id, status="running", started_at=entry.get("started_at") or _now())

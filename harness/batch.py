@@ -209,7 +209,13 @@ def _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), ru
         # Continue a batch from its own batch.json. The plan, suite manifest
         # and task hashes must be unchanged; completed, crashed, interrupted
         # and provider_quota attempts are kept as they were and never re-run.
-        batch = json.loads(Path(resume).read_text(encoding="utf-8"))
+        try:
+            batch = json.loads(Path(resume).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            batch = None
+        if not isinstance(batch, dict) or not all(
+                k in batch for k in ("batch_id", "planned", "attempts", "model", "suite", "suite_manifest_sha256")):
+            raise ValueError(f"cannot resume: {resume} is unreadable or not a batch file")
         batch_id = batch["batch_id"]
         batch_dir = Path(resume).parent
         path = Path(resume)

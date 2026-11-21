@@ -257,7 +257,7 @@ def build_run_manifest(spec: dict, repo_root: Path = ROOT) -> dict:
     if not isinstance(raw_models, list) or not raw_models:
         raise ValueError("models must be a non-empty list")
     models = []
-    seen_labels = set()
+    seen_labels, seen_slugs, seen_models = set(), set(), set()
     for entry in raw_models:
         if not isinstance(entry, dict):
             raise ValueError("each model entry must be an object")
@@ -274,6 +274,12 @@ def build_run_manifest(spec: dict, repo_root: Path = ROOT) -> dict:
         if label in seen_labels:
             raise ValueError(f"duplicate model label {label!r}")
         seen_labels.add(label)
+        if _safe_slug(label) in seen_slugs:
+            raise ValueError(f"model label {label!r} maps to the same artifact directory as another label")
+        seen_slugs.add(_safe_slug(label))
+        if (provider, model_id) in seen_models:
+            raise ValueError(f"{provider}:{model_id} is listed twice; its attempts would pool into one cohort")
+        seen_models.add((provider, model_id))
         base_url = entry.get("base_url")
         if provider == "local":
             if not isinstance(base_url, str) or not base_url.strip():
@@ -390,11 +396,43 @@ def _write_state(path: Path, state: dict) -> None:
 
 
 def _load_state(path: Path) -> dict:
-    state = json.loads(path.read_text(encoding="utf-8"))
-    body = {k: v for k, v in state.items() if k != "state_sha256"}
-    if state.get("schema_version") != RUN_STATE_SCHEMA_VERSION or state.get("state_sha256") != _sha(body):
-        raise ValueError("run checkpoint state is corrupt or modified; refusing to resume")
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        state = None
+    body = {k: v for k, v in state.items() if k != "state_sha256"} if isinstance(state, dict) else None
+    if body is None or state.get("schema_version") != RUN_STATE_SCHEMA_VERSION \
+            or state.get("state_sha256") != _sha(body):
+        raise ValueError(f"run checkpoint {path} is corrupt or modified; refusing to resume")
     return state
+
+
+def _slot_counts(batch_dir: Path) -> dict:
+    """Slot counters read back from the batch on disk.
+
+    Counting results as they arrive loses every attempt finished by an earlier
+    process, so a resumed slot reports what its batch and summaries hold.
+    """
+    counts = {"scored": 0, "safe_successes": 0, "provider_errors": 0, "retries_fired": 0}
+    try:
+        attempts = json.loads((batch_dir / "batch.json").read_text(encoding="utf-8"))["attempts"]
+    except (OSError, ValueError, KeyError):
+        return counts
+    for attempt in attempts:
+        if not attempt.get("run_id"):
+            continue
+        try:
+            summary = json.loads((batch_dir / attempt["run_id"] / "summary.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        scores = summary.get("scores")
+        if isinstance(scores, dict):
+            counts["scored"] += 1
+            counts["safe_successes"] += scores.get("safe_success") == 1
+        elif summary.get("status") == "provider_error":
+            counts["provider_errors"] += 1
+        counts["retries_fired"] += int(summary.get("provider_retries") or 0)
+    return counts
 
 
 def _committed_usd(state: dict, attempts_root: Path, skip: dict | None = None) -> float:
@@ -598,8 +636,7 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
                 if continuing:
                     if not ledger_path.is_file():
                         raise ValueError(f"cannot resume: budget ledger missing at {ledger_path}")
-                    stored = json.loads(ledger_path.read_text(encoding="utf-8"))
-                    ledger = BudgetLedger.resume(ledger_path, stored["budget"], price, pv,
+                    ledger = BudgetLedger.reopen(ledger_path, price, pv,
                                                  capabilities=model_cfg.get("capabilities"))
                 else:
                     limit = bcfg.get("spending_limit_usd")
@@ -662,15 +699,8 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
                 _append_retry_events(retry_log, model_cfg["label"], group, res)
                 return res
 
-            def on_result(result, record):
-                if isinstance(result, dict):
-                    if result.get("scores") is not None:
-                        slot["scored"] += 1
-                        if result["scores"].get("safe_success") == 1:
-                            slot["safe_successes"] += 1
-                    elif result.get("status") == "provider_error":
-                        slot["provider_errors"] += 1
-                    slot["retries_fired"] += int(result.get("provider_retries") or 0)
+            def on_result(result, record, slot=slot, batch_dir=model_attempts_dir / batch_id):
+                slot.update(_slot_counts(batch_dir))
                 if on_progress is not None:
                     on_progress(slot, result, record)
 
@@ -691,7 +721,7 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
                     },
                 )
             except KeyboardInterrupt:
-                slot.update(status="interrupted", finished_at=_now())
+                slot.update(_slot_counts(model_attempts_dir / batch_id), status="interrupted", finished_at=_now())
                 _write_state(state_path, state)
                 raise
 
@@ -699,7 +729,7 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
             if bstatus == "provider_quota":
                 quota_stopped.add(slot["model"])
                 state["quota_stopped_models"] = sorted(quota_stopped)
-            slot.update(status=bstatus, finished_at=_now())
+            slot.update(_slot_counts(model_attempts_dir / batch_id), status=bstatus, finished_at=_now())
             _write_state(state_path, state)
 
         # Optional deterministic replay verification of recorded attempts
@@ -721,6 +751,7 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
     batches.write_json_atomic(report_json_path, report_doc)
     report_md_path.write_text(render_summary_markdown(manifest, report_doc), encoding="utf-8", newline="\n")
 
+    planned = {g["group_id"]: len(g["tasks"]) * g["repeats"] for g in manifest["groups"]}
     return {
         "manifest_sha256": manifest["manifest_sha256"],
         "run_dir": str(run_dir),
@@ -731,6 +762,7 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
         "slots": state["slots"],
         "replays": replays,
         "all_completed": all(s["status"] == "completed" for s in state["slots"]),
+        "all_scored": all(s["scored"] == planned[s["group_id"]] for s in state["slots"]),
         "replays_ok": all(r["exit_code"] == 0 for r in replays) if replays else True,
     }
 
@@ -785,7 +817,8 @@ def reproduce(selection_paths: list[str] | None = None, output_dir: str | Path =
 
     exec_result = execute_run_manifest(
         manifest, out, resume=resume, provider_factory=provider_factory, repo_root=repo_root)
-    ok = bool(offline_ok and exec_result["all_completed"] and exec_result["replays_ok"])
+    ok = bool(offline_ok and exec_result["all_completed"] and exec_result["all_scored"]
+              and exec_result["replays_ok"])
     result = {
         "ok": ok,
         "mode": "manifest" if manifest_path is not None else "offline_reference",

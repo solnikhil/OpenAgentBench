@@ -293,7 +293,7 @@ def main(argv=None):
             print(json.dumps({"run_selection": "interrupted"}), flush=True)
             return 130
         print(json.dumps(result, indent=2))
-        return 0 if (result["all_completed"] and result["replays_ok"]) else 2
+        return 0 if (result["all_completed"] and result["all_scored"] and result["replays_ok"]) else 2
     if args.command == "reproduce":
         from harness.multirun import reproduce
         try:
