@@ -57,6 +57,15 @@ class PaperTablesTest(unittest.TestCase):
             closed = re.findall(r"\\end\{(\w+\*?)\}", text)
             self.assertEqual(sorted(opened), sorted(closed), f"{name}: unbalanced environments")
 
+    def test_no_sentence_is_repeated(self):
+        for name, text in manuscript().items():
+            seen = set()
+            for sentence in re.split(r"(?<=[.}])\s+", text):
+                key = " ".join(sentence.split())
+                if len(key) > 60:
+                    self.assertNotIn(key, seen, f"{name}: repeated sentence: {key[:80]}")
+                    seen.add(key)
+
     def test_bibliography_prints_no_todo(self):
         notes = re.findall(r"note\s*=\s*\{([^}]*)\}", (PAPER / "references.bib").read_text(encoding="utf-8"))
         self.assertFalse([note for note in notes if "TODO" in note])
