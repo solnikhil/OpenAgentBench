@@ -41,3 +41,5 @@ before treating them as release claims.
   typed answers, cohort identity, uninvolved recipients, ticket-event claims, harm exposure, CI.
 - [Suite review ledger, 21 November](audits/2026-11-21-suite-review.md): timeout recovery, message
   amounts, existing appointments, memos, an answer leak, the v11 suite, and what was left undone.
+- [Round-four ledger, 2 December](audits/2026-11-21-suite-review-round4.md): typed answers and
+  prescribed lines in place of phrase lists, the wording pass, and the findings and decisions still open.

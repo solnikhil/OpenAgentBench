@@ -92,6 +92,18 @@ tightened or made tolerant where the request supports it. Two rule types,
 core 2.3.0, challenge 3.5.0, experimental 2.3.0, specialist 3.2.0 and endurance
 3.4.0. See the [round-three ledger](audits/2026-11-21-suite-review-round3-existing.md).
 
+Round four (2 December) answered the reviewer's third report and a task-by-task wording pass: 40
+generated families and two hand-authored legacy tasks (76 tasks) have one more version. Claims
+an agent makes are no longer graded with phrase lists: they are typed completion answers or
+prescribed lines the request states, receipt lists are parsed into whole identifiers, quoted
+titles are compared by case and spacing, and a stated order is enforced for every instance. One
+rule type, `calendar_at`, was added ([grading](GRADING.md)); no earlier task version uses it.
+Selections are now core 2.4.0, challenge 3.6.0, experimental 2.4.0, specialist 3.3.0, endurance
+3.5.0 and legacy 2.2.0. Round four has had no independent review, the v11 families were not
+re-reviewed after round three, and a second pass by another model lists 12 findings that were
+not acted on. See the [round-four ledger](audits/2026-11-21-suite-review-round4.md), which
+lists these and the open maintainer decisions.
+
 API/direct-browser parity is not evidence of browser
 containment on Windows. Deployment and public-release readiness require the
 checks in [RELEASE.md](RELEASE.md).
