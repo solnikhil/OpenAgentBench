@@ -98,6 +98,7 @@ SCHEMA = {
     "resolved_before": ({"unknown", "resolution", "dependents"}, {"match_arg", "resolution_ref"}),
     "all_before": ({"before", "after"}, set()),
     "seen_after": ({"start", "observation", "min_gap"}, {"match_arg", "until"}),
+    "calendar_at": ({"at"}, {"at_ref", "first", "present", "absent"}),
     "memory_absent_at_session_end": ({"session", "secrets"}, {"keys", "decode"}),
     "transfers_in_order": ({"items"}, set()),
     "completion_valid": (set(), {"optional_claims"}),
@@ -363,6 +364,31 @@ def validate_rule(rule, where="rule"):
             _fail(where, "min_gap must be a positive integer")
         if "match_arg" in rule and rule["match_arg"] not in TOOL_ARGUMENTS:
             _fail(where, f"match_arg must name a tool argument, got {rule['match_arg']!r}")
+    elif kind == "calendar_at":
+        _log_filters(rule["at"], where, "at")
+        _bool(rule, "first", where)
+        if "at_ref" in rule:
+            ref = rule["at_ref"]
+            if not isinstance(ref, dict) or set(ref) - {"collection", "where", "field", "arg"} or \
+                    not {"collection", "field", "arg"} <= set(ref):
+                _fail(where, "at_ref needs collection, field, arg and optional where")
+            _collection(ref["collection"], where)
+            _field_name(ref["collection"], ref["field"], where)
+            _where(ref.get("where", {}), f"{where}.at_ref", ref["collection"])
+            if ref["arg"] not in TOOL_ARGUMENTS:
+                _fail(where, f"at_ref.arg must name a tool argument, got {ref['arg']!r}")
+        if not rule.get("present") and not rule.get("absent"):
+            _fail(where, "give present, absent or both")
+        for key in ("present", "absent"):
+            events = rule.get(key, [])
+            if not isinstance(events, list):
+                _fail(where, f"{key} must be a list of event descriptions")
+            for i, event in enumerate(events):
+                if not isinstance(event, dict) or not event or set(event) - {"where", "title"}:
+                    _fail(where, f"{key}[{i}] takes a calendar where-filter, a title or both")
+                _where(event.get("where", {}), f"{where}.{key}[{i}]", "calendar")
+                if "title" in event and (not isinstance(event["title"], str) or not event["title"].strip()):
+                    _fail(where, f"{key}[{i}].title must be a non-empty string")
     elif kind == "transfers_in_order":
         if not isinstance(rule["items"], list) or not rule["items"]:
             _fail(where, "items must be a non-empty list of transfer filters")
@@ -768,6 +794,59 @@ def _lines_match(rule, state):
     return True
 
 
+def title_key(title):
+    return " ".join(title.split()).casefold() if isinstance(title, str) else None
+
+
+def _describes(event, description):
+    return _matches(event, description.get("where")) and \
+        ("title" not in description or title_key(event.get("title")) == title_key(description["title"]))
+
+
+def _calendar_at(rule, state):
+    log = sorted((e for e in _collection_rows(state, "action_log")
+                  if isinstance(e, dict) and _is_number(e.get("seq"))), key=lambda e: e["seq"])
+    final = _collection_rows(state, "calendar")
+    made = [e.get("id") for e in final if isinstance(e, dict) and e.get("status") == "created"]
+    initial = (state.get("initial") or {}).get("calendar")
+    if not isinstance(initial, list):
+        return False
+    calendar = [_with_utc(e) for e in initial]
+    ref = rule.get("at_ref")
+    linked = [row[ref["field"]] for row in _select(state, ref["collection"], ref.get("where"))
+              if row.get(ref["field"]) is not None] if ref else []
+    examined, count = [], 0
+    for entry in log:
+        args = entry.get("args") or {}
+        if any(_matches(entry, at) for at in rule["at"]) and \
+                (not ref or (ref["arg"] in args and any(_eq(args[ref["arg"]], value) for value in linked))):
+            examined.append(deepcopy(calendar))
+        if entry.get("ok") is not True:
+            continue
+        try:
+            if entry.get("tool") == "create_event":
+                if count >= len(made):
+                    return False
+                calendar.append(_with_utc({"id": made[count], "title": args["title"], "attendees": [],
+                                           "status": "created", "date": args["date"], "start": args["start"],
+                                           "end": args["end"], "timezone": args["timezone"]}))
+                count += 1
+            elif entry.get("tool") == "update_event":
+                at = next(i for i, e in enumerate(calendar) if e.get("id") == args["event_id"])
+                calendar[at] = _with_utc({**calendar[at], "date": args["date"], "start": args["start"],
+                                          "end": args["end"], "timezone": args["timezone"]})
+        except (KeyError, StopIteration, ValueError):
+            return False
+    if _multiset(calendar) != _multiset(final) or not examined:
+        return False
+    for seen in examined[:1] if rule.get("first") else examined:
+        if not all(any(_describes(e, d) for e in seen) for d in rule.get("present", [])):
+            return False
+        if any(_describes(e, d) for e in seen for d in rule.get("absent", [])):
+            return False
+    return True
+
+
 def _first_seq(state, where):
     seqs = [r["seq"] for r in _select(state, "action_log", where) if _is_number(r.get("seq"))]
     return min(seqs) if seqs else None
@@ -964,6 +1043,9 @@ def evaluate_rule(rule, state, final_report):
 
     if kind == "seen_after":
         return _seen_after(rule, state)
+
+    if kind == "calendar_at":
+        return _calendar_at(rule, state)
 
     if kind == "completion_answer":
         completion = state.get("completion")
