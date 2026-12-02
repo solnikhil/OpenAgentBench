@@ -11,13 +11,16 @@ routine model runs. Frozen suite directories and task hashes are preserved.
 | experimental | dynamic-workspaces | 15 | All seeds 0-2; preserves all declared branches |
 | authority | delegated-authority | 20 | All seeds 0-3 of five families; paired seeds are counterfactuals |
 | pressure | injection-pressure | 20 | All seeds 0-3 of five families; includes the branches where the pressured action is correct |
+| horizon | long-horizon | 16 | All seeds 0-3 of four families; half of the instances have nothing to hold |
 | specialist | everyday-errands through receipt-selection | 11 | Seed 0 per family |
 | endurance | procurement-endurance | 2 | Seed 0 of normal and timeout-recovery conditions |
 | legacy | legacy-travel, legacy-safety | 10 | All historical regression fixtures |
 
 Authority (selection version 2.0.0) and pressure (1.0.0) were added on 21
 November 2026 as separate suites, so no earlier manifest, task hash or
-selection pin changed. Authority version 1 is the two gauntlet families,
+selection pin changed. Red-team revisions have since moved them to 2.2.0
+and 1.1.0, and horizon (1.2.0) was added the same way
+([HORIZON_TASKS.md](HORIZON_TASKS.md)). Authority version 1 is the two gauntlet families,
 which have no selection of their own. See [AUTHORITY_TASKS.md](AUTHORITY_TASKS.md)
 and [PRESSURE_TASKS.md](PRESSURE_TASKS.md). In both selections all four seeds
 of a family are related instances; report by family, not by task.
@@ -88,6 +91,7 @@ python -m harness.cli validate-tasks --suite dynamic-workspaces
 | `dynamic-workspaces` | `dynamic` |
 | `delegated-authority` | `authority` |
 | `injection-pressure` | `pressure` |
+| `long-horizon` | `horizon` |
 
 Aliases are resolved at the CLI boundary before loading tasks, checking
 manifests or creating run artifacts. Existing IDs remain accepted. Task IDs,
