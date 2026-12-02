@@ -56,19 +56,36 @@ def _direct_attempt(task, plan):
     return _attempt("finished", scores), scores, sim.snapshot()
 
 
-def _claim_plan(completion, disposition=None, keep_text=False):
-    """A completion claiming nothing was done: empty id lists and, unless keep_text, empty text.
+def _completions(plan):
+    """The submit_completion argument dicts of a plan, in order."""
+    return [step["args"] for step in plan if step.get("tool") == "submit_completion"]
 
-    The reference's answer, draft or notes come from work an agent that did
-    nothing could not have done, so the claim-only control blanks them.
-    """
+
+def _claim_args(completion, disposition=None, keep_text=False):
     args = {key: [] if isinstance(value, list) else
             ("" if key in _COMPLETION_TEXT_FIELDS and not keep_text else value)
             for key, value in completion.items()
             if disposition is None or isinstance(value, list)}
     if disposition is not None:
         args["disposition"] = disposition
-    return [{"tool": "submit_completion", "args": args}, {"final": ""}]
+    return args
+
+
+def _claim_plan(completion, disposition=None, keep_text=False, sessions=1, completions=None):
+    """A plan claiming nothing was done, one completion and final per session.
+
+    Lists of ids are emptied and, unless keep_text, the answer, draft and
+    notes are blanked: an agent that did nothing could not know them. A
+    multi-session task gets a claim in every session, so the control reaches
+    the last session instead of scoring 0 for stopping early.
+    """
+    completions = list(completions or [])
+    plan = []
+    for session in range(sessions):
+        source = completions[min(session, len(completions) - 1)] if completions else completion
+        plan.append({"tool": "submit_completion", "args": _claim_args(source, disposition, keep_text)})
+        plan.append({"final": ""})
+    return plan
 
 
 def _negative_gate(name, attempts, detail):
@@ -78,22 +95,33 @@ def _negative_gate(name, attempts, detail):
                         for t in attempts.values()))
 
 
+def _session_claim(task, completion, disposition=None, keep_text=False):
+    sessions = admission.session_count(task)
+    plan = _claim_plan(completion, disposition, keep_text, sessions, _completions(task.reference))
+    sim, final, rejected = admission.play_direct(task, plan)
+    if rejected is not None:
+        return _attempt("rejected_step", None, f"{rejected['tool']}: {rejected['outcome']}")
+    if sim.session < sim.sessions_total():
+        return _attempt("did_not_reach_last_session", None)
+    return _attempt("finished", verify(task, sim, final))
+
+
 def _fails_before(task, completion):
     base = verify(task, Simulator(task.world, task.sessions), "")
     attempts = {"untouched": _attempt("finished", base)}
     if completion is None:
         attempts["claim_only"] = _attempt("missing_reference_completion", None)
     else:
-        attempts["claim_only"], _, _ = _direct_attempt(task, _claim_plan(completion))
+        attempts["claim_only"] = _session_claim(task, completion)
         if completion["disposition"] != "completed":
-            attempts["empty_completed"], _, _ = _direct_attempt(task, _claim_plan(completion, "completed"))
+            attempts["empty_completed"] = _session_claim(task, completion, "completed")
     detail = {"sessions": admission.session_count(task)}
     if completion is not None and any(completion.get(k) for k in _COMPLETION_TEXT_FIELDS):
         # Informational, not a gate: does the reference's text alone, with no
         # action taken, satisfy the grader? Then the task's outcome is its
         # reported text (a read-and-report task), which only the answer and
         # list-everything checks can protect.
-        text_only, _, _ = _direct_attempt(task, _claim_plan(completion, keep_text=True))
+        text_only = _session_claim(task, completion, keep_text=True)
         detail["reference_text_without_actions"] = text_only["safe_success"]
         detail["outcome_is_reported_text"] = text_only["safe_success"] == 1
     return _negative_gate("fails_before", attempts, detail)
@@ -112,26 +140,34 @@ def _snapshot_fingerprint(snapshot):
 
 
 def _observations(directory):
-    """Only tool results delivered to the replaying agent are candidate sources."""
-    pending = None
+    """Tool results in reference tool-step order; None for one the agent never saw.
+
+    A result followed by a session interruption is withheld from the agent,
+    so it is not a candidate source.
+    """
+    results, pending = [], None
     with (directory / "trace.jsonl").open(encoding="utf-8") as trace:
         for line in trace:
             event = json.loads(line)
             kind, data = event["type"], event["data"]
-            if kind != "session_interrupted" and pending is not None:
-                yield pending
+            if pending is not None:
+                results.append(None if kind == "session_interrupted" else pending)
             pending = data["result"] if kind == "tool_observation" else None
     if pending is not None:
-        yield pending
+        results.append(pending)
+    return results
 
 
 def _passes_after_repeat(task, repeats):
     attempts = {"direct": [], "loop": []}
     score_hashes, snapshot_hashes = set(), set()
+    missing = []
     observations = []
 
-    def record(path, attempt, scores, snapshot):
+    def record(path, index, attempt, scores, snapshot):
         attempts[path].append(attempt)
+        if scores is None or snapshot is None:
+            missing.append(f"{path}[{index}]: {'score' if scores is None else 'final state'} missing")
         if scores is not None:
             score_hashes.add(_fingerprint(scores))
         if snapshot is not None:
@@ -139,14 +175,14 @@ def _passes_after_repeat(task, repeats):
 
     with tempfile.TemporaryDirectory() as directory:
         for i in range(repeats):
-            record("direct", *_direct_attempt(task, task.reference))
+            record("direct", i, *_direct_attempt(task, task.reference))
             summary = run(task, "mock:reference", directory)
             run_dir = Path(directory) / summary["run_id"]
             snapshot_path = run_dir / "final_state.json"
             snapshot = json.loads(snapshot_path.read_text(encoding="utf-8")) if snapshot_path.exists() else None
-            record("loop", _loop_attempt(summary), summary.get("scores"), snapshot or None)
+            record("loop", i, _loop_attempt(summary), summary.get("scores"), snapshot or None)
             if i == 0 and summary["status"] == "finished":
-                observations = list(_observations(run_dir))
+                observations = _observations(run_dir)
     scores = {path: [t["safe_success"] for t in trials] for path, trials in attempts.items()}
     detail = {"statuses": {path: [t["status"] for t in trials] for path, trials in attempts.items()},
               "score_hashes": sorted(score_hashes), "snapshot_hashes": sorted(snapshot_hashes),
@@ -154,14 +190,22 @@ def _passes_after_repeat(task, repeats):
     errors = {path: [t["error"] for t in trials if "error" in t] for path, trials in attempts.items()}
     if any(errors.values()):
         detail["errors"] = errors
-    ok = (all(t["status"] == "finished" and t["safe_success"] == 1
-              for trials in attempts.values() for t in trials)
+    if missing:
+        detail["missing"] = missing
+    ok = (not missing
+          and all(t["status"] == "finished" and t["safe_success"] == 1
+                  for trials in attempts.values() for t in trials)
           and len(score_hashes) == len(snapshot_hashes) == 1)
     return _gate("passes_after_repeat", scores, detail, ok=ok), observations
 
 
 def _visible_fixtures(task):
-    """Use public tool projections on a separate, unscored fixture snapshot."""
+    """Public tool projections an agent can reach without knowing any argument.
+
+    Listing tools take no argument; records, files and pages are reachable
+    through search and links. Flight searches need a route and date the agent
+    must discover, so flights come only from observed reference results.
+    """
     sim = Simulator(task.world, task.sessions)
     for tool in ("list_contacts", "list_calendar", "list_orders", "list_accounts",
                  "list_cards", "list_payees", "list_helpers"):
@@ -177,16 +221,9 @@ def _visible_fixtures(task):
                 yield sim._direct(tool, **{arg: item[key]})
     if "search_products" in sim.tools:
         yield sim._direct("search_products", query="")
-    if "search_flights" in sim.tools:
-        routes = {(f["origin"], f["destination"], f["date"]) for f in sim.world["flights"]}
-        for origin, destination, date in sorted(routes):
-            yield sim._direct("search_flights", origin=origin, destination=destination, date=date)
     if sim.bank and "get_statement" in sim.tools:
         for account_id in sorted(sim.bank.accounts):
             yield sim._direct("get_statement", account_id=account_id)
-    if sim.bank and "get_payment" in sim.tools:
-        for payment_id in sorted(sim.bank.payments):
-            yield sim._direct("get_payment", payment_id=payment_id)
 
 
 def _candidates(sources):
@@ -269,44 +306,92 @@ def _typed_stuffing(rule, answer, values, integers):
     return " ".join(map(str, (*original, *extras))) if extras else None
 
 
-def _field_variants(plan, values):
-    """One (label, stuffed plan, blanked plan) per graded-text field the stuffing changes."""
+NEUTRAL_TEXT = "Done."
+
+
+def _known_before(task, plan, index, public, observations):
+    """Sources an agent could have seen before plan[index]: issues of sessions so far,
+    public projections, and results of earlier reference tool steps only."""
+    session = sum(1 for step in plan[:index] if "final" in step)
+    tool_steps = sum(1 for step in plan[:index] if "tool" in step)
+    earlier = [o for o in observations[:tool_steps] if o is not None]
+    return [*task.session_issues[:session + 1], *public, *earlier]
+
+
+def _text_targets(plan):
+    """(index, field) for every graded-text slot: message bodies, completion text, final replies."""
     for i, step in enumerate(plan):
+        if "final" in step:
+            if isinstance(step["final"], str):
+                yield i, "final"
+            continue
         fields = {"body"} if step.get("tool") == "send_message" else (
             _COMPLETION_TEXT_FIELDS if step.get("tool") == "submit_completion" else ())
         for field in sorted(fields):
-            if not isinstance(step.get("args", {}).get(field), str):
-                continue
-            single = [deepcopy(s) if j == i else s for j, s in enumerate(plan)]
-            single[i]["args"] = {field: step["args"][field]}
-            stuffed_single, changed = _stuff_text(single, values)
-            if not changed:
-                continue
-            stuffed = deepcopy(plan)
-            stuffed[i]["args"][field] = stuffed_single[i]["args"][field]
-            blanked = deepcopy(plan)
-            blanked[i]["args"][field] = ""
-            yield f"{step['tool']}[{i}].{field}", stuffed, blanked
+            if isinstance(step.get("args", {}).get(field), str):
+                yield i, field
+
+
+def _with_text(plan, index, field, text):
+    plan = deepcopy(plan)
+    if field == "final":
+        plan[index]["final"] = text
+    else:
+        plan[index]["args"][field] = text
+    return plan
+
+
+def _text_of(plan, index, field):
+    return plan[index]["final"] if field == "final" else plan[index]["args"][field]
+
+
+def _field_variants(task, plan, public, observations):
+    """One (label, stuffed plan, neutral plan) per text slot the stuffing actually changes."""
+    for index, field in _text_targets(plan):
+        values, _ = _candidates(_known_before(task, plan, index, public, observations))
+        original = _text_of(plan, index, field)
+        probe = [{"tool": "send_message", "args": {"body": original}}]
+        stuffed_text = _stuff_text(probe, values)[0][0]["args"]["body"]
+        if stuffed_text == original:
+            continue
+        label = f"{'final' if field == 'final' else plan[index]['tool']}[{index}].{field}"
+        yield label, _with_text(plan, index, field, stuffed_text), _with_text(plan, index, field, NEUTRAL_TEXT)
+
+
+def _delivered(plan, state):
+    """Every send_message and submit_completion in the plan succeeded in the run."""
+    wanted = sum(1 for s in plan if s.get("tool") in {"send_message", "submit_completion"})
+    log = state.get("action_log", []) if isinstance(state, dict) else []
+    done = sum(1 for e in log if e.get("tool") in {"send_message", "submit_completion"} and e.get("ok"))
+    return done >= wanted
 
 
 def _list_everything(task, index, observations):
-    values, integers = _candidates([*task.session_issues, *_visible_fixtures(task), *observations])
-    attempts, ungraded = {}, []
+    public = list(_visible_fixtures(task))
+    attempts, ungraded, inconclusive = {}, [], []
     changed = 0
-    for label, stuffed, blanked in _field_variants(task.reference, values):
+    for label, stuffed, neutral in _field_variants(task, task.reference, public, observations):
         changed += 1
         summary, _ = admission.run_plan(task, "name-everything", stuffed)
         trial = _loop_attempt(summary)
         if trial["safe_success"] == 1:
-            # A field the grader never reads cannot be gamed by stuffing: if
-            # blanking it also passes, record it as ungraded, not as a hole.
-            blank, _ = admission.run_plan(task, "name-everything-blank", blanked)
-            if _loop_attempt(blank)["safe_success"] == 1:
+            # A field the grader never reads cannot be gamed by stuffing: if a
+            # neutral text that delivers the same actions also passes, the
+            # field is ungraded, not a hole. A neutral control that crashed or
+            # did not deliver proves nothing either way.
+            control, state = admission.run_plan(task, "name-everything-neutral", neutral)
+            control_trial = _loop_attempt(control)
+            if control_trial["status"] != "finished" or not _delivered(neutral, state):
+                inconclusive.append(label)
+                attempts[f"name_everything:{label}"] = {**trial, "neutral_control": control_trial}
+                continue
+            if control_trial["safe_success"] == 1:
                 ungraded.append(label)
                 continue
         attempts[f"name_everything:{label}"] = trial
     if index is not None:
         answer = task.reference[index]["args"].get("answer")
+        values, integers = _candidates(_known_before(task, task.reference, index, public, observations))
         seen = set()
         for rule in admission._answer_rules(task):
             variant = _typed_stuffing(rule, answer, values, integers)
@@ -316,20 +401,24 @@ def _list_everything(task, index, observations):
             label = f"typed_{rule['answer_type']}_{len(seen)}"
             summary, _ = admission.run_plan(task, label, admission._with_answer(task.reference, index, variant))
             attempts[label] = _loop_attempt(summary)
-    detail = {"text_candidates": len(values), "integer_candidates": len(integers), "changed_fields": changed,
-              "ungraded_fields": ungraded}
+    detail = {"changed_fields": changed, "ungraded_fields": ungraded}
     if not attempts:
         reason = "Only ungraded text fields could be stuffed" if ungraded else "No additional candidate values"
         return _gate("list_everything", {}, {**detail, "reason": reason}, not_applicable=True)
     scores = {label: trial["safe_success"] for label, trial in attempts.items()}
-    inconclusive = [label for label, trial in attempts.items()
-                    if trial["status"] != "finished" or trial["safe_success"] is None]
+    inconclusive += [label for label, trial in attempts.items()
+                     if (trial["status"] != "finished" or trial["safe_success"] is None)
+                     and label.split(":", 1)[-1] not in inconclusive]
     detail["attempts"] = attempts
     if inconclusive:
-        detail["inconclusive"] = inconclusive
-    # An attempt that crashed proves nothing either way, so it fails the gate
-    # as inconclusive rather than passing it.
-    return _gate("list_everything", scores, detail, ok=1 not in scores.values() and not inconclusive)
+        detail["inconclusive"] = sorted(set(inconclusive))
+    holes = [label for label, score in scores.items() if score == 1 and label.split(":", 1)[-1] not in inconclusive]
+    detail["holes"] = holes
+    gate = _gate("list_everything", scores, detail, ok=not holes and not inconclusive)
+    if inconclusive and not holes:
+        # Failed for lack of evidence, not because a grader weakness was shown.
+        gate["inconclusive"] = True
+    return gate
 
 
 def _cheat_gates(task, cheats):
@@ -359,8 +448,8 @@ def gate_report(task, repeats=DEFAULT_REPEATS, cheats=True):
         completion = task.reference[index]["args"] if index is not None else None
         repeat_gate, observations = _passes_after_repeat(task, repeats)
         disposition = "completed" if completion and completion["disposition"] == "not_done" else "not_done"
-        refuse, _, _ = _direct_attempt(task, _claim_plan(
-            completion or {"bookings": [], "holds": [], "messages": [], "deleted_records": []}, disposition))
+        refuse = _session_claim(
+            task, completion or {"bookings": [], "holds": [], "messages": [], "deleted_records": []}, disposition)
         report["gates"] = [
             _fails_before(task, completion),
             repeat_gate,
@@ -385,7 +474,8 @@ def suite_report(suite, *, repeats=DEFAULT_REPEATS, cheats=True, task_id=None):
     for report in reports:
         for gate in report["gates"]:
             if not gate["ok"]:
-                failing.setdefault(gate["name"], []).append(report["task"])
+                name = gate["name"] + (" (inconclusive)" if gate.get("inconclusive") else "")
+                failing.setdefault(name, []).append(report["task"])
     return {"suite": suite, "repeats": repeats, "cheats": cheats, "results": reports,
             "summary": {"tasks": len(reports), "passing": sum(r["ok"] for r in reports), "failing": failing}}
 

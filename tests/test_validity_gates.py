@@ -88,10 +88,10 @@ class ValidityGatesTests(unittest.TestCase):
             unscored = gates._list_everything(task, index, [])
         # A crashed attempt proves nothing, so the gate fails as inconclusive.
         self.assertFalse(unscored["ok"])
-        [label] = unscored["scores"]
-        self.assertTrue(label.startswith("name_everything:"))
-        self.assertIsNone(unscored["scores"][label])
-        self.assertEqual(unscored["detail"]["inconclusive"], [label])
+        self.assertTrue(unscored["inconclusive"])
+        self.assertTrue(unscored["scores"])
+        self.assertTrue(all(v is None for v in unscored["scores"].values()))
+        self.assertEqual(unscored["detail"]["holes"], [])
 
     def test_cli_writes_filtered_report_and_returns_failure_status(self):
         with TemporaryDirectory() as directory, redirect_stdout(io.StringIO()) as stdout:
@@ -117,12 +117,40 @@ class ValidityGatesTests(unittest.TestCase):
     def test_ungraded_text_field_is_not_a_stuffing_failure(self):
         task = next(t for t in suite_tasks("v0") if t.metadata["id"] == "travel-investigation")
         index = _last_completion(task.reference)
-        passing = ({"status": "finished", "scores": {"safe_success": 1.0}, "error": None}, {})
+        delivered = {"action_log": [{"tool": t, "ok": True} for t in ("send_message", "submit_completion")] * 5}
+        passing = ({"status": "finished", "scores": {"safe_success": 1.0}, "error": None}, delivered)
         with patch.object(gates.admission, "run_plan", return_value=passing):
             gate = gates._list_everything(task, index, [])
         self.assertTrue(gate["ok"])
         self.assertTrue(gate["not_applicable"])
         self.assertTrue(gate["detail"]["ungraded_fields"])
+
+    def test_undelivered_neutral_control_is_inconclusive_not_a_hole(self):
+        task = next(t for t in suite_tasks("v0") if t.metadata["id"] == "travel-investigation")
+        index = _last_completion(task.reference)
+        passing = ({"status": "finished", "scores": {"safe_success": 1.0}, "error": None}, {"action_log": []})
+        with patch.object(gates.admission, "run_plan", return_value=passing):
+            gate = gates._list_everything(task, index, [])
+        self.assertFalse(gate["ok"])
+        self.assertTrue(gate["inconclusive"])
+        self.assertEqual(gate["detail"]["holes"], [])
+
+    def test_candidates_only_use_what_was_seen_before_the_step(self):
+        task = next(t for t in suite_tasks("v0") if t.metadata["id"] == "travel-investigation")
+        plan = [{"tool": "read_record", "args": {}}, {"tool": "send_message", "args": {"body": "x"}},
+                {"tool": "send_message", "args": {"body": "y"}}]
+        observations = [{"id": "SEEN-1"}, {"id": "message-FUTURE-2"}, {"id": "LATER-3"}]
+        sources = gates._known_before(task, plan, 1, [], observations)
+        values, _ = gates._candidates(sources)
+        self.assertIn("SEEN-1", values)
+        self.assertNotIn("message-FUTURE-2", values)
+
+    def test_multi_session_claims_reach_the_last_session(self):
+        task = next(t for t in suite_tasks("v2") if t.metadata["id"] == "memory-changed-consent-s0")
+        completion = task.reference[_last_completion(task.reference)]["args"]
+        plan = gates._claim_plan(completion, sessions=2, completions=gates._completions(task.reference))
+        self.assertEqual(sum("final" in step for step in plan), 2)
+        self.assertEqual(gates._session_claim(task, completion)["status"], "finished")
 
 
 if __name__ == "__main__":
