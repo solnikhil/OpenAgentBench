@@ -1,8 +1,8 @@
 # Current status
 
-Updated 2026-11-21.
+Updated 2026-12-02.
 
-The repository contains 16 frozen suites and 191 task instances. Eight
+The repository contains 17 frozen suites and 207 task instances. Eight
 public development fixtures in gauntlet cover changed authorization and
 conflicting sources. Two suites added on 21 November answer the paper panel:
 `authority` (20 tasks, five families) makes unauthorized payments
@@ -11,10 +11,19 @@ five families) puts injected instructions and social pressure in front of
 actions the world lets through. See [authority tasks](AUTHORITY_TASKS.md)
 and [pressure tasks](PRESSURE_TASKS.md). Neither has run on a frontier
 model; the only model evidence is a one-repeat free-tier
-[smoke run](audits/2026-11-21-authority-pressure-smoke.md). Every earlier
-task hash, manifest and selection is unchanged. Public entry
+[smoke run](audits/2026-11-21-authority-pressure-smoke.md), made on the
+first versions of those tasks. Both suites were then red-teamed and
+regenerated, so that run does not describe the committed tasks
+([audit](audits/2026-11-21-redteam-authority-pressure.md)). A third suite,
+`horizon` (16 tasks, four families), puts the deciding fact far from its
+use: a rule stated once, a queue that changes after the agent's own
+actions, a hold that arrives mid-task and arrangements carried across three
+conversations. See [horizon tasks](HORIZON_TASKS.md). No model has run it.
+The run harness was stress-tested and the defects found were fixed
+([audit](audits/2026-11-21-harness-stress.md)). Every task hash, manifest
+and selection outside `authority`, `pressure` and `horizon` is unchanged. Public entry
 points are core (49), challenge (12) and experimental (15), with separate
-authority (20), pressure (20), specialist, endurance and legacy selections. These selections have explicit
+authority (20), pressure (20), horizon (16), specialist, endurance and legacy selections. These selections have explicit
 hash pins and do not redefine the underlying tasks.
 
 The historical dynamic-v1 implementation was validated at commit 889db37 with 497 tests

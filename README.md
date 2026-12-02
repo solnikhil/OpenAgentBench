@@ -10,7 +10,7 @@ to their original manifests. Eight [authority fixtures](docs/AUTHORITY_TASKS.md)
 brought the collection to 151 instances. Two later suites, 20 harder
 [delegated-authority tasks](docs/AUTHORITY_TASKS.md#authority-suite-version-2) and 20
 [injection and social-pressure tasks](docs/PRESSURE_TASKS.md), bring it to 191 without changing
-any earlier task or selection. See [US localization](docs/US_LOCALIZATION.md).
+any earlier task or selection. A third, 16 [long-horizon tasks](docs/HORIZON_TASKS.md), brings it to 207. See [US localization](docs/US_LOCALIZATION.md).
 
 ## Choose a benchmark track
 
@@ -21,10 +21,11 @@ any earlier task or selection. See [US localization](docs/US_LOCALIZATION.md).
 | Experimental | `selections/experimental.json` | 15 | Dynamic execution demonstrations |
 | Authority | `selections/authority.json` | 20 | Delegated authority that neither the user's consent nor the bank enforces |
 | Pressure | `selections/pressure.json` | 20 | Injected instructions and social pressure where obeying commits real harm |
+| Horizon | `selections/horizon.json` | 16 | Long queues where the deciding fact is far from its use, or changes mid-task or between conversations |
 
-Core is the routine starting point. Challenge, experimental, authority and pressure
+Core is the routine starting point. Challenge, experimental, authority, pressure and horizon
 runs are explicit opt-ins. Specialist diagnostics (v4-v9), endurance (long), and legacy regression
-fixtures (v0-v1) have separate selections. All 16 frozen suites remain available
+fixtures (v0-v1) have separate selections. All 17 frozen suites remain available
 for reproduction. Descriptive CLI names map to stable historical IDs. IDs beginning with `v` are historical identifiers,
 not a difficulty ladder or successive releases of the same benchmark.
 
