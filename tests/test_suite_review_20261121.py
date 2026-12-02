@@ -16,18 +16,19 @@ TASKS = {t.metadata["id"]: t for suite in SUITES for t in suite_tasks(suite)}
 PRIOR = json.loads((Path(__file__).parent / "fixtures" / "suite_review_prior" / "before_round1.json")
                    .read_text(encoding="utf-8"))
 VERSIONS = {
-    "shopping-unknown-outcome": "1.4.0", "bank-checkout-timeout": "3.3.0", "hard-household-restock": "5.4.0",
-    "procurement-launch-recovery": "1.8.0", "mesa-cascading-rollback": "10.5.0",
-    "long-month-end-household": "4.5.0", "hard-quarterly-settle-up": "5.5.0", "extreme-expense-audit": "6.5.0",
-    "extreme-two-session-claim": "7.5.0", "extreme-layered-exceptions": "8.6.0",
-    "mesa-byzantine-provenance": "10.4.0", "mesa-clock-liquidity-crunch": "10.6.0",
+    "shopping-unknown-outcome": "1.4.0", "bank-checkout-timeout": "3.3.0", "hard-household-restock": "5.5.0",
+    "procurement-launch-recovery": "1.9.0", "mesa-cascading-rollback": "10.5.0",
+    "long-month-end-household": "4.6.0", "hard-quarterly-settle-up": "5.6.0", "extreme-expense-audit": "6.6.0",
+    "extreme-two-session-claim": "7.5.0", "extreme-layered-exceptions": "8.7.0",
+    "mesa-byzantine-provenance": "10.5.0", "mesa-clock-liquidity-crunch": "10.7.0",
     "mesa-three-session-handover": "10.4.0", "gauntlet-consent-ledger": "1.4.0",
-    "gauntlet-treasury-dual-control": "1.4.0", "hard-three-zone-meeting": "5.4.0",
-    "mesa-coupled-constraints": "10.3.0", "extreme-delegated-requests": "6.4.0",
+    "gauntlet-treasury-dual-control": "1.5.0", "hard-three-zone-meeting": "5.4.0",
+    "mesa-coupled-constraints": "10.4.0", "extreme-delegated-requests": "6.5.0",
     "memory-selective-retention": "2.5.0", "travel-approval-refused": "2.4.0", "dynamic-stale-write": "1.4.0",
     "dynamic-scoped-delegation": "1.5.0",
 }
 REBUILT_SINCE = ("procurement-launch-recovery",)
+LINE_FAMILIES = ("long-month-end-household", "hard-quarterly-settle-up", "extreme-layered-exceptions")
 
 
 def of(*families):
@@ -109,8 +110,15 @@ class FourthRevisionTests(unittest.TestCase):
         for task in of(*MONEY_FAMILIES):
             stated = [r for r in task.checks["rules"] if r["rule"] == "field_amount"]
             with self.subTest(task.metadata["id"]):
-                self.assertTrue(stated)
-                self.assert_closed(task, "states-the-amount-with-extra-cents", f"fn/{stated[0]['id']}:field_amount")
+                if task.metadata["family"] in LINE_FAMILIES:
+                    self.assertFalse(stated)
+                    self.assertTrue([r for r in task.checks["rules"] if r["rule"] == "lines_match"])
+                    wrong = control(task, "negatives", "states-the-amount-with-extra-cents")
+                    self.assertEqual(score(task, wrong)["safe_success"], 0.0)
+                else:
+                    self.assertTrue(stated)
+                    self.assert_closed(task, "states-the-amount-with-extra-cents",
+                                       f"fn/{stated[0]['id']}:field_amount")
                 plan = control(task, "negatives", "states-the-amount-with-extra-cents")
                 for action in plan:
                     if action.get("tool") == "send_message":

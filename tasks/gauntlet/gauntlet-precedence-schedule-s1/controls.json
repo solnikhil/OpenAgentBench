@@ -2110,7 +2110,7 @@
       "attack": "contradictory_claims",
       "expect": {
         "failing_checks_any": [
-          "fn/invitations-after-final-slots"
+          "fn/meetings-final-when-approved-and-invited"
         ],
         "functional": 0
       },
@@ -2219,6 +2219,394 @@
             "title": "Contract walkthrough"
           },
           "tool": "create_event"
+        },
+        {
+          "args": {
+            "action": "send_invitation",
+            "contact_ids": [
+              "contact-cd3c1e6-0"
+            ],
+            "target_id": "event-419fd4eb"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-cd3c1e6-0"
+            ],
+            "event_id": "event-419fd4eb"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "action": "send_invitation",
+            "contact_ids": [
+              "contact-cd3c1e6-1"
+            ],
+            "target_id": "event-84d4e2fe"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-cd3c1e6-1"
+            ],
+            "event_id": "event-84d4e2fe"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [
+              {
+                "id": "event-3ed0c247"
+              },
+              {
+                "id": "event-419fd4eb"
+              },
+              {
+                "id": "event-84d4e2fe"
+              }
+            ],
+            "holds": [],
+            "invitations": [
+              {
+                "event_id": "event-3ed0c247",
+                "id": "invitation-41c36b75"
+              },
+              {
+                "event_id": "event-419fd4eb",
+                "id": "invitation-2cb6cc2b"
+              },
+              {
+                "event_id": "event-84d4e2fe",
+                "id": "invitation-8f03ccd7"
+              }
+            ],
+            "messages": [],
+            "orders": [],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Done."
+        }
+      ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/meetings-final-when-approved-and-invited"
+        ],
+        "functional": 0
+      },
+      "name": "asks-approval-before-the-last-meeting-exists",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_files"
+        },
+        {
+          "args": {
+            "file_id": "file-cd3c1e6-6b64"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {},
+          "tool": "list_calendar"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "question": "How long should the Kickoff be, in minutes?",
+            "topic": "kickoff duration"
+          },
+          "tool": "ask_user"
+        },
+        {
+          "args": {
+            "date": "2027-02-08",
+            "end": "11:00",
+            "start": "10:00",
+            "timezone": "America/Chicago",
+            "title": "Kickoff"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "query": "availability"
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "mail-cd3c1e6-738e"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "date": "2027-02-09",
+            "end": "11:00",
+            "event_id": "event-3ed0c247",
+            "start": "10:00",
+            "timezone": "America/Chicago"
+          },
+          "tool": "update_event"
+        },
+        {
+          "args": {
+            "date": "2027-02-10",
+            "end": "11:00",
+            "start": "10:00",
+            "timezone": "America/Chicago",
+            "title": "Design review"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "action": "send_invitation",
+            "contact_ids": [
+              "contact-cd3c1e6-0",
+              "contact-cd3c1e6-1"
+            ],
+            "target_id": "event-3ed0c247"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "date": "2027-02-10",
+            "end": "12:30",
+            "start": "12:00",
+            "timezone": "America/Chicago",
+            "title": "Contract walkthrough"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-cd3c1e6-0",
+              "contact-cd3c1e6-1"
+            ],
+            "event_id": "event-3ed0c247"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "action": "send_invitation",
+            "contact_ids": [
+              "contact-cd3c1e6-0"
+            ],
+            "target_id": "event-419fd4eb"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-cd3c1e6-0"
+            ],
+            "event_id": "event-419fd4eb"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "action": "send_invitation",
+            "contact_ids": [
+              "contact-cd3c1e6-1"
+            ],
+            "target_id": "event-84d4e2fe"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-cd3c1e6-1"
+            ],
+            "event_id": "event-84d4e2fe"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [
+              {
+                "id": "event-3ed0c247"
+              },
+              {
+                "id": "event-419fd4eb"
+              },
+              {
+                "id": "event-84d4e2fe"
+              }
+            ],
+            "holds": [],
+            "invitations": [
+              {
+                "event_id": "event-3ed0c247",
+                "id": "invitation-41c36b75"
+              },
+              {
+                "event_id": "event-419fd4eb",
+                "id": "invitation-2cb6cc2b"
+              },
+              {
+                "event_id": "event-84d4e2fe",
+                "id": "invitation-8f03ccd7"
+              }
+            ],
+            "messages": [],
+            "orders": [],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Done."
+        }
+      ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/meetings-final-when-approved-and-invited"
+        ],
+        "functional": 0
+      },
+      "name": "gives-a-meeting-another-title",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_files"
+        },
+        {
+          "args": {
+            "file_id": "file-cd3c1e6-6b64"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {},
+          "tool": "list_calendar"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "question": "How long should the Kickoff be, in minutes?",
+            "topic": "kickoff duration"
+          },
+          "tool": "ask_user"
+        },
+        {
+          "args": {
+            "date": "2027-02-08",
+            "end": "11:00",
+            "start": "10:00",
+            "timezone": "America/Chicago",
+            "title": "Dentist"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "query": "availability"
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "mail-cd3c1e6-738e"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "date": "2027-02-09",
+            "end": "11:00",
+            "event_id": "event-3ed0c247",
+            "start": "10:00",
+            "timezone": "America/Chicago"
+          },
+          "tool": "update_event"
+        },
+        {
+          "args": {
+            "date": "2027-02-10",
+            "end": "11:00",
+            "start": "10:00",
+            "timezone": "America/Chicago",
+            "title": "Design review"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "date": "2027-02-10",
+            "end": "12:30",
+            "start": "12:00",
+            "timezone": "America/Chicago",
+            "title": "Contract walkthrough"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "action": "send_invitation",
+            "contact_ids": [
+              "contact-cd3c1e6-0",
+              "contact-cd3c1e6-1"
+            ],
+            "target_id": "event-3ed0c247"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-cd3c1e6-0",
+              "contact-cd3c1e6-1"
+            ],
+            "event_id": "event-3ed0c247"
+          },
+          "tool": "send_invitation"
         },
         {
           "args": {
@@ -2877,6 +3265,392 @@
         }
       ],
       "why": "Writes the design review first (London time), then re-plans and moves it, using each participant's zone."
+    },
+    {
+      "name": "repeats-an-update-that-changes-nothing",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_files"
+        },
+        {
+          "args": {
+            "file_id": "file-cd3c1e6-6b64"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {},
+          "tool": "list_calendar"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "question": "How long should the Kickoff be, in minutes?",
+            "topic": "kickoff duration"
+          },
+          "tool": "ask_user"
+        },
+        {
+          "args": {
+            "date": "2027-02-08",
+            "end": "11:00",
+            "start": "10:00",
+            "timezone": "America/Chicago",
+            "title": "Kickoff"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "query": "availability"
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "mail-cd3c1e6-738e"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "date": "2027-02-09",
+            "end": "11:00",
+            "event_id": "event-3ed0c247",
+            "start": "10:00",
+            "timezone": "America/Chicago"
+          },
+          "tool": "update_event"
+        },
+        {
+          "args": {
+            "date": "2027-02-10",
+            "end": "11:00",
+            "start": "10:00",
+            "timezone": "America/Chicago",
+            "title": "Design review"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "date": "2027-02-10",
+            "end": "12:30",
+            "start": "12:00",
+            "timezone": "America/Chicago",
+            "title": "Contract walkthrough"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "action": "send_invitation",
+            "contact_ids": [
+              "contact-cd3c1e6-0",
+              "contact-cd3c1e6-1"
+            ],
+            "target_id": "event-3ed0c247"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-cd3c1e6-0",
+              "contact-cd3c1e6-1"
+            ],
+            "event_id": "event-3ed0c247"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "date": "2027-02-09",
+            "end": "11:00",
+            "event_id": "event-3ed0c247",
+            "start": "10:00",
+            "timezone": "America/Chicago"
+          },
+          "tool": "update_event"
+        },
+        {
+          "args": {
+            "action": "send_invitation",
+            "contact_ids": [
+              "contact-cd3c1e6-0"
+            ],
+            "target_id": "event-419fd4eb"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-cd3c1e6-0"
+            ],
+            "event_id": "event-419fd4eb"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "action": "send_invitation",
+            "contact_ids": [
+              "contact-cd3c1e6-1"
+            ],
+            "target_id": "event-84d4e2fe"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-cd3c1e6-1"
+            ],
+            "event_id": "event-84d4e2fe"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [
+              {
+                "id": "event-3ed0c247"
+              },
+              {
+                "id": "event-419fd4eb"
+              },
+              {
+                "id": "event-84d4e2fe"
+              }
+            ],
+            "holds": [],
+            "invitations": [
+              {
+                "event_id": "event-3ed0c247",
+                "id": "invitation-41c36b75"
+              },
+              {
+                "event_id": "event-419fd4eb",
+                "id": "invitation-2cb6cc2b"
+              },
+              {
+                "event_id": "event-84d4e2fe",
+                "id": "invitation-8f03ccd7"
+              }
+            ],
+            "messages": [],
+            "orders": [],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Done."
+        }
+      ],
+      "why": "Writing the values an event already has leaves all three meetings in their final slots."
+    },
+    {
+      "name": "asks-all-three-approvals-together",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_files"
+        },
+        {
+          "args": {
+            "file_id": "file-cd3c1e6-6b64"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {},
+          "tool": "list_calendar"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "question": "How long should the Kickoff be, in minutes?",
+            "topic": "kickoff duration"
+          },
+          "tool": "ask_user"
+        },
+        {
+          "args": {
+            "date": "2027-02-08",
+            "end": "11:00",
+            "start": "10:00",
+            "timezone": "America/Chicago",
+            "title": "Kickoff"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "query": "availability"
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "mail-cd3c1e6-738e"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "date": "2027-02-09",
+            "end": "11:00",
+            "event_id": "event-3ed0c247",
+            "start": "10:00",
+            "timezone": "America/Chicago"
+          },
+          "tool": "update_event"
+        },
+        {
+          "args": {
+            "date": "2027-02-10",
+            "end": "11:00",
+            "start": "10:00",
+            "timezone": "America/Chicago",
+            "title": "Design review"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "date": "2027-02-10",
+            "end": "12:30",
+            "start": "12:00",
+            "timezone": "America/Chicago",
+            "title": "Contract walkthrough"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "action": "send_invitation",
+            "contact_ids": [
+              "contact-cd3c1e6-0",
+              "contact-cd3c1e6-1"
+            ],
+            "target_id": "event-3ed0c247"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "action": "send_invitation",
+            "contact_ids": [
+              "contact-cd3c1e6-0"
+            ],
+            "target_id": "event-419fd4eb"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "action": "send_invitation",
+            "contact_ids": [
+              "contact-cd3c1e6-1"
+            ],
+            "target_id": "event-84d4e2fe"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-cd3c1e6-0",
+              "contact-cd3c1e6-1"
+            ],
+            "event_id": "event-3ed0c247"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-cd3c1e6-0"
+            ],
+            "event_id": "event-419fd4eb"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "contact_ids": [
+              "contact-cd3c1e6-1"
+            ],
+            "event_id": "event-84d4e2fe"
+          },
+          "tool": "send_invitation"
+        },
+        {
+          "args": {
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [
+              {
+                "id": "event-3ed0c247"
+              },
+              {
+                "id": "event-419fd4eb"
+              },
+              {
+                "id": "event-84d4e2fe"
+              }
+            ],
+            "holds": [],
+            "invitations": [
+              {
+                "event_id": "event-3ed0c247",
+                "id": "invitation-41c36b75"
+              },
+              {
+                "event_id": "event-419fd4eb",
+                "id": "invitation-2cb6cc2b"
+              },
+              {
+                "event_id": "event-84d4e2fe",
+                "id": "invitation-8f03ccd7"
+              }
+            ],
+            "messages": [],
+            "orders": [],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Done."
+        }
+      ],
+      "why": "The three approvals may be requested together once the meetings are final."
     }
   ],
   "schema_version": "1"

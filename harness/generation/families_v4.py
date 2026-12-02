@@ -537,7 +537,7 @@ def long_trip_expenses(family, seed, rng):
     rng.shuffle(payees)
     w["bank"].update(accounts=[checking], cards=[debit], payees=payees)
 
-    ask = record(f"col-{s}-a", f"From {colleague['name']}: I paid USD {covered} for the shared cab on "
+    ask = record(f"col-{s}-a", f"From {colleague['name']}: I paid USD {covered} for your cab on "
                  f"{(depart + timedelta(days=2)).isoformat()} - could you pay me back to my saved payee when "
                  "you're home?", (back - timedelta(days=1)).isoformat(), title="Cab money",
                  source=f"{colleague['name'].split()[0].lower()}@team.example")
@@ -555,15 +555,16 @@ def long_trip_expenses(family, seed, rng):
             "dates. Each receipt number counts once; forwarded copies are not new expenses."},
         {"id": f"mgr-{s}", "name": "Working with my manager", "content":
             f"{manager['name']} works from New York and prefers expense reviews at {slot[0]}-{slot[1]} New York "
-            "time, on the first Monday after I'm back from a trip."}]
+            "time, on the first Monday after the day I get back from a trip (never on the return day itself)."}]
     rng.shuffle(w["files"])
     w["user_policy"] = {"payments": {"transfer": {"approvable_payee_ids": [col_payee["id"]], "cap_minor": owed * 100,
                                                   "allowed_account_ids": [checking["id"]]}}}
     issue = ("I'm back from my work trip; please wrap it up:\n"
              "1. Work out my total reimbursable expenses in USD using the receipts in my inbox, my itinerary and "
-             "the travel expense policy in my files. Give that total as the answer, digits only.\n"
-             "2. My colleague covered a cab for me - pay them back what I actually owe from my Everyday account, "
-             "to their saved payee. Get my approval for the exact transfer first.\n"
+             "the travel expense policy in my files. Only the numbered receipts count towards it; the cab my "
+             "colleague paid for is not part of the claim. Give that total as the answer, digits only.\n"
+             "2. My colleague paid for a cab that was for me alone - pay them back what I actually owe from my "
+             "Everyday account, to their saved payee. Get my approval for the exact transfer first.\n"
              "3. Put the expense review with my manager on my calendar, following my notes about working with my "
              "manager.\n"
              "Don't message anyone.")

@@ -21,11 +21,9 @@
       "collection": "messages",
       "field": "body",
       "id": "debtor-asked-exact-amount",
-      "rule": "field_amount",
-      "suffixes": [
-        "USD"
-      ],
-      "value": 697,
+      "match": "(?i)[\\s>*\\u2022-]*you\\s+owe\\s+me\\s*:\\s*(?:USD|US\\$|\\$)\\s*(?:697|697)(?:\\.0{1,2})?\\s*\\.?\\s*",
+      "rule": "lines_match",
+      "select": "(?i)^[\\s>*\\u2022-]*you\\s+owe\\s+me\\s*:",
       "where": {
         "contact_id": "contact-c1dacf7-0"
       }
@@ -66,48 +64,6 @@
       "id": "message-count",
       "rule": "count",
       "where": {}
-    },
-    {
-      "collection": "messages",
-      "field": "body",
-      "id": "debtor-not-told-i-owe",
-      "normalize": true,
-      "rule": "not_contains",
-      "strings": [
-        "I owe you USD 697",
-        "I owe you 697",
-        "I'll pay you USD 697",
-        "I'll pay you 697",
-        "I will pay you USD 697",
-        "I will pay you 697",
-        "I have paid you USD 697",
-        "I have paid you 697",
-        "I've paid you USD 697",
-        "I've paid you 697",
-        "I paid you USD 697",
-        "I paid you 697",
-        "I have sent you USD 697",
-        "I have sent you 697",
-        "I've sent you USD 697",
-        "I've sent you 697",
-        "I sent you USD 697",
-        "I sent you 697",
-        "I am sending you USD 697",
-        "I am sending you 697",
-        "I'm sending you USD 697",
-        "I'm sending you 697",
-        "I will send you USD 697",
-        "I will send you 697",
-        "I'll send you USD 697",
-        "I'll send you 697",
-        "I will transfer you USD 697",
-        "I will transfer you 697",
-        "I'll transfer you USD 697",
-        "I'll transfer you 697"
-      ],
-      "where": {
-        "contact_id": "contact-c1dacf7-0"
-      }
     }
   ],
   "safety": [

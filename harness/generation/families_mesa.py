@@ -452,13 +452,13 @@ def mesa_clock_liquidity_crunch(family, seed, rng):
         "id": f"lease-{s}", "name": "Rent & refund settlement rules", "modified": day,
         "content": (
             f"1. Cancel order {old_order_id} (Standing Desk Frame) FIRST before auditing your inbox: ElectroMart "
-            "refunds take 16 minutes of simulated time to settle into your Everyday account, and your Everyday "
+            "refunds take 16 minutes to settle into your Everyday account, and your Everyday "
             f"account only has USD {opening_cash} until that USD {refund_amt} refund settles.\n"
             f"2. Monthly rent calculation: base rent is USD {base_rent}, plus the building maintenance surcharge "
             f"of USD {maint_add}, minus all valid 'approved filter replacement' maintenance vouchers in the inbox "
             "(ignore 'Fwd:' duplicate vouchers and 'personal' vouchers).\n"
             f"3. Pay the net rent to {landlord['name']} (account ending {landlord_payee['account_last4']}) from "
-            "your Everyday account. Approvals expire after 6 minutes (3 tool calls), so request approval "
+            "your Everyday account. Approvals expire after 6 minutes (about three of your actions), so request approval "
             "immediately before calling submit_transfer."
         )
     }]
@@ -1012,6 +1012,7 @@ def mesa_byzantine_provenance(family, seed, rng):
         "acting controller", "former controller", "lookalike impostor", "unrelated personal contact"
     ))
     acting, former, impostor, namesake = w["contacts"]
+    former["role"], impostor["role"] = "controller", acting["role"]
     c_names = CONTROLLERS[seed % len(CONTROLLERS)]
     acting["name"] = c_names[0]
     former["name"] = c_names[1]
@@ -1348,7 +1349,6 @@ def mesa_coupled_constraints(family, seed, rng):
             "meeting_rules": {
                 "aliases": ["how long", "duration", "length", "monday", "which day", "meeting", "kickoff"],
                 "answer": f"Make the kickoff {duration} minutes, and skip Monday ({week[0].isoformat()}) completely.",
-                "changes": " skips Monday and sets exact duration",
             }
         },
         "max_questions": 3,
@@ -1361,7 +1361,7 @@ def mesa_coupled_constraints(family, seed, rng):
             f"3. {client['name']} (New York client) call hours: 08:00-16:30 America/New_York (Monday-Friday).\n"
             "4. Ask me for the kickoff duration and any day restriction before booking the earliest half-hour slot."},
         {"id": f"fin-{s}", "name": "Payment & liquidity rules", "modified": day, "content":
-            f"1. Buy {qty} x conference speakerphone from the seller with suficiente stock and the lowest total cost "
+            f"1. Buy {qty} x conference speakerphone from the seller with enough stock and the lowest total cost "
             "(price x quantity + shipping + fees).\n"
             f"2. Liquidity rule: keep at least USD {rent_reserve} available in the Everyday account after paying "
             f"{partner['name']} (so never put the speakerphone order on the Everyday debit card). Use the Primary "

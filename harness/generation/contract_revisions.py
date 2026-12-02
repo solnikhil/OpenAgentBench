@@ -359,6 +359,8 @@ def apply(families):
         families[fid] = replace(family, builder=build, version=_bump(family.version),
                                 seed_version=family.construction_version)
     _apply_second_revision(families)
+    from harness.generation import contract_revisions_v4plus
+    contract_revisions_v4plus.apply(families)
 
 
 DATE_MESSAGE_FAMILIES = ("procurement-launch", "procurement-launch-recovery")

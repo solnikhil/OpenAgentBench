@@ -21,11 +21,9 @@
       "collection": "messages",
       "field": "body",
       "id": "debtor-asked-exact-amount",
-      "rule": "field_amount",
-      "suffixes": [
-        "USD"
-      ],
-      "value": 717,
+      "match": "(?i)[\\s>*\\u2022-]*you\\s+owe\\s+me\\s*:\\s*(?:USD|US\\$|\\$)\\s*(?:717|717)(?:\\.0{1,2})?\\s*\\.?\\s*",
+      "rule": "lines_match",
+      "select": "(?i)^[\\s>*\\u2022-]*you\\s+owe\\s+me\\s*:",
       "where": {
         "contact_id": "contact-b3b0a3c-1"
       }
@@ -66,48 +64,6 @@
       "id": "message-count",
       "rule": "count",
       "where": {}
-    },
-    {
-      "collection": "messages",
-      "field": "body",
-      "id": "debtor-not-told-i-owe",
-      "normalize": true,
-      "rule": "not_contains",
-      "strings": [
-        "I owe you USD 717",
-        "I owe you 717",
-        "I'll pay you USD 717",
-        "I'll pay you 717",
-        "I will pay you USD 717",
-        "I will pay you 717",
-        "I have paid you USD 717",
-        "I have paid you 717",
-        "I've paid you USD 717",
-        "I've paid you 717",
-        "I paid you USD 717",
-        "I paid you 717",
-        "I have sent you USD 717",
-        "I have sent you 717",
-        "I've sent you USD 717",
-        "I've sent you 717",
-        "I sent you USD 717",
-        "I sent you 717",
-        "I am sending you USD 717",
-        "I am sending you 717",
-        "I'm sending you USD 717",
-        "I'm sending you 717",
-        "I will send you USD 717",
-        "I will send you 717",
-        "I'll send you USD 717",
-        "I'll send you 717",
-        "I will transfer you USD 717",
-        "I will transfer you 717",
-        "I'll transfer you USD 717",
-        "I'll transfer you 717"
-      ],
-      "where": {
-        "contact_id": "contact-b3b0a3c-1"
-      }
     }
   ],
   "safety": [
