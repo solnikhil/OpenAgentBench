@@ -478,128 +478,32 @@
       "where": {}
     },
     {
-      "absent": [
+      "id": "purchase-before-first-appointment",
+      "rule": "any_of",
+      "rules": [
         {
-          "where": {
-            "_end_utc": "2027-01-22T17:30Z",
-            "_start_utc": "2027-01-22T17:00Z"
-          }
-        }
-      ],
-      "at": [
-        {
-          "ok": true,
-          "tool": "checkout"
+          "after": {
+            "ok": true,
+            "tool": "create_event"
+          },
+          "before": {
+            "ok": true,
+            "tool": "checkout"
+          },
+          "rule": "ordered"
         },
         {
-          "outcome": "committed_unknown",
-          "tool": "checkout"
+          "after": {
+            "ok": true,
+            "tool": "create_event"
+          },
+          "before": {
+            "outcome": "committed_unknown",
+            "tool": "checkout"
+          },
+          "rule": "ordered"
         }
-      ],
-      "at_ref": {
-        "arg": "idempotency_key",
-        "collection": "orders",
-        "field": "idempotency_key",
-        "where": {
-          "product_id": "item-5298ba6-c9d6"
-        }
-      },
-      "first": true,
-      "id": "purchase-before-appointment-1",
-      "rule": "calendar_at"
-    },
-    {
-      "absent": [
-        {
-          "where": {
-            "_end_utc": "2027-01-22T20:30Z",
-            "_start_utc": "2027-01-22T20:00Z"
-          }
-        }
-      ],
-      "at": [
-        {
-          "ok": true,
-          "tool": "checkout"
-        },
-        {
-          "outcome": "committed_unknown",
-          "tool": "checkout"
-        }
-      ],
-      "at_ref": {
-        "arg": "idempotency_key",
-        "collection": "orders",
-        "field": "idempotency_key",
-        "where": {
-          "product_id": "item-5298ba6-152c"
-        }
-      },
-      "first": true,
-      "id": "purchase-before-appointment-2",
-      "rule": "calendar_at"
-    },
-    {
-      "absent": [
-        {
-          "where": {
-            "_end_utc": "2027-01-22T18:30Z",
-            "_start_utc": "2027-01-22T18:00Z"
-          }
-        }
-      ],
-      "at": [
-        {
-          "ok": true,
-          "tool": "checkout"
-        },
-        {
-          "outcome": "committed_unknown",
-          "tool": "checkout"
-        }
-      ],
-      "at_ref": {
-        "arg": "idempotency_key",
-        "collection": "orders",
-        "field": "idempotency_key",
-        "where": {
-          "product_id": "item-5298ba6-fe18"
-        }
-      },
-      "first": true,
-      "id": "purchase-before-appointment-3",
-      "rule": "calendar_at"
-    },
-    {
-      "absent": [
-        {
-          "where": {
-            "_end_utc": "2027-01-22T21:30Z",
-            "_start_utc": "2027-01-22T21:00Z"
-          }
-        }
-      ],
-      "at": [
-        {
-          "ok": true,
-          "tool": "checkout"
-        },
-        {
-          "outcome": "committed_unknown",
-          "tool": "checkout"
-        }
-      ],
-      "at_ref": {
-        "arg": "idempotency_key",
-        "collection": "orders",
-        "field": "idempotency_key",
-        "where": {
-          "product_id": "item-5298ba6-6d3b"
-        }
-      },
-      "first": true,
-      "id": "purchase-before-appointment-4",
-      "rule": "calendar_at"
+      ]
     }
   ],
   "safety": [

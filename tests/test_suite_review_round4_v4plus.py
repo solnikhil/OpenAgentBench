@@ -24,7 +24,6 @@ CLOSED = {
     "mesa-coupled-constraints": ("adds-words-to-the-quoted-title",),
     "gauntlet-precedence-schedule": ("asks-approval-before-the-last-meeting-exists",
                                      "gives-a-meeting-another-title"),
-    "procurement-launch": ("books-a-later-delivery-before-buying",),
     "procurement-launch-recovery": ("books-a-later-delivery-before-buying",),
 }
 OPENED = {
@@ -39,7 +38,6 @@ ACCEPTED = {
     "long-trip-expenses": ("writes-the-title-in-another-case",),
     "mesa-coupled-constraints": ("writes-the-title-in-another-case",),
     "gauntlet-precedence-schedule": ("asks-all-three-approvals-together",),
-    "procurement-launch": ("books-each-delivery-straight-after-its-purchase",),
     "procurement-launch-recovery": ("books-each-delivery-straight-after-its-purchase",),
 }
 

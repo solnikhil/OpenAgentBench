@@ -19,9 +19,10 @@ ids and amounts). Free-text claims are no longer graded with phrase lists:
 3. Quoted titles. ``long-offsite-planning``, ``long-trip-expenses``,
    ``mesa-coupled-constraints`` and ``gauntlet-precedence-schedule`` quote the
    title in the request and compare it by case and spacing only.
-4. Order with a consequence, for every instance. ``procurement-launch`` and
-   ``procurement-launch-recovery`` require, per category, that no event is in
-   the category's delivery slot when its purchase is made.
+4. Order with a consequence, for every instance. ``procurement-launch-recovery``
+   requires, per category, that no event is in the category's delivery slot
+   when its purchase is made. ``procurement-launch`` is not revised: the human
+   calibration pilot pins its current version.
    ``gauntlet-precedence-schedule`` requires all three meetings, by title and
    time, at every approval request for an invitation and every invitation; a
    repeated update that changes nothing is not a change (``calendar_at``).
@@ -446,7 +447,6 @@ SEVENTH_V4PLUS = {
     "gauntlet-procurement-reopt": (),
     "gauntlet-treasury-dual-control": (),
     "gauntlet-precedence-schedule": (_settled_meetings,),
-    "procurement-launch": (_purchase_then_appointment,),
     "procurement-launch-recovery": (_purchase_then_appointment,),
     "dynamic-paged-search": (_paging_is_information,),
 }

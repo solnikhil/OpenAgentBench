@@ -11,6 +11,7 @@ from harness.generation.families import FAMILIES
 from harness.generation.families_v2 import ORACLES
 from harness.sandbox.timezones import to_utc
 from harness.suite_names import PUBLIC_NAMES
+from harness.generation.contract_revisions_v4plus import SEVENTH_V4PLUS
 from harness.tasks import suite_tasks
 
 TASKS = {t.metadata["id"]: t for t in suite_tasks("v11")}
@@ -501,9 +502,13 @@ class AllOfRuleTests(unittest.TestCase):
                 yield rule["rule"]
                 yield from kinds(rule.get("rules", []))
         for suite in PUBLIC_NAMES:
-            used = {k for t in suite_tasks(suite) for k in kinds(t.checks["rules"] + t.checks["safety"])}
+            using = {t.metadata["family"] for t in suite_tasks(suite)
+                     if {"all_of", "lines_match"} & set(kinds(t.checks["rules"] + t.checks["safety"]))}
             with self.subTest(suite):
-                self.assertEqual(bool(used & {"all_of", "lines_match"}), suite == "v11")
+                if suite == "v11":
+                    self.assertTrue(using)
+                else:
+                    self.assertLessEqual(using, set(SEVENTH_V4PLUS))
 
 
 if __name__ == "__main__":

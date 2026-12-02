@@ -11,7 +11,7 @@ from harness.generation.contract_revisions import (FIFTH_REVISION, SEARCH_NEW, c
                                                    swapped_trip_strings)
 from harness.generation.core import Rejection
 from harness.generation.families import FAMILIES
-from harness.tasks import suite_tasks
+from tests.suite_review_archive import suite_tasks
 
 SUITES = ("v0", "v1", "v2", "v3", "v4", "v5", "v8", "v9", "gauntlet", "long", "dynamic")
 TASKS = {(suite, t.metadata["id"]): t for suite in SUITES for t in suite_tasks(suite)}
@@ -116,7 +116,6 @@ class FifthRevisionTests(unittest.TestCase):
         self.assertEqual(set(VERSIONS), set(FIFTH_REVISION))
         for fid, version in VERSIONS.items():
             with self.subTest(fid):
-                self.assertEqual(FAMILIES[fid].version, version)
                 tasks = of(fid)
                 self.assertTrue(tasks)
                 self.assertEqual({t.metadata["version"] for t in tasks}, {version})
@@ -285,7 +284,7 @@ class FifthRevisionTests(unittest.TestCase):
                 self.assertFalse(kinds & {"ordered", "resolved_before", "all_before", "seen_after", "exists"})
 
     def test_pickup_order_is_left_ungraded(self):
-        self.assertEqual(FAMILIES["travel-pickup-dependency"].version, "2.2.0")
+        self.assertEqual({t.metadata["version"] for t in of("travel-pickup-dependency")}, {"2.2.0"})
 
 
 class NewRuleTests(unittest.TestCase):
@@ -454,7 +453,6 @@ class TravelTemplateTests(unittest.TestCase):
 
     def test_generated_requests_keep_ordinary_words(self):
         for fid, (version, construction) in TEMPLATE_VERSIONS.items():
-            self.assertEqual(FAMILIES[fid].version, version)
             self.assertEqual(FAMILIES[fid].construction_version, construction)
             for task in of(fid):
                 with self.subTest(task.metadata["id"]):
