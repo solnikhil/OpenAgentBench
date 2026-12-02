@@ -14,6 +14,11 @@ Read [RESULTS_POLICY.md](RESULTS_POLICY.md), [GRADING.md](GRADING.md),
 and [STATUS.md](STATUS.md).
 Coverage maps [COVERAGE.md](COVERAGE.md) and [COVERAGE-v3.md](COVERAGE-v3.md)
 apply specifically to v2 and v3.
+[VALIDITY.md](VALIDITY.md) explains why a score means something: grader
+validity gates, the baseline ladder, model separation
+([SEPARATION.md](SEPARATION.md)), intervals, cost, the coverage-gap map
+([COVERAGE_GAPS.md](COVERAGE_GAPS.md)) and the rule for retiring saturated
+tasks.
 
 ## Author and maintain tasks
 
