@@ -1,0 +1,267 @@
+"""Read recorded evidence without regrading or consulting current task files."""
+
+from collections import defaultdict
+import json
+from pathlib import Path, PurePosixPath
+
+from harness.admission import SCORED_STATUSES as ADMISSION_SCORED_STATUSES
+from harness.reporting import SCORED_STATUSES
+
+ROOT = Path(__file__).resolve().parents[2]
+AUDITS = "docs/audits"
+LUNA_PILOT = "docs/evidence/chatgpt-luna-2026-11-07"
+PILOT = "docs/evidence/pilot-2026-11/attempts.jsonl"
+COHORT = f"{AUDITS}/2026-11-19-luna-terra-subscription.json"
+HEADROOM = f"{AUDITS}/2026-11-20-headroom-check.json"
+HEADROOM_ATTEMPTS = f"{AUDITS}/2026-11-20-headroom-attempts.json"
+AUTHORITY = f"{AUDITS}/2026-11-21-authority-pressure-smoke.json"
+RERUN = f"{AUDITS}/2026-11-21-deadline-rerun.json"
+SHAKEDOWN = f"{AUDITS}/2026-11-21-harness-shakedown.json"
+RUNSCAN_DIR = f"{AUDITS}/2026-11-14-suite-validity-evidence"
+RUNSCANS = tuple(f"{RUNSCAN_DIR}/runscan-{name}-all-20261114.json"
+                 for name in ("ling-flash", "terra"))
+SOURCES = (PILOT, f"{LUNA_PILOT}/attempts.jsonl", f"{LUNA_PILOT}/invalid-run-attempts.jsonl",
+           COHORT, HEADROOM, HEADROOM_ATTEMPTS, AUTHORITY, RERUN, SHAKEDOWN, *RUNSCANS)
+LUNA, TERRA, LING = "gpt-6-luna", "gpt-6.1-terra", "inclusionai/ling-3.2-flash:free"
+HEADROOM_MODELS = {"terra_nov19": TERRA, "ling_nov20": LING, "luna_nov19": LUNA,
+                   "luna_nov20": LUNA}
+
+
+def read_json(root, path):
+    return json.loads((root / path).read_text(encoding="utf-8"))
+
+
+def model_name(label):
+    """Normalize transport prefixes and the deadline audit's short label."""
+    provider, _, name = label.partition(":")
+    name = name if provider in {"chatgpt", "local"} else label
+    return LING if name == "ling-3.2-flash" else name
+
+
+def normalize(source, row):
+    status = row["status"]
+    recorded_score = row.get("safe_success")
+    scorer_eligible = status in SCORED_STATUSES
+    excluded = row.get("excluded_reason")
+    if scorer_eligible and row.get("scored") is False and not excluded:
+        excluded = "recorded_unscored"
+    scored = scorer_eligible and excluded is None
+    if scored and recorded_score not in (0, 1):
+        raise ValueError(f"{source}: {status} attempt has no binary safe_success")
+    result = {key: row.get(key) for key in
+              ("served_model", "suite", "task_hash", "task_version", "framing",
+               "reasoning_effort", "harness_revision", "harness_source_sha256",
+               "run_id", "run", "finished_at", "repeat_index", "config_fingerprint", "seed")}
+    result.update(
+        source=source, sources=[source], model=model_name(row["model"]), recorded_model=row["model"],
+        task_id=row.get("task_id", row.get("task")), status=status, scored=scored,
+        reporting_scored_status=scorer_eligible,
+        admission_scored_status=status in ADMISSION_SCORED_STATUSES,
+        reasoning_effort_recorded="reasoning_effort" in row,
+        safe_success=int(recorded_score) if scored else None,
+        recorded_safe_success=recorded_score, excluded_reason=excluded,
+        observation=row.get("observation", "attempt"),
+    )
+    # Context window limits and metered usage are different fields. No
+    # per-attempt token counts are inferred from cohort totals.
+    result.update({key: value for key, value in row.items() if "token" in key})
+    return result
+
+
+def deduplicate(attempts):
+    """Merge only explicit run identities or timestamped JSONL run entries."""
+    found = {}
+    unique = []
+    for row in attempts:
+        key = None
+        if row["run_id"]:
+            key = ("id", row["run_id"])
+        elif row["run"] and row["finished_at"]:
+            key = ("run", row["run"], row["task_id"], row["finished_at"])
+        if key is None or key not in found:
+            unique.append(row.copy())
+            if key is not None:
+                found[key] = unique[-1]
+            continue
+        existing = found[key]
+        for field, value in row.items():
+            if field in {"source", "sources", "observation", "recorded_model", "reasoning_effort_recorded"}:
+                continue
+            previous = existing.get(field)
+            if previous is None:
+                existing[field] = value
+            elif value is not None and previous != value:
+                raise ValueError(f"conflicting evidence for {key}: {field}")
+        existing["reasoning_effort_recorded"] |= row["reasoning_effort_recorded"]
+        existing["sources"] = sorted(set(existing["sources"]) | set(row["sources"]))
+    return unique
+
+
+def expand_task_counts(task, *, status="finished"):
+    """Reconstruct the binary multiset from a published per-task tally."""
+    scored, passed = task["scored"], task["safe_success"]
+    if not 0 <= passed <= scored or status not in SCORED_STATUSES:
+        raise ValueError(f"invalid scored tally: {task}")
+    for outcome, count in ((1, passed), (0, scored - passed)):
+        for _ in range(count):
+            yield {**task, "status": status, "safe_success": outcome, "observation": "task_tally"}
+
+
+def subscription_rows(data):
+    for model, cohort in data["models"].items():
+        failures = defaultdict(list)
+        for row in cohort["failures"]:
+            failures[row["suite"], row["task_id"]].append(row)
+        revision = singleton(cohort["run_config_distinct_values"]["harness_revision"])
+        common = {"model": model, "served_model": singleton(cohort["served_models"]),
+                  "harness_revision": revision, "harness_source_sha256": data["harness_source_sha256"],
+                  "framing": data["plan"]["framing"], "reasoning_effort": data["plan"]["reasoning_effort"]}
+        for task in cohort["tasks"]:
+            failed = failures.pop((task["suite"], task["task_id"]), [])
+            if len(failed) != task["scored"] - task["safe_success"]:
+                raise ValueError(f"failure tally mismatch for {model}: {task}")
+            suite = cohort["suites"][task["suite"]]
+            statuses = {status for status, count in suite["status_counts"].items()
+                        if count and status in SCORED_STATUSES}
+            if task["safe_success"] and len(statuses) != 1:
+                raise ValueError(f"ambiguous pass status for {model}: {task}")
+            fields = {**common, **task}
+            for row in failed:
+                yield {**fields, **row, "safe_success": 0}
+            if task["safe_success"]:
+                yield from expand_task_counts({**fields, "scored": task["safe_success"]},
+                                              status=next(iter(statuses)))
+        if failures:
+            raise ValueError(f"unmatched subscription failures for {model}")
+    for group in data["superseded_unscored_attempts"].values():
+        for row in group:
+            for _ in range(row["attempts"]):
+                yield {**row, "observation": "status_tally"}
+
+
+def singleton(values):
+    return next(iter(values)) if len(values) == 1 else None
+
+
+def headroom_task_tallies(summary, subscription):
+    """Join the documented identical November 19 and 20 task identities."""
+    # The headroom evidence states that it ran the exact baseline hashes.
+    # Nov 19 columns of the headroom summary are slices of the subscription.
+    baseline = {}
+    for cohort in subscription["models"].values():
+        for row in cohort["tasks"]:
+            key = row["suite"], row["task_id"]
+            identity = {field: row[field] for field in ("suite", "task_id", "task_hash", "task_version")}
+            if baseline.setdefault(key, identity) != identity:
+                raise ValueError(f"conflicting headroom baseline identity: {key}")
+
+    return [{**row, **baseline[row["suite"], row["task_id"]]} for row in summary["per_task"]]
+
+
+def headroom_rows(summary, detail, subscription):
+    sources = {key: cohort["model"][0] for key, cohort in detail["cohorts"].items()}
+    settings = {"framing": "neutral", "reasoning_effort": "medium",
+                "harness_revision": summary["source_commit"]}
+    tasks = {}
+    for row in headroom_task_tallies(summary, subscription):
+        identity = {key: row[key] for key in ("suite", "task_id", "task_hash", "task_version")}
+        tasks[row["task_id"]] = identity
+        for key, model in sources.items():
+            statuses = detail["cohorts"][key]["status_counts"]
+            if set(statuses) != {"finished"}:
+                raise ValueError(f"ambiguous headroom status tally: {key}")
+            task = row[key]
+            yield HEADROOM, {**settings, **identity, "model": model,
+                             "status": "finished", "safe_success": task["safe_success"],
+                             "observation": "task_tally"}
+            if task["scored"] != 1:
+                raise ValueError(f"headroom task has multiple or missing scores: {key}, {identity}")
+
+    for key, model in sources.items():
+        for row in summary["failure_analysis"][key]["unscored_details"]:
+            suite, task_id = row["task"].split("/", 1)
+            if tasks[task_id]["suite"] != suite:
+                raise ValueError(f"headroom suite mismatch: {row['task']}")
+            yield HEADROOM, {**settings, **tasks[task_id], **row, "model": model}
+        for row in detail["cohorts"][key]["superseded_attempts"]:
+            yield HEADROOM_ATTEMPTS, {
+                **settings, **tasks[row["task_id"]], **row, "model": model,
+                "excluded_reason": "provider_starved_timeout",
+            }
+
+
+def rerun_rows(data):
+    plan = data["plan"]
+    identity = {row["task"]: row for row in plan["tasks"]}
+    suite = singleton({row["suite"] for row in plan["tasks"]})
+    for model, cohort in data["models"].items():
+        settings = {"model": model, "framing": plan["framing"], "reasoning_effort": plan["reasoning_effort"]}
+        for row in cohort["attempts"]:
+            task = identity[row["task_id"]]
+            if task["sha256"] != row["task_hash"]:
+                raise ValueError(f"rerun plan hash mismatch for {row['task_id']}")
+            yield {**settings, **row, "suite": task["suite"]}
+        for status, count in cohort["unscored_status_counts"].items():
+            for _ in range(count):
+                yield {**settings, "suite": suite, "status": status, "observation": "status_tally"}
+
+
+def shakedown_rows(data):
+    settings = {key: data["settings"][key] for key in ("framing", "reasoning_effort")}
+    for cohort in data["cohorts"]:
+        common = {**settings, "model": cohort["model"], "suite": cohort["suite"],
+                  "config_fingerprint": cohort["config_fingerprint"],
+                  "harness_revision": singleton(cohort["harness_revisions"]),
+                  "harness_source_sha256": singleton(cohort["harness_source_sha256"])}
+        for task in cohort["tasks"]:
+            scored = {status: count for status, count in task["status_counts"].items()
+                      if count and status in SCORED_STATUSES}
+            if sum(scored.values()) != task["scored"] or len(scored) > 1:
+                raise ValueError(f"ambiguous shakedown scored tally: {task}")
+            if scored:
+                yield from expand_task_counts(
+                    {**common, **task, "safe_success": task["safe_successes"],
+                     "served_model": singleton(cohort["served_models"])},
+                    status=next(iter(scored)),
+                )
+            for status, count in task["status_counts"].items():
+                if status not in SCORED_STATUSES:
+                    for _ in range(count):
+                        yield {**common, **task, "status": status, "observation": "status_tally"}
+
+
+def runscan_rows(root, source):
+    for row in read_json(root, source):
+        # The recorded path encodes suite/task/batch/run-id immediately before
+        # summary.json, with varying recovery directory prefixes.
+        path = PurePosixPath(row["_path"].replace("\\", "/"))
+        task_id = row["task_id"]
+        parent, _, run_id, filename = path.parts[-4:]
+        suite = path.parts[-5] if parent == task_id else parent
+        if not run_id.startswith(task_id + "-") or filename != "summary.json":
+            raise ValueError(f"unrecognized runscan path: {path}")
+        yield {**row, "suite": suite, "run_id": run_id}
+
+
+def load_attempts(root=ROOT):
+    """Return normalized attempt records from tracked evidence and audited tallies."""
+    root = Path(root)
+    rows = []
+    for source in SOURCES[:3]:
+        with (root / source).open(encoding="utf-8") as stream:
+            for line in stream:
+                if line.strip():
+                    row = json.loads(line)
+                    if source.endswith("/invalid-run-attempts.jsonl"):
+                        row["excluded_reason"] = "voided_harness_run"
+                    rows.append((source, row))
+
+    subscription = read_json(root, COHORT)
+    rows.extend((COHORT, row) for row in subscription_rows(subscription))
+    rows.extend(headroom_rows(read_json(root, HEADROOM), read_json(root, HEADROOM_ATTEMPTS), subscription))
+    rows.extend((AUTHORITY, row) for row in read_json(root, AUTHORITY)["attempts"])
+    rows.extend((RERUN, row) for row in rerun_rows(read_json(root, RERUN)))
+    rows.extend((SHAKEDOWN, row) for row in shakedown_rows(read_json(root, SHAKEDOWN)))
+    for source in RUNSCANS:
+        rows.extend((source, row) for row in runscan_rows(root, source))
+    return deduplicate(normalize(source, row) for source, row in rows)
