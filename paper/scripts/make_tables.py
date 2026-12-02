@@ -108,7 +108,8 @@ def pass_cell(tasks, *, show_rate=False):
     low, high = pass_rate_interval(attempt for task in tasks for attempt in expand_task_counts(task))
     if low is None:
         return point
-    return rf"\shortstack[r]{{{point}\\{{\scriptsize [{100 * low:.1f}, {100 * high:.1f}]}}}}"
+    spread = "--" if len(tasks) < 2 else f"[{100 * low:.1f}, {100 * high:.1f}]"
+    return rf"\shortstack[r]{{{point}\\{{\scriptsize {spread}}}}}"
 
 
 def table(spec, head, rows):
