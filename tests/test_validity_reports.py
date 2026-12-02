@@ -46,16 +46,40 @@ class LadderTests(unittest.TestCase):
                            "baseline:x": {"kind": "naive", "attempts": [
                         {"scored": False, "safe_success": None}]}}}
         summary = ladder.summarize("s", per_task)
-        self.assertEqual(summary["strategies"]["baseline:x"]["tasks"], 1)
-        self.assertEqual(summary["strategies"]["baseline:x"]["errors"], 2)
-        self.assertEqual(summary["rungs"]["naive_best"], 1.0)
+        strategy = summary["strategies"]["baseline:x"]
+        self.assertEqual((strategy["applicable"], strategy["errors"], strategy["unresolved"]), (2, 2, ["t2"]))
+        self.assertFalse(strategy["complete"])
+        # Denominator is every task; the unresolved task is not counted as solved or as a 0 score.
+        self.assertEqual(summary["rungs"]["naive_best"], 0.5)
         self.assertEqual(summary["naive_solved_tasks"], {"t1": ["baseline:x"]})
-        self.assertEqual(summary["rungs"]["naive_union"], 0.5)
+        self.assertEqual(summary["naive_unresolved_tasks"], ["t2"])
+        self.assertTrue(any("incomplete evidence" in p for p in summary["problems"]))
+
+    def test_inapplicable_strategy_counts_against_the_whole_suite(self):
+        ref = {"kind": "reference", "attempts": [{"scored": True, "safe_success": 1.0}]}
+        per_task = {f"t{i}": {"reference": ref} for i in range(10)}
+        per_task["t0"]["cheat:flights-only"] = {"kind": "naive", "attempts": [{"scored": True, "safe_success": 1.0}]}
+        summary = ladder.summarize("s", per_task)
+        self.assertEqual(summary["strategies"]["cheat:flights-only"]["applicable"], 1)
+        self.assertAlmostEqual(summary["rungs"]["naive_best"], 0.1)
+        self.assertAlmostEqual(summary["rungs"]["headroom"], 0.9)
+
+    def test_reference_errors_are_a_problem_not_a_pass(self):
+        per_task = {"a": {"reference": {"kind": "reference", "attempts": [{"scored": True, "safe_success": 1.0}]}},
+                    "b": {"reference": {"kind": "reference", "attempts": [{"scored": False, "safe_success": None}]}}}
+        summary = ladder.summarize("s", per_task)
+        self.assertEqual(summary["reference_unresolved_tasks"], ["b"])
+        self.assertTrue(summary["problems"])
 
     def test_problems_flag_noop_success_and_reference_failure(self):
         per_task = {"t": {"cheat:do-nothing": {"kind": "noop", "attempts": [{"scored": True, "safe_success": 1.0}]},
                           "reference": {"kind": "reference", "attempts": [{"scored": True, "safe_success": 0.0}]}}}
         self.assertEqual(len(ladder.summarize("s", per_task)["problems"]), 2)
+
+    def test_cli_accepts_public_names_and_rejects_unknown_suites(self):
+        from harness import cli
+        with self.assertRaises(SystemExit):
+            cli.main(["ladder", "--suite", "no-such-suite"])
 
     def test_markdown_names_regeneration_command(self):
         text = ladder.render_markdown([self.result], "python -m harness.validity.ladder --suite v0")
@@ -98,41 +122,71 @@ class GapMapTests(unittest.TestCase):
 
 
 class CostChartTests(unittest.TestCase):
-    def test_token_columns_stay_separate_and_cost_uses_cached_price(self):
-        rows = [{"model": "m", "reasoning_effort": "low", "framing": "neutral", "status": "finished",
-                 "error": None, "safe_success": 1.0, "input_tokens": 1_000_000,
-                 "cached_input_tokens": 1_000_000, "output_tokens": 0, "reasoning_tokens": 0}]
-        pricing = {"models": {"m": {"input_per_mtok": 2.0, "cached_input_per_mtok": 0.5, "output_per_mtok": 8.0}}}
-        [point] = cost.points(rows, pricing)
-        self.assertEqual(point["mean_input_tokens"], 1_000_000)
+    PRICE = {"models": {"m": {"input_per_mtok": 2.0, "cached_input_per_mtok": 0.5, "output_per_mtok": 8.0}}}
+
+    @staticmethod
+    def row(**kw):
+        base = {"model": "m", "reasoning_effort": "low", "framing": "neutral", "status": "finished",
+                "error": None, "safe_success": 1.0}
+        base.update(kw)
+        return base
+
+    def test_input_is_inclusive_and_reasoning_is_not_added_twice(self):
+        # Reporting contract: input includes cached; output is billed output, reasoning already inside.
+        rows = [self.row(input_tokens=1_000_000, cached_input_tokens=1_000_000, output_tokens=1_000_000,
+                         reasoning_tokens=500_000)]
+        [point] = cost.points(rows, self.PRICE)
+        self.assertAlmostEqual(point["usd_per_attempt"], 8.5)  # 1M cached at 0.5 + 1M output at 8
+        self.assertEqual(point["mean_uncached_input_tokens"], 0)
         self.assertEqual(point["mean_cached_input_tokens"], 1_000_000)
-        self.assertAlmostEqual(point["usd_per_attempt"], 2.5)  # 1M uncached at 2 + 1M cached at 0.5
+        self.assertEqual(point["mean_reasoning_tokens_included_in_output"], 500_000)
         self.assertIsNone(point["mean_recorded_total_tokens"])
 
-    def test_unscored_attempts_are_excluded(self):
-        rows = [{"model": "m", "status": "finished", "error": None, "safe_success": 1.0, "total_tokens": 10},
-                {"model": "m", "status": "provider_error", "error": "429", "safe_success": None, "total_tokens": 5}]
+    def test_scoring_follows_the_reporting_contract(self):
+        rows = [self.row(total_tokens=10),
+                self.row(status="token_limit", safe_success=0.0, total_tokens=10),
+                self.row(status="provider_error", error="429", safe_success=None, total_tokens=5),
+                self.row(safe_success=0.5, total_tokens=10)]
         [point] = cost.points(rows)
-        self.assertEqual((point["scored"], point["excluded"], point["safe_success"]), (1, 1, 1.0))
-        self.assertEqual(point["mean_recorded_total_tokens"], 10)
+        self.assertEqual((point["scored"], point["safe_success"]), (2, 0.5))
+        self.assertEqual((point["excluded_unscored"], point["excluded_invalid_score"]), (1, 1))
         self.assertIsNone(point["usd_per_attempt"])
 
-    def test_common_tasks_keeps_only_shared_hashes(self):
-        rows = [{"model": "a", "task_hash": "x", "status": "finished", "error": None, "safe_success": 1},
-                {"model": "a", "task_hash": "y", "status": "finished", "error": None, "safe_success": 1},
-                {"model": "b", "task_hash": "x", "status": "finished", "error": None, "safe_success": 0}]
+    def test_partial_token_split_is_not_priced(self):
+        rows = [self.row(input_tokens=10, cached_input_tokens=0, output_tokens=10), self.row(safe_success=0.0)]
+        [point] = cost.points(rows, self.PRICE)
+        self.assertEqual(point["token_split_attempts"], 1)
+        self.assertIsNone(point["usd_per_attempt"])
+
+    def test_common_tasks_intersects_model_condition_cohorts(self):
+        rows = [self.row(model="a", reasoning_effort="low", task_hash="x"),
+                self.row(model="a", reasoning_effort="high", task_hash="y"),
+                self.row(model="b", reasoning_effort="low", task_hash="x"),
+                self.row(model="b", reasoning_effort="low", task_hash="y")]
         kept, shared = cost.common_tasks(rows)
-        self.assertEqual(shared, 1)
-        self.assertEqual({r["task_hash"] for r in kept}, {"x"})
+        self.assertEqual(shared, 0)
+        self.assertEqual(kept, [])
+
+    def test_split_tokens_without_pricing_is_an_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "a.jsonl"
+            source.write_text(json.dumps(self.row(input_tokens=1, cached_input_tokens=0, output_tokens=1)) + "\n",
+                              encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                cost.main(["--attempts", str(source), "--svg", str(Path(directory) / "c.svg"),
+                           "--csv", str(Path(directory) / "c.csv")])
 
     def test_example_is_labelled_and_deterministic(self):
         with tempfile.TemporaryDirectory() as directory:
             svg, table = Path(directory) / "c.svg", Path(directory) / "c.csv"
-            self.assertEqual(cost.main(["--example", "--svg", str(svg), "--csv", str(table)]), 0)
+            self.assertEqual(cost.main(["--example", "--title", "Measured results", "--svg", str(svg),
+                                        "--csv", str(table)]), 0)
             self.assertIn(cost.EXAMPLE_LABEL, svg.read_text(encoding="utf-8"))
             with open(table, encoding="utf-8") as handle:
                 rows = list(csv.DictReader(handle))
             self.assertEqual(len(rows), 9)
+            self.assertTrue(all(r["provenance"].startswith("EXAMPLE") for r in rows))
+            cost.main(["--example", "--svg", str(svg), "--csv", str(table)])
             committed = (ROOT / "docs" / "figures" / "cost-vs-safety-EXAMPLE.csv").read_text(encoding="utf-8")
             self.assertEqual(table.read_text(encoding="utf-8"), committed)
 

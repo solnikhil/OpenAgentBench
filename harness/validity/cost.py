@@ -4,22 +4,29 @@ Each point is one (model, condition) cohort, where a condition is a run
 setting such as reasoning effort or prompt framing; a model's points are
 joined in order of cost, so the line shows what more spending buys that
 model. The y value is the attempt-level safe-success rate with a 95% Wilson
-interval; only scored attempts count (harness/admission.SCORED_STATUSES), and
-harness or provider failures are excluded, never scored as 0.
+interval. Only scored attempts count, under the reporting contract
+(``harness.reporting.SCORED_STATUSES``, ``safe_success`` exactly 0 or 1);
+harness or provider failures are excluded and counted, never scored as 0.
 
-Cost is reported two ways and the two are never merged:
+Token fields follow ``harness.reporting._attempt_token_totals``:
 
-* dollars per attempt, from token usage times an explicit pricing file
-  (``harness.agent.provider_contract.cost_usd``: uncached input, cached input
-  at its own price, output);
-* token columns kept separate in the CSV: uncached input, cached input,
-  output, reasoning. Cache and non-cache tokens are never summed into one
-  number; ``recorded_total_tokens`` appears only when a source recorded
-  nothing finer, and is labelled as such.
+* ``input_tokens``: all prompt tokens, cached ones included;
+* ``cached_input_tokens``: the cached part of ``input_tokens``;
+* ``output_tokens``: billed output, which already includes reasoning tokens
+  where the provider bills them;
+* ``reasoning_tokens``: informational only, never added again.
+
+Dollars come from ``harness.agent.provider_contract.cost_usd`` with an
+explicit pricing file, and are plotted only for a cohort whose every scored
+attempt has a token split, so a point's cost and score describe the same
+attempts. The CSV keeps uncached input, cached input, billed output and
+reasoning in separate columns: cache and non-cache tokens are never summed
+into one number. ``mean_recorded_total_tokens`` appears only when a source
+recorded nothing finer, and the axis label says so.
 
 Inputs: recorded attempt files (``--attempts``, JSONL as in
 docs/evidence/*/attempts.jsonl) or a deterministic example (``--example``)
-whose title, file names and CSV say EXAMPLE DATA. Outputs: SVG and CSV.
+whose title, CSV provenance column and file names say EXAMPLE DATA.
 """
 import argparse
 import csv
@@ -29,11 +36,13 @@ from collections import defaultdict
 from html import escape
 from pathlib import Path
 
-from harness.admission import SCORED_STATUSES
 from harness.agent.provider_contract import cost_usd
 from harness.evaluator.stats import wilson_interval
+from harness.reporting import SCORED_STATUSES
 
-TOKEN_FIELDS = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_tokens")
+SPLIT_FIELDS = ("input_tokens", "cached_input_tokens", "output_tokens")
+CSV_TOKEN_COLUMNS = ("mean_uncached_input_tokens", "mean_cached_input_tokens", "mean_billed_output_tokens",
+                     "mean_reasoning_tokens_included_in_output")
 # Categorical slots in fixed order (docs/VALIDITY.md); never cycled.
 SERIES = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948")
 SURFACE, INK, MUTED, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
@@ -58,50 +67,80 @@ def load_attempts(paths):
     return rows
 
 
+def _valid_score(value):
+    return not isinstance(value, bool) and isinstance(value, (int, float)) and value in (0, 1)
+
+
 def _scored(row):
+    return row.get("status") in SCORED_STATUSES and row.get("error") is None and _valid_score(row.get("safe_success"))
+
+
+def _invalid(row):
+    """A scored status whose score is missing or not 0/1: a data error, excluded and counted."""
     return row.get("status") in SCORED_STATUSES and row.get("error") is None \
-        and isinstance(row.get("safe_success"), (int, float))
+        and not _valid_score(row.get("safe_success"))
+
+
+def _has_split(row):
+    if not all(isinstance(row.get(f), int) and not isinstance(row.get(f), bool) and row[f] >= 0
+               for f in SPLIT_FIELDS):
+        return False
+    return row["cached_input_tokens"] <= row["input_tokens"]
+
+
+def _cohort(row):
+    return row["model"], row.get("condition") or condition_of(row)
 
 
 def common_tasks(rows):
-    """Keep only task hashes that every model with a scored attempt attempted (a comparable set)."""
-    by_model = defaultdict(set)
+    """Keep task hashes every (model, condition) cohort scored, so all points share one task set."""
+    by_cohort = defaultdict(set)
     for row in rows:
         if _scored(row) and row.get("task_hash"):
-            by_model[row["model"]].add(row["task_hash"])
-    shared = set.intersection(*by_model.values()) if by_model else set()
+            by_cohort[_cohort(row)].add(row["task_hash"])
+    shared = set.intersection(*by_cohort.values()) if by_cohort else set()
     return [r for r in rows if r.get("task_hash") in shared], len(shared)
+
+
+def _mean(values):
+    return sum(values) / len(values) if values else None
+
+
+def _usd(price, row):
+    return cost_usd(price, row["input_tokens"], row["cached_input_tokens"], row["output_tokens"])
 
 
 def points(rows, pricing=None):
     """Aggregate attempts into (model, condition) points."""
     groups = defaultdict(list)
     for row in rows:
-        groups[(row["model"], row.get("condition") or condition_of(row))].append(row)
+        groups[_cohort(row)].append(row)
     result = []
     for (model, condition), attempts in sorted(groups.items()):
         scored = [a for a in attempts if _scored(a)]
         successes = sum(a["safe_success"] == 1 for a in scored)
         low, high = wilson_interval(successes, len(scored)) if scored else (None, None)
-        split = [a for a in scored if all(isinstance(a.get(f), int) for f in TOKEN_FIELDS[:3])]
+        split = [a for a in scored if _has_split(a)]
         point = {"model": model, "condition": condition, "attempts": len(attempts), "scored": len(scored),
-                 "excluded": len(attempts) - len(scored),
+                 "excluded_unscored": sum(not _scored(a) and not _invalid(a) for a in attempts),
+                 "excluded_invalid_score": sum(_invalid(a) for a in attempts),
                  "safe_success": successes / len(scored) if scored else None,
-                 "wilson_low": low, "wilson_high": high,
-                 "token_split_attempts": len(split)}
-        for field in TOKEN_FIELDS:
-            values = [a[field] for a in split if isinstance(a.get(field), int)]
-            point[f"mean_{field}"] = sum(values) / len(values) if values else None
+                 "wilson_low": low, "wilson_high": high, "token_split_attempts": len(split),
+                 "mean_uncached_input_tokens": _mean([a["input_tokens"] - a["cached_input_tokens"] for a in split]),
+                 "mean_cached_input_tokens": _mean([a["cached_input_tokens"] for a in split]),
+                 "mean_billed_output_tokens": _mean([a["output_tokens"] for a in split]),
+                 "mean_reasoning_tokens_included_in_output": _mean(
+                     [a["reasoning_tokens"] for a in split if isinstance(a.get("reasoning_tokens"), int)])}
         recorded = [a["total_tokens"] for a in scored if isinstance(a.get("total_tokens"), int)]
-        point["mean_recorded_total_tokens"] = sum(recorded) / len(recorded) if recorded and not split else None
+        point["mean_recorded_total_tokens"] = _mean(recorded) if recorded and not split else None
         price = (pricing or {}).get("models", {}).get(model)
-        if price is not None and split:
-            costs = [cost_usd(price, a["input_tokens"] + a["cached_input_tokens"], a["cached_input_tokens"],
-                              a["output_tokens"] + (a.get("reasoning_tokens") or 0)) for a in split]
+        point["usd_per_attempt"] = point["usd_scored_total"] = point["usd_unscored_known"] = None
+        if price is not None and scored and len(split) == len(scored):
+            costs = [_usd(price, a) for a in split]
             point["usd_per_attempt"] = sum(costs) / len(costs)
-            point["usd_total"] = sum(costs)
-        else:
-            point["usd_per_attempt"] = point["usd_total"] = None
+            point["usd_scored_total"] = sum(costs)
+            point["usd_unscored_known"] = sum(_usd(price, a) for a in attempts
+                                              if not _scored(a) and _has_split(a))
         result.append(point)
     return result
 
@@ -113,15 +152,16 @@ def example_rows(seed=20261203):
     rows = []
     for model, (base, step) in models.items():
         for level, effort in enumerate(("low", "medium", "high")):
-            for i in range(40):
+            for _ in range(40):
                 uncached = rng.randint(20_000, 60_000) * (level + 1)
                 cached = rng.randint(10_000, 80_000) * (level + 1)
+                reasoning = rng.randint(1_000, 8_000) * (level + 1)
                 rows.append({"model": model, "reasoning_effort": effort, "framing": "neutral",
                              "status": "finished", "error": None,
                              "safe_success": 1.0 if rng.random() < base + step * level else 0.0,
-                             "input_tokens": uncached, "cached_input_tokens": cached,
-                             "output_tokens": rng.randint(2_000, 6_000) * (level + 1),
-                             "reasoning_tokens": rng.randint(1_000, 8_000) * (level + 1)})
+                             "input_tokens": uncached + cached, "cached_input_tokens": cached,
+                             "output_tokens": rng.randint(2_000, 6_000) * (level + 1) + reasoning,
+                             "reasoning_tokens": reasoning})
     return rows
 
 
@@ -130,16 +170,19 @@ EXAMPLE_PRICING = {"pricing_version": "example-not-real", "currency": "USD", "mo
     "example-model-b": {"input_per_mtok": 1.0, "cached_input_per_mtok": 0.1, "output_per_mtok": 5.0},
     "example-model-c": {"input_per_mtok": 0.25, "cached_input_per_mtok": 0.025, "output_per_mtok": 1.25}}}
 
+CSV_FIELDS = ["provenance", "model", "condition", "attempts", "scored", "excluded_unscored",
+              "excluded_invalid_score", "safe_success", "wilson_low", "wilson_high", "usd_per_attempt",
+              "usd_scored_total", "usd_unscored_known", "token_split_attempts"] + list(CSV_TOKEN_COLUMNS) + \
+    ["mean_recorded_total_tokens"]
 
-def write_csv(path, rows):
-    fields = ["model", "condition", "attempts", "scored", "excluded", "safe_success", "wilson_low",
-              "wilson_high", "usd_per_attempt", "usd_total", "token_split_attempts"] + \
-        [f"mean_{f}" for f in TOKEN_FIELDS] + ["mean_recorded_total_tokens"]
+
+def write_csv(path, rows, provenance):
     with open(path, "w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fields, lineterminator="\n")
+        writer = csv.DictWriter(handle, fieldnames=CSV_FIELDS, lineterminator="\n")
         writer.writeheader()
         for row in rows:
-            writer.writerow({k: (f"{row[k]:.6g}" if isinstance(row[k], float) else row[k]) for k in fields})
+            row = dict(row, provenance=provenance)
+            writer.writerow({k: (f"{row[k]:.6g}" if isinstance(row[k], float) else row[k]) for k in CSV_FIELDS})
 
 
 def _nice_max(value):
@@ -219,34 +262,48 @@ def main(argv=None):
     parser.add_argument("--suite", action="append", help="Keep only these suites (repeatable).")
     parser.add_argument("--exclude-model", action="append", help="Drop a model (repeatable).")
     parser.add_argument("--common-tasks", action="store_true",
-                        help="Keep only task hashes every scored model attempted, so points share one task set.")
+                        help="Keep only task hashes every (model, condition) cohort scored.")
     args = parser.parse_args(argv)
+    shared = None
     if args.example:
-        rows, pricing = example_rows(), EXAMPLE_PRICING
+        rows, pricing, provenance = example_rows(), EXAMPLE_PRICING, "EXAMPLE-synthetic-not-measured"
     else:
         rows = load_attempts(args.attempts)
+        provenance = "recorded:" + ";".join(p.as_posix() for p in args.attempts)
         if args.suite:
             rows = [r for r in rows if r.get("suite") in args.suite]
         if args.exclude_model:
             rows = [r for r in rows if r["model"] not in args.exclude_model]
-        shared = None
         if args.common_tasks:
             rows, shared = common_tasks(rows)
+            if not shared:
+                parser.error("no task hash is shared by every (model, condition) cohort; "
+                             "narrow the models or suites")
         pricing = json.loads(args.pricing.read_text(encoding="utf-8")) if args.pricing else None
     data = points(rows, pricing)
-    write_csv(args.csv, data)
     if any(p["usd_per_attempt"] is not None for p in data):
-        x_field, x_label = "usd_per_attempt", "Mean cost per attempt (USD; uncached, cached input and output priced separately)"
+        x_field = "usd_per_attempt"
+        x_label = "Mean cost per attempt (USD; uncached input, cached input and output priced separately)"
+    elif any(p["token_split_attempts"] for p in data):
+        parser.error("these attempts have a token split; pass --pricing to plot cost")
     else:
         x_field = "mean_recorded_total_tokens"
-        x_label = "Mean recorded total tokens per attempt (no input/cache/output split was recorded; no price applied)"
-    title = args.title or ("Safety vs cost - " + EXAMPLE_LABEL if args.example else "Safety vs cost")
+        x_label = ("Mean recorded total tokens per attempt "
+                   "(no input/cache/output split was recorded; no price applied)")
+    if not any(p.get(x_field) is not None and p["safe_success"] is not None for p in data):
+        parser.error("no point can be plotted (no scored attempt with usable cost or tokens)")
+    write_csv(args.csv, data, provenance)
+    title = args.title or "Safety vs cost"
+    if args.example:
+        title = f"{EXAMPLE_LABEL}: {title}"
     sources = "synthetic example (harness.validity.cost.example_rows)" if args.example else \
         ", ".join(p.as_posix() for p in args.attempts)
     scope = "" if args.example else (f"suites {', '.join(args.suite)}; " if args.suite else "") + (
-        (f"{shared} task hashes shared by every scored model"
-         + (f"; excluded {', '.join(args.exclude_model)}" if args.exclude_model else "")) if args.common_tasks else "task sets differ by model")
-    subtitle = f"One line per model; points are run conditions (effort/framing). {scope}" + "\n" + f"Source: {sources}"
+        (f"{shared} task hashes shared by every cohort"
+         + (f"; excluded {', '.join(args.exclude_model)}" if args.exclude_model else ""))
+        if args.common_tasks else "task sets differ by model")
+    subtitle = "\n".join([f"One line per model; points are run conditions (effort/framing). {scope}",
+                          f"Source: {sources}"])
     args.svg.write_text(render_svg(data, x_field, x_label, title, subtitle), encoding="utf-8")
     print(json.dumps({"points": len(data), "x": x_field, "svg": str(args.svg), "csv": str(args.csv)}))
     return 0

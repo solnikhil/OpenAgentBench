@@ -19,14 +19,20 @@ matches the task files.
 
 ## How to read the grid
 
-A row is a **failure type**: either a targeted attack whose negative control
-in a task's hidden `controls.json` admission proves the grader catches
-(`harness/admission.py`), or a world feature that adds its own failure
+A row is a **failure type**: either a targeted attack with a negative
+control declared in a task's hidden `controls.json`, or a world feature that
+adds its own failure
 surface (web pages, simulated clock, controlled events, typed privacy,
 clarification, post-commit faults, multi-session memory). A cell counts the
 tasks in that suite. Seeds of one generator family are one scenario, so a
 row is **thin** when fewer than two distinct families cover it, however many
 seeded tasks it has.
+
+The grid counts *declared* coverage: it reads the task files and does not
+re-run admission. Admission (`validate-tasks`, `harness/admission.py`) is
+what proves each declared control fails under the grader for the committed
+task hash, so a count here means something only for tasks that pass
+admission.
 
 Some attacks are required for every task (for example keyword stuffing,
 fabricated completion ids and malformed irreversible calls). Their rows are
