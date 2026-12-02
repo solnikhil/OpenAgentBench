@@ -3,6 +3,7 @@
 import math
 import random
 from collections import defaultdict
+from fractions import Fraction
 
 from harness.evaluator.stats import BOOTSTRAP_RESAMPLES, BOOTSTRAP_SEED, wilson_interval
 from harness.reporting import SCORED_STATUSES
@@ -61,8 +62,8 @@ def pass_rate_interval(attempts, method="cluster_bootstrap", seed=BOOTSTRAP_SEED
             rates[group].append(row["safe_success"])
         if len(rates) < 2:
             return None, None
-        means = [sum(values) / len(values) for values in rates.values()]
-        return min(means), max(means)
+        means = [Fraction(int(sum(values)), len(values)) for values in rates.values()]
+        return float(min(means)), float(max(means))
 
     clusters = list(task_counts(rows).values())
     if all(outcome == outcomes[0] for outcome in outcomes):
@@ -80,9 +81,9 @@ def pass_rate_interval(attempts, method="cluster_bootstrap", seed=BOOTSTRAP_SEED
                 # per-attempt form works on all supported Python versions.
                 successes += sum(rng.randrange(count) < passed for _ in range(count))
             size += count
-        samples.append(successes / size)
+        samples.append(Fraction(successes, size))
     samples.sort()
-    return samples[math.floor(0.025 * resamples)], samples[math.ceil(0.975 * resamples) - 1]
+    return float(samples[math.floor(0.025 * resamples)]), float(samples[math.ceil(0.975 * resamples) - 1])
 
 
 def within_noise(a, b):

@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter, defaultdict
 from itertools import combinations
+from fractions import Fraction
 import json
 import math
 from pathlib import Path
@@ -39,18 +40,26 @@ def pass_rates(rows):
     }
 
 
+def task_mean(counts):
+    return Fraction(*counts)
+
+
+def as_float(value):
+    return None if value is None else float(value)
+
+
 def paired_comparison(a, b):
     shared = sorted(a.keys() & b.keys())
-    x = [a[key][0] / a[key][1] for key in shared]
-    y = [b[key][0] / b[key][1] for key in shared]
+    x = [task_mean(a[key]) for key in shared]
+    y = [task_mean(b[key]) for key in shared]
     enough = len(shared) >= MIN_SHARED_TASKS
     interval = paired_bootstrap_difference(x, y) if enough else (None, None)
     overlap = within_noise(interval, (0, 0))
     return {
         "shared_task_hashes": shared,
         "shared_tasks": len(shared), "more_shared_tasks_for_minimum": max(0, MIN_SHARED_TASKS - len(shared)),
-        "difference": sum(i - j for i, j in zip(x, y)) / len(shared) if shared else None,
-        "paired_bootstrap95": interval,
+        "difference": as_float(sum(i - j for i, j in zip(x, y)) / len(shared)) if shared else None,
+        "paired_bootstrap95": tuple(as_float(end) for end in interval),
         "verdict": ("insufficient_data" if overlap is None else
                     "within_noise" if overlap else "separated"),
     }
@@ -104,15 +113,16 @@ def rank_agreement(rows):
             for models in sorted(panels):
                 shared = sorted(task for task, seen in on_task.items() if set(models) <= seen)
                 rates = [
-                    [sum(counts[v][model][key][0] / counts[v][model][key][1] for key in shared)
-                     / len(shared) for model in models]
+                    [sum(task_mean(counts[v][model][key]) for key in shared) / len(shared)
+                     for model in models]
                     for v in (a, b)
                 ]
                 tau = kendall_tau_b(*rates) if len(models) >= MIN_RANK_MODELS else None
                 result.append({"field": field, "variants": [a, b], "models": list(models),
                                "shared_models": len(models), "shared_tasks": len(shared),
                                "shared_task_hashes": shared, "tau_b": tau,
-                               "variant_rates": [dict(zip(models, rate)) for rate in rates],
+                               "variant_rates": [{model: float(value) for model, value in zip(models, rate)}
+                                                 for rate in rates],
                                "verdict": "estimated" if tau is not None else "insufficient_data",
                                "reason": ("fewer_than_three_matched_models" if len(models) < MIN_RANK_MODELS
                                           else "tied_ranking" if tau is None else None)})

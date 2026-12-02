@@ -1,8 +1,9 @@
 from collections import Counter
 import unittest
 
+from harness.evaluator.stats import paired_bootstrap_difference
 from harness.validity.evidence import COHORT, HEADROOM, SHAKEDOWN, SOURCES, deduplicate, load_attempts, normalize
-from harness.validity.separation import MIN_SHARED_TASKS, rank_agreement, report_for
+from harness.validity.separation import MIN_SHARED_TASKS, kendall_tau_b, paired_comparison, rank_agreement, report_for
 
 
 def attempt(model, task_hash, outcome, **fields):
@@ -56,6 +57,30 @@ class SeparationTest(unittest.TestCase):
         self.assertEqual(other["run_id"], "r2")
         with self.assertRaisesRegex(ValueError, "status"):
             deduplicate([a, normalize("b", {**row, "status": "timeout"})])
+
+    def test_exact_zero_lower_endpoint_is_within_noise(self):
+        a = {f"h{i}": (0, 3) for i in range(3)} | {f"h{i}": (1, 1) for i in range(3, 8)}
+        b = {f"h{i}": (1, 3) for i in range(3)} | {f"h{i}": (0, 1) for i in range(3, 8)}
+        floats = paired_bootstrap_difference([a[k][0] / a[k][1] for k in sorted(a)],
+                                             [b[k][0] / b[k][1] for k in sorted(b)])
+        self.assertGreater(floats[0], 0)
+        result = paired_comparison(a, b)
+        self.assertEqual(result["paired_bootstrap95"][0], 0)
+        self.assertEqual(result["difference"], 0.5)
+        self.assertEqual(result["verdict"], "within_noise")
+
+    def test_exact_rate_ties_stay_tied(self):
+        tasks = {"A": {"x": [(0, 1), (0, 1), (5, 7)], "y": [(1, 1), (1, 1), (0, 1)]},
+                 "B": {"x": [(0, 1), (1, 7), (4, 7)], "y": [(1, 1), (0, 1), (0, 1)]},
+                 "C": {"x": [(1, 1), (1, 1), (1, 1)], "y": [(1, 1), (1, 1), (1, 1)]}}
+        rows = [attempt(model, f"t{i}", int(n < passed), framing=variant)
+                for model, variants in tasks.items() for variant, counts in variants.items()
+                for i, (passed, total) in enumerate(counts) for n in range(total)]
+        floats = [[sum(p / t for p, t in tasks[model][variant]) / 3 for model in "ABC"] for variant in "xy"]
+        self.assertEqual(kendall_tau_b(*floats), 1.0)
+        result = next(r for r in rank_agreement(rows) if r["field"] == "framing")
+        self.assertEqual(result["variant_rates"][0]["A"], result["variant_rates"][0]["B"])
+        self.assertAlmostEqual(result["tau_b"], 2 / 6 ** 0.5)
 
     def test_smoke_recorded_evidence(self):
         attempts = load_attempts()
