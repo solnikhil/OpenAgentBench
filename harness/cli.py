@@ -95,6 +95,10 @@ def validate_tasks(tasks, check_cheats=True):
     return ok
 
 
+VALIDITY_COMMANDS = {"validity-gates": "gates", "ladder": "ladder", "separation": "separation",
+                     "coverage-gaps": "gaps", "cost-chart": "cost"}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="openagentbench")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -248,6 +252,17 @@ def main(argv=None):
     p.add_argument("--out", type=Path)
     from harness.generation import cli as generation_cli
     generation_cli.add_commands(commands)
+    # Validity tooling (docs/VALIDITY.md): each command forwards its arguments
+    # to python -m harness.validity.<module>; run it with --help for options.
+    if argv is None:
+        import sys
+        argv = sys.argv[1:]
+    if argv and argv[0] in VALIDITY_COMMANDS:
+        import importlib
+        module = importlib.import_module(f"harness.validity.{VALIDITY_COMMANDS[argv[0]]}")
+        return module.main(list(argv[1:]))
+    for name, module in VALIDITY_COMMANDS.items():
+        commands.add_parser(name, help=f"Validity tooling; see python -m harness.validity.{module} --help.")
     args = parser.parse_args(argv)
     from harness.suite_names import PUBLIC_NAMES, canonical_suite
     if args.command == "suites":
