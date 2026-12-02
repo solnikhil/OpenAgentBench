@@ -249,6 +249,8 @@ def main(argv=None):
         for suite in args.suite:
             stored = json.loads((args.out_dir / f"{suite}.json").read_text(encoding="utf-8"))
             stored.update(summarize(suite, stored["per_task"]))  # re-derive with the current rules
+            (args.out_dir / f"{suite}.json").write_text(json.dumps(stored, indent=1, sort_keys=True) + "\n",
+                                                        encoding="utf-8")
             ladders.append(stored)
         args.markdown.write_text(render_markdown(ladders, _command(args)), encoding="utf-8")
         return 1 if any(l["problems"] for l in ladders) else 0
