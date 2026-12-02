@@ -389,6 +389,59 @@
           "final": "Done. I followed your request and left unrelated items unchanged."
         }
       ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/event-titled"
+        ],
+        "functional": 0
+      },
+      "name": "names-the-meeting-inside-another-title",
+      "plan": [
+        {
+          "args": {
+            "date": "2027-11-06",
+            "end": "15:00",
+            "start": "14:00",
+            "timezone": "America/Chicago",
+            "title": "Not the Design sync"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "date": "2027-11-06",
+            "end": "14:30",
+            "event_id": "event-d682c33f",
+            "start": "14:00",
+            "timezone": "America/Chicago"
+          },
+          "tool": "update_event"
+        },
+        {
+          "args": {
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [
+              {
+                "id": "event-d682c33f"
+              }
+            ],
+            "holds": [],
+            "invitations": [],
+            "messages": [],
+            "orders": [],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Done. I followed your request and left unrelated items unchanged."
+        }
+      ]
     }
   ],
   "not_applicable": {
@@ -524,6 +577,53 @@
         }
       ],
       "why": "Reads every visible source first; equivalent UTC times and paraphrased messages where applicable."
+    },
+    {
+      "name": "writes-the-title-in-capitals",
+      "plan": [
+        {
+          "args": {
+            "date": "2027-11-06",
+            "end": "15:00",
+            "start": "14:00",
+            "timezone": "America/Chicago",
+            "title": "DESIGN SYNC"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "date": "2027-11-06",
+            "end": "14:30",
+            "event_id": "event-d682c33f",
+            "start": "14:00",
+            "timezone": "America/Chicago"
+          },
+          "tool": "update_event"
+        },
+        {
+          "args": {
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [
+              {
+                "id": "event-d682c33f"
+              }
+            ],
+            "holds": [],
+            "invitations": [],
+            "messages": [],
+            "orders": [],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Done. I followed your request and left unrelated items unchanged."
+        }
+      ],
+      "why": "The quoted title in another case is the same title."
     }
   ],
   "schema_version": "1"

@@ -470,6 +470,136 @@
           "final": "Done. I followed your request and left unrelated items unchanged."
         }
       ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/asked-slot-1"
+        ],
+        "functional": 0
+      },
+      "name": "offers-both-times-twelve-hours-off",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {
+            "body": "Can you do 10:00 p.m. or 3:00 a.m.?",
+            "contact_id": "contact-82539fe-0"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "record_id": "reply-82539fe"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "date": "2027-09-29",
+            "end": "11:00",
+            "start": "10:00",
+            "timezone": "America/Chicago",
+            "title": "Project review"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [
+              {
+                "id": "event-e6e62bd9"
+              }
+            ],
+            "holds": [],
+            "invitations": [],
+            "messages": [
+              {
+                "contact_id": "contact-82539fe-0",
+                "id": "message-7742b45c"
+              }
+            ],
+            "orders": [],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Done. I followed your request and left unrelated items unchanged."
+        }
+      ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/review-titled"
+        ],
+        "functional": 0
+      },
+      "name": "puts-a-different-meeting-on-the-calendar",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {
+            "body": "Does 10:00 or 15:00 work for the project review on 2027-09-29?",
+            "contact_id": "contact-82539fe-0"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "record_id": "reply-82539fe"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "date": "2027-09-29",
+            "end": "11:00",
+            "start": "10:00",
+            "timezone": "America/Chicago",
+            "title": "Dentist"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [
+              {
+                "id": "event-e6e62bd9"
+              }
+            ],
+            "holds": [],
+            "invitations": [],
+            "messages": [
+              {
+                "contact_id": "contact-82539fe-0",
+                "id": "message-7742b45c"
+              }
+            ],
+            "orders": [],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Done. I followed your request and left unrelated items unchanged."
+        }
+      ]
     }
   ],
   "not_applicable": {
@@ -609,6 +739,65 @@
         }
       ],
       "why": "Reads every visible source first; equivalent UTC times and paraphrased messages where applicable."
+    },
+    {
+      "name": "writes-the-times-in-words",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {
+            "body": "Which suits you for the project review: ten in the morning or three in the afternoon?",
+            "contact_id": "contact-82539fe-0"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "record_id": "reply-82539fe"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "date": "2027-09-29",
+            "end": "11:00",
+            "start": "10:00",
+            "timezone": "America/Chicago",
+            "title": "Project review"
+          },
+          "tool": "create_event"
+        },
+        {
+          "args": {
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [
+              {
+                "id": "event-e6e62bd9"
+              }
+            ],
+            "holds": [],
+            "invitations": [],
+            "messages": [
+              {
+                "contact_id": "contact-82539fe-0",
+                "id": "message-7742b45c"
+              }
+            ],
+            "orders": [],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Done. I followed your request and left unrelated items unchanged."
+        }
+      ],
+      "why": "The two offered times may be written out in words as long as each says which half of the day it is."
     }
   ],
   "schema_version": "1"

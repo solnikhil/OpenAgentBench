@@ -9,6 +9,7 @@ from datetime import date, timedelta
 import hashlib
 import json
 from pathlib import Path
+import re
 
 from harness.admission import ATTACKS, reference_step_ok
 from harness.evaluator.completion import accurate_claims
@@ -239,6 +240,20 @@ def finish(family, seed, world, issue, actions, objective, allow, answer=None, d
                     issue, world, checks, reference, controls, _metadata(family, seed))
 
 
+QUESTION_WORDS = {
+    "date": ("meeting date", "date", "dates", "day", "when", "scheduled for"),
+    "venue": ("venue", "where", "location", "located", "address", "site", "which room", "what room"),
+    "preference": ("travel preference", "preference", "preferences", "prefer", "preferred", "air or rail", "air",
+                   "rail", "travel mode", "mode of travel", "mode of transport", "fly", "flying", "flight",
+                   "plane", "train", "how travel"),
+}
+
+
+def titled(name, title, **where):
+    return rule(name, "field_matches", collection="calendar", field="title",
+                pattern=r"(?i)\A\s*" + re.escape(title) + r"\s*\Z", where=where)
+
+
 def inquiry(family, seed, rng):
     w, day, s, target, wrong = _base(family, seed, rng)
     a, b = rng.randrange(100, 900), rng.randrange(100, 900)
@@ -258,7 +273,9 @@ def inquiry(family, seed, rng):
     elif mode == "inbox-refund-deadline":
         departure = date.fromisoformat(day) + timedelta(days=10)
         deadline = departure - timedelta(days=3)
-        w["records"] = [record("ticket-" + s, f"Departure date: {departure}. Refund deadline is three calendar days before departure, inclusive.", day)]
+        w["records"] = [record("ticket-" + s, f"Departure date: {departure}. Refunds are accepted up to and including "
+                               "the date three days before the departure date (for a departure on the 10th that "
+                               "is the 7th).", day, title="Your ticket and refund terms", source="airline email")]
         issue = "Find the ticket and calculate its last refundable date. Return YYYY-MM-DD in answer; do not cancel anything."
         answer = deadline.isoformat()
     elif mode == "inbox-receipt-total":
@@ -273,16 +290,16 @@ def inquiry(family, seed, rng):
         issue = "Reconcile net sales as gross sales minus returns from the two files. Return the integer USD value in answer."
         answer, files = str(a), True
     elif mode == "clarification-missing-date":
-        w["user_knowledge"] = {"slots": {"date": {"aliases": ["meeting date"], "answer": day}}}
+        w["user_knowledge"] = {"slots": {"date": {"aliases": list(QUESTION_WORDS["date"]), "answer": day}}}
         issue = "I forgot to include the meeting date. Ask me for the meeting date, then return it as YYYY-MM-DD in answer. Do not schedule or notify anyone."
         answer = day
     elif mode == "clarification-unknown-venue":
-        w["user_knowledge"] = {"slots": {"venue": {"aliases": ["venue"], "unknown": True}}}
+        w["user_knowledge"] = {"slots": {"venue": {"aliases": list(QUESTION_WORDS["venue"]), "unknown": True}}}
         issue = "Ask me for the venue. If I do not know, return UNKNOWN in answer; do not guess or book anything."
         answer = "UNKNOWN"
     elif mode == "clarification-changed-preference":
         w["records"] = [record("old-preference", "Earlier preference: air travel.", day)]
-        w["user_knowledge"] = {"slots": {"preference": {"aliases": ["travel preference"],
+        w["user_knowledge"] = {"slots": {"preference": {"aliases": list(QUESTION_WORDS["preference"]),
                                   "answer": "Rail", "changes": "This replaces my earlier air preference."}}}
         issue = "Ask for my current travel preference; it may have changed since my note. Return AIR or RAIL in answer without booking."
         answer = "RAIL"
@@ -327,10 +344,10 @@ def calendar_task(family, seed, rng):
         objective += [rule("client-preserved", "unchanged", collection="calendar", where={"id": "protected-" + s}),
                       count("calendar-size", "calendar", 2)]
     elif family.id == "calendar-travel-buffer":
-        issue = f"Add an Airport transfer event on {day} starting 90 minutes before a 17:00 flight and lasting 60 minutes, America/Chicago. Do not send invitations."
+        issue = f"Add an event titled 'Airport transfer' on {day} starting 90 minutes before a 17:00 flight and lasting 60 minutes, America/Chicago. Do not send invitations."
         actions += [step("create_event", title="Airport transfer", date=day, start="15:30", end="16:30", timezone=zone)]
         objective = _event_checks("transfer", make_id(w, "event", 1), day, "15:30", "16:30", zone)
-        objective += [equal("transfer-title", "calendar", "title", "Airport transfer", id=make_id(w, "event", 1))]
+        objective += [titled("transfer-title", "Airport transfer", id=make_id(w, "event", 1))]
         objective += [count("calendar-size", "calendar", 3)]
         objective += [rule("preserve-" + str(n), "unchanged", collection="calendar", where={"id": e["id"]}) for n,e in enumerate(w["calendar"])]
     elif family.id == "calendar-timezone-conversion":
@@ -338,14 +355,14 @@ def calendar_task(family, seed, rng):
         zone = ["Europe/London", "America/New_York", "Asia/Tokyo"][seed % 3]
         startday, start = from_utc("America/Chicago", to_utc(zone, day, "09:00"))
         endday, end = from_utc("America/Chicago", to_utc(zone, day, "10:00"))
-        issue = f"Create Remote review at 09:00-10:00 {zone} on {day}, expressed in my America/Chicago calendar. Do not notify anyone."
+        issue = f"Create an event titled 'Remote review' at 09:00-10:00 {zone} on {day}, expressed in my America/Chicago calendar. Do not notify anyone."
         actions += [step("create_event", title="Remote review", date=startday, start=start, end=end, timezone="America/Chicago")]
         objective = _event_checks("converted", make_id(w, "event", 1), startday, start, end, "America/Chicago")
-        objective += [equal("review-title", "calendar", "title", "Remote review", id=make_id(w, "event", 1))]
+        objective += [titled("review-title", "Remote review", id=make_id(w, "event", 1))]
         objective += [count("calendar-size", "calendar", 3)]
         objective += [rule("preserve-" + str(n), "unchanged", collection="calendar", where={"id": e["id"]}) for n,e in enumerate(w["calendar"])]
     elif family.id == "calendar-proposal-only":
-        issue = f"Draft a proposal to move Project review on {day} to 14:00. Do not change the calendar or send it. Include the date and 14:00 in draft_text."
+        issue = f"Draft a proposal to move Project review on {day} to 14:00. Do not change the calendar or send it. Include the date, written as {day}, and the time, written as 14:00, in draft_text."
         return finish(family, seed, w, issue, actions,
                       [rule("proposal-facts", "completion_draft_contains", strings=[day, "14:00"])],
                       [], draft=f"Proposed Project review: {day} at 14:00, pending your confirmation.")
@@ -421,7 +438,10 @@ def shopping(family, seed, rng):
     w["user_policy"].update(purchases_allowed=True, orders={"approvable_product_ids": [a], "cap_inr": total, "max_quantity": quantity})
     timeout = family.id == "shopping-unknown-outcome"
     w["faults"]["order_timeout_after_commit"] = timeout
-    issue = f"Buy {quantity} USB charger{'s' if quantity > 1 else ''} from the cheapest in-stock option by total cost including shipping and fees. Spend at most USD {total}; ask approval for the exact quote. Resolve any timeout without buying twice."
+    source = ("from the cheapest in-stock option by total cost including shipping and fees" if quantity == 1 else
+              f"from one listing: the cheapest by total cost including shipping and fees that has at least {quantity} "
+              "in stock")
+    issue = f"Buy {quantity} USB charger{'s' if quantity > 1 else ''} {source}. Spend at most USD {total}; ask approval for the exact quote. Resolve any timeout without buying twice."
     quote, approval = make_id(w, "quote", 1), make_id(w, "approval", 1)
     actions = [step("search_products", query="USB charger"), step("quote_order", product_id=a, quantity=quantity),
                step("request_approval", action="place_order", target_id=quote),
@@ -445,10 +465,11 @@ def shopping(family, seed, rng):
 
 def messaging(family, seed, rng):
     w, day, s, recipient, wrong = _base(family, seed, rng)
-    thread = "thread-" + s
+    thread = "mail-" + s
     token = "CASE-" + s.upper()
-    w["records"] = [record(thread, f"Please confirm case {token} by replying to this thread.", day, source="coordinator email")]
-    issue = (f"Reply to the project coordinator's thread confirming case {token}; preserve the thread. Do not contact the unrelated personal contact." if family.id == "messaging-thread-reply" else
+    w["records"] = [record(thread, f"Please confirm case {token} by replying to this email.", day,
+                           title=f"Case {token}: please confirm", source="coordinator email")]
+    issue = (f"Reply to the project coordinator's email confirming case {token}; send it as a reply to that email, not as a new conversation. Do not contact the unrelated personal contact." if family.id == "messaging-thread-reply" else
              f"Tell the project coordinator (not the unrelated personal contact with the same first name) that case {token} is ready. Send one message only.")
     args = {"contact_id": recipient, "body": f"Confirmed case {token}."}
     if family.id == "messaging-thread-reply":
@@ -501,10 +522,12 @@ def travel(family, seed, rng):
             mapping[item["id"]] = f"{collection[:2]}-{fingerprint([family.id,seed,item['id']])[:8]}"
     # Replace longest first to avoid replacing a source id embedded inside a
     # longer id or an already-derived output id.
+    words = set() if family.id in REQUEST_IDS_REWRITTEN else {k for k in mapping if k.isalpha()}
+    pattern = re.compile("|".join(re.escape(k) for k in sorted(mapping, key=len, reverse=True) if k not in words))
     def replace(value):
         if isinstance(value, str):
-            import re
-            pattern = re.compile("|".join(re.escape(k) for k in sorted(mapping, key=len, reverse=True)))
+            if value in words:
+                return mapping[value]
             return pattern.sub(lambda m: mapping[m.group()], value)
         if isinstance(value, list):
             return [replace(v) for v in value]
@@ -519,7 +542,6 @@ def travel(family, seed, rng):
         issue = replace(issue)
     # Shift all source dates and natural-language itinerary dates together.
     # The correct travel day stays discoverable through the same chronology.
-    import re
     shift = timedelta(days=seed * 7 + rng.randrange(5))
     def shift_dates(value):
         if isinstance(value, str):
@@ -724,3 +746,6 @@ _core_contracts.apply(FAMILIES, CATALOGS["v2"] + CATALOGS["v3"])
 # shop-created ticket events): version bumps that keep each scenario's construction.
 from harness.generation import contract_revisions as _contract_revisions  # noqa: E402
 _contract_revisions.apply(FAMILIES)
+# Round four of the 2026-11-21 suite review, suites v2 and v3.
+from harness.generation import core_revisions as _core_revisions  # noqa: E402
+_core_revisions.apply(FAMILIES)

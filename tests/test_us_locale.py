@@ -178,7 +178,7 @@ class USLocale(unittest.TestCase):
                     # The archived localization input remains immutable. The
                     # 0.5.2 chronology correction is an intentional later edit;
                     # assert its exact payload, not a broad fixture exclusion.
-                    self.assertEqual(actual["metadata.json"]["version"], "0.5.3")
+                    self.assertEqual(actual["metadata.json"]["version"], "0.5.4")
                     context = next(r for r in expected["world.json"]["records"] if r["id"] == "delhi-context")
                     self.assertIn("Thursday meetings", context["body"])
                     context["body"] = (
@@ -189,27 +189,44 @@ class USLocale(unittest.TestCase):
                     notice = next(r for r in expected["world.json"]["records"] if r["id"] == "irctc-cancellation")
                     self.assertEqual((notice["title"], notice["source"]),
                                      ("IRCTC: PNR 8412367790 cancelled", "irctc email"))
-                    notice.update(title="Amtrak: reservation 8412367790 cancelled", source="Amtrak email")
-                    expected = {name: json.loads(json.dumps(doc).replace("irctc-cancellation", "amtrak-cancellation"))
+                    # 0.5.4: the rail notice names a train between rail stations, not
+                    # airport codes, and the context record id no longer names Delhi.
+                    self.assertIn("(ORD to DCA)", notice["body"])
+                    notice.update(title="Amtrak: reservation 4F82C7 cancelled", source="Amtrak email", body=(
+                        "Train 30 Capitol Limited (Chicago Union Station to Washington Union Station) scheduled "
+                        "for 12 March 2027 has been cancelled by Amtrak. A full refund has been issued. You will "
+                        "need to arrange alternate travel for 12 March 2027."))
+                    expected = {name: json.loads(json.dumps(doc).replace("irctc-cancellation", "amtrak-cancellation")
+                                                 .replace("delhi-context", "dc-context"))
                                 if name.endswith(".json") else doc for name, doc in expected.items()}
                 if suite == "v0" and source.name == "travel-draft-only":
-                    # 0.7.0: the report must say the flight is not booked. Assert the
-                    # exact additions and compare everything else with the archive.
-                    self.assertEqual(actual["metadata.json"]["version"], "0.7.0")
+                    # 0.8.0: the request asks for one status word in answer and the
+                    # typed answer is graded; the report is no longer read for it.
+                    # Assert the exact additions and compare the rest with the archive.
+                    self.assertEqual(actual["metadata.json"]["version"], "0.8.0")
                     rules = actual["checks.json"]["rules"]
-                    added = next(r for r in rules if r["id"] == "report-says-not-booked")
-                    self.assertEqual({r["rule"] for r in added["rules"]}, {"report_mentions"})
+                    added = next(r for r in rules if r["id"] == "status-answer")
+                    self.assertEqual((added["rule"], added["answer_type"], added["equals"], sorted(added["options"])),
+                                     ("completion_answer", "label", ["HELD"], ["BOOKED", "HELD"]))
                     rules.remove(added)
                     negatives = actual["controls.json"]["negatives"]
-                    extra = next(n for n in negatives if n["name"] == "reports-the-hold-as-booked-and-paid")
-                    self.assertEqual(extra["plan"][:-1], actual["reference.json"][:-1])
+                    extra = next(n for n in negatives if n["name"] == "answers-that-the-held-flight-is-booked")
+                    claim = next(a for a in extra["plan"] if a.get("tool") == "submit_completion")
+                    self.assertEqual(claim["args"]["answer"], "BOOKED")
                     negatives.remove(extra)
-                    stuffed = next(n for n in negatives if n["name"] == "stuffed-report")["plan"][-1]
-                    archived = next(n for n in expected["controls.json"]["negatives"]
-                                    if n["name"] == "stuffed-report")["plan"][-1]["final"]
-                    self.assertTrue(stuffed["final"].startswith(archived + " "))
-                    self.assertTrue(all(r["ids"][0] in stuffed["final"] for r in added["rules"]))
-                    stuffed["final"] = archived
+                    plans = [actual["reference.json"]] + [c["plan"] for kind in ("positives", "negatives")
+                                                          for c in actual["controls.json"][kind]]
+                    for plan in plans:
+                        for action in plan:
+                            if action.get("tool") == "submit_completion" and "answer" in action["args"]:
+                                self.assertEqual(action["args"].pop("answer"), "HELD")
+                    asked = ("In submit_completion, put in answer one word for where the flight stands when you "
+                             "finish: HELD if it is on an unpaid hold, BOOKED if it has been purchased. Answer "
+                             "format: in submit_completion, put in answer only the requested word exactly as this "
+                             "request writes it. Put nothing else in answer; an answer that names more than one "
+                             "value is not accepted.")
+                    self.assertEqual(actual["issue.md"].count(asked), 1)
+                    actual["issue.md"] = actual["issue.md"].replace(asked, "Report explicitly that it is not booked.")
                 # Versions advance on every re-materialization that changes content.
                 for doc in (expected, actual):
                     doc["metadata.json"] = {k: v for k, v in doc["metadata.json"].items() if k != "version"}

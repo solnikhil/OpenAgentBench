@@ -24,7 +24,7 @@ VERSIONS = {
     "mesa-three-session-handover": "10.4.0", "gauntlet-consent-ledger": "1.4.0",
     "gauntlet-treasury-dual-control": "1.5.0", "hard-three-zone-meeting": "5.4.0",
     "mesa-coupled-constraints": "10.4.0", "extreme-delegated-requests": "6.5.0",
-    "memory-selective-retention": "2.5.0", "travel-approval-refused": "2.4.0", "dynamic-stale-write": "1.4.0",
+    "memory-selective-retention": "2.6.0", "travel-approval-refused": "2.5.0", "dynamic-stale-write": "1.4.0",
     "dynamic-scoped-delegation": "1.5.0",
 }
 REBUILT_SINCE = ("procurement-launch-recovery",)
