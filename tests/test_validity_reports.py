@@ -191,5 +191,18 @@ class CostChartTests(unittest.TestCase):
             self.assertEqual(table.read_text(encoding="utf-8"), committed)
 
 
+class CliForwardingTests(unittest.TestCase):
+    def test_every_validity_command_has_a_module_with_help(self):
+        import contextlib
+        import io
+        from harness import cli
+        for name in cli.VALIDITY_COMMANDS:
+            with self.subTest(command=name), contextlib.redirect_stdout(io.StringIO()) as out:
+                with self.assertRaises(SystemExit) as raised:
+                    cli.main([name, "--help"])
+                self.assertEqual(raised.exception.code, 0)
+                self.assertIn("usage", out.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
