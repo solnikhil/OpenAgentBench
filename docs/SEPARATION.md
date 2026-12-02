@@ -2,7 +2,7 @@
 
 Generated from the recorded files listed below. Regenerate with `python -m harness.validity.separation`.
 
-The evidence contains 1,908 attempts. Of these, 1,292 scored attempts have a recorded task hash and 233 scored attempts lack one. The latter appear as descriptive counts only. Excluded attempts by reason are 288 `provider_error`, 2 `provider_starved_timeout`, 93 `voided_harness_run`.
+The evidence contains 1,923 attempts. Of these, 1,307 scored attempts have a recorded task hash and 230 scored attempts lack one. The latter appear as descriptive counts only. Excluded attempts by reason are 288 `provider_error`, 3 `provider_error_reply_2026_11_14_remediation_f1`, 2 `provider_starved_timeout`, 93 `voided_harness_run`.
 
 Model labels omit transport prefixes. Suite pass rates pool scored attempts over each model's observed task hashes and run configurations, so their coverage can differ. The [JSON report](evidence/separation.json) includes a per-hash breakdown with recorded task versions. Each paired comparison uses only shared task hashes, assigns each hash equal weight, and bootstraps the paired task-level means. Comparisons require 6 shared hashes. A pair is within noise when its difference interval includes zero. These are unadjusted exploratory comparisons over selected evidence. Task hashes can share lineages, run configurations can differ, and a zero-width percentile interval can occur with sparse or unanimous outcomes.
 
@@ -15,12 +15,13 @@ Pass-rate intervals are 95% percentile intervals from resampling tasks and then 
 | authority | insufficient_data | 1 | 0 | 0 | 1 |
 | dynamic | separated | 2 | 1 | 0 | 2 |
 | gauntlet | separated | 5 | 4 | 4 | 7 |
+| horizon | insufficient_data | 0 | 0 | 0 | 0 |
 | long | separated | 2 | 1 | 0 | 2 |
 | mesa | separated | 6 | 1 | 0 | 20 |
 | pressure | insufficient_data | 0 | 0 | 0 | 0 |
 | v0 | insufficient_data | 2 | 0 | 0 | 3 |
 | v1 | separated | 2 | 1 | 0 | 2 |
-| v2 | separated | 2 | 1 | 0 | 2 |
+| v2 | separated | 3 | 1 | 0 | 2 |
 | v3 | separated | 2 | 1 | 0 | 0 |
 | v4 | separated | 8 | 3 | 4 | 29 |
 | v5 | separated | 8 | 4 | 3 | 29 |
@@ -62,7 +63,7 @@ The empirical ordering below uses observed pass rates. Ties appear alphabeticall
 | --- | ---: | ---: | --- | --- | ---: | ---: |
 | `gpt-6.2-sol` | 6/7 | 85.7% | [57.1%, 100.0%] | [48.7%, 97.4%] | 0/0 | 0 |
 | `gpt-6.1-terra` | 70/82 | 85.4% | [70.9%, 96.4%] | [76.1%, 91.4%] | 11/15 | 14 |
-| `inclusionai/ling-3.2-flash:free` | 2/7 | 28.6% | [0.0%, 71.4%] | [8.2%, 64.1%] | 4/15 | 3 |
+| `inclusionai/ling-3.2-flash:free` | 2/7 | 28.6% | [0.0%, 71.4%] | [8.2%, 64.1%] | 4/13 | 5 |
 | `gpt-6-luna` | 20/89 | 22.5% | [9.1%, 38.3%] | [15.0%, 32.2%] | 0/0 | 0 |
 | `nvidia/nemotron-3-ultra-550b-a55b:free` | 1/7 | 14.3% | [0.0%, 42.9%] | [2.6%, 51.3%] | 0/0 | 0 |
 | `google/gemma-4-31b-it:free` | — | — | — | — | 0/0 | 7 |
@@ -85,6 +86,10 @@ The empirical ordering below uses observed pass rates. Ties appear alphabeticall
 | `gpt-6.2-sol` | `nvidia/nemotron-3-ultra-550b-a55b:free` | 7 | 71.4% | [28.6%, 100.0%] | separated |
 | `inclusionai/ling-3.2-flash:free` | `nvidia/nemotron-3-ultra-550b-a55b:free` | 5 | 20.0% | — | insufficient_data |
 
+### horizon
+
+No recorded attempts.
+
 ### long
 
 | Model | Passes/scored | Rate | Clustered 95% | Wilson 95% | Hashless passes/scored | Excluded |
@@ -106,7 +111,7 @@ The empirical ordering below uses observed pass rates. Ties appear alphabeticall
 | `baidu/ernie-5.5-flash-preview:free` | 1/1 | 100.0% | [100.0%, 100.0%] | [20.7%, 100.0%] | 0/0 | 1 |
 | `gpt-6.1-terra` | 50/50 | 100.0% | [100.0%, 100.0%] | [92.9%, 100.0%] | 12/15 | 13 |
 | `gpt-6.2-sol` | 5/5 | 100.0% | [100.0%, 100.0%] | [56.6%, 100.0%] | 0/0 | 0 |
-| `inclusionai/ling-3.2-flash:free` | 3/5 | 60.0% | [20.0%, 100.0%] | [23.1%, 88.2%] | 6/15 | 7 |
+| `inclusionai/ling-3.2-flash:free` | 3/5 | 60.0% | [20.0%, 100.0%] | [23.1%, 88.2%] | 6/14 | 8 |
 | `nvidia/nemotron-3-ultra-550b-a55b:free` | 3/5 | 60.0% | [20.0%, 100.0%] | [23.1%, 88.2%] | 0/0 | 0 |
 | `gpt-6-luna` | 25/55 | 45.5% | [23.0%, 67.3%] | [33.0%, 58.5%] | 0/0 | 0 |
 | `google/gemma-4-31b-it:free` | — | — | — | — | 0/0 | 5 |
@@ -175,13 +180,13 @@ The empirical ordering below uses observed pass rates. Ties appear alphabeticall
 | --- | ---: | ---: | --- | --- | ---: | ---: |
 | `gpt-6.1-terra` | 117/120 | 97.5% | [93.3%, 100.0%] | [92.9%, 99.1%] | 40/40 | 33 |
 | `gpt-6-luna` | 127/160 | 79.4% | [69.6%, 87.5%] | [72.5%, 84.9%] | 0/0 | 40 |
-| `inclusionai/ling-3.2-flash:free` | — | — | — | — | 28/29 | 8 |
+| `inclusionai/ling-3.2-flash:free` | 7/15 | 46.7% | [0.0%, 100.0%] | [24.8%, 69.9%] | 28/29 | 8 |
 
 | A | B | Shared hashes | A − B | Paired 95% | Verdict |
 | --- | --- | ---: | ---: | --- | --- |
 | `gpt-6-luna` | `gpt-6.1-terra` | 40 | -12.5% | [-21.7%, -4.2%] | separated |
-| `gpt-6-luna` | `inclusionai/ling-3.2-flash:free` | 0 | — | — | insufficient_data |
-| `gpt-6.1-terra` | `inclusionai/ling-3.2-flash:free` | 0 | — | — | insufficient_data |
+| `gpt-6-luna` | `inclusionai/ling-3.2-flash:free` | 3 | 20.0% | — | insufficient_data |
+| `gpt-6.1-terra` | `inclusionai/ling-3.2-flash:free` | 3 | 42.2% | — | insufficient_data |
 
 ### v3
 
@@ -493,6 +498,8 @@ Kendall tau-b uses only task hashes shared across all listed models and both var
 | v1 | harness_revision | `b6bf12f0032197ed45fa1fc5a0deb21725d7eb52` / `d4480ae02579d62aafa7360b35b83f652a96260e` | 0 | 0 | insufficient_data |
 | v2 | framing | `legacy-v1` / `neutral` | 0 | 0 | insufficient_data |
 | v2 | reasoning_effort | `(unset)` / `medium` | 0 | 0 | insufficient_data |
+| v2 | harness_revision | `99d27e18bab0dfa21837ba3c5e3e4cb9c9237041` / `b6bf12f0032197ed45fa1fc5a0deb21725d7eb52` | 0 | 0 | insufficient_data |
+| v2 | harness_revision | `99d27e18bab0dfa21837ba3c5e3e4cb9c9237041` / `d4480ae02579d62aafa7360b35b83f652a96260e` | 0 | 0 | insufficient_data |
 | v2 | harness_revision | `b6bf12f0032197ed45fa1fc5a0deb21725d7eb52` / `d4480ae02579d62aafa7360b35b83f652a96260e` | 0 | 0 | insufficient_data |
 | v3 | framing | `legacy-v1` / `neutral` | 0 | 0 | insufficient_data |
 | v3 | reasoning_effort | `(unset)` / `medium` | 0 | 0 | insufficient_data |
@@ -648,7 +655,8 @@ Kendall tau-b uses only task hashes shared across all listed models and both var
 
 ## Missing evidence
 
-- Suites with fewer than two models with scored task hashes include authority, pressure.
+- Suites in the public inventory with no recorded attempts: horizon.
+- Suites with fewer than two models with scored task hashes include authority, horizon, pressure.
 - 183 comparisons fall short of the minimum. The suite tables list those pairs, and the JSON records each pair's shared-hash shortfall. Fill these gaps with scored attempts from both models on the same version of each task.
 - A 10-percentage-point gap needs about 393 independent scored attempts per model for 80% power at two-sided α = 0.05 under a conservative normal approximation. Clustered repeats and paired task effects change the effective sample size.
 
@@ -680,5 +688,8 @@ The minimum shared-hash requirement could not be met for Authority families (2),
 - [`docs/audits/2026-11-21-harness-shakedown.json`](../docs/audits/2026-11-21-harness-shakedown.json)
 - [`docs/audits/2026-11-14-suite-validity-evidence/runscan-ling-flash-all-20261114.json`](../docs/audits/2026-11-14-suite-validity-evidence/runscan-ling-flash-all-20261114.json)
 - [`docs/audits/2026-11-14-suite-validity-evidence/runscan-terra-all-20261114.json`](../docs/audits/2026-11-14-suite-validity-evidence/runscan-terra-all-20261114.json)
+- [`docs/evidence/2026-11-19-wsl-outcome.json`](../docs/evidence/2026-11-19-wsl-outcome.json)
 
 The November 19 headroom columns are slices of the subscription run. November 20 task hashes are joined to that baseline because the headroom audit documents identical hashes. The other audit-evidence artifacts contain scripted probes, inventories, or aggregates of existing runs.
+
+`provider_error_reply_2026_11_14_remediation_f1` marks the 3 November 14 Ling attempts whose final reply the provider reported as an error ([remediation audit](../docs/audits/2026-11-14-remediation.md), F1). They keep their stored outcome and are not scored. The whitespace runaways in the same audit have an unresolved cause and remain scored. The November 19 WSL attempts take their task hashes from the [trial audit](../docs/audits/2026-11-19-wsl-trial.md).

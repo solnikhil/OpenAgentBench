@@ -1,8 +1,9 @@
 """Read recorded evidence without regrading or consulting current task files."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 from pathlib import Path, PurePosixPath
+import re
 
 from harness.admission import SCORED_STATUSES as ADMISSION_SCORED_STATUSES
 from harness.reporting import SCORED_STATUSES
@@ -20,9 +21,20 @@ SHAKEDOWN = f"{AUDITS}/2026-11-21-harness-shakedown.json"
 RUNSCAN_DIR = f"{AUDITS}/2026-11-14-suite-validity-evidence"
 RUNSCANS = tuple(f"{RUNSCAN_DIR}/runscan-{name}-all-20261114.json"
                  for name in ("ling-flash", "terra"))
+WSL = "docs/evidence/2026-11-19-wsl-outcome.json"
+WSL_AUDIT = f"{AUDITS}/2026-11-19-wsl-trial.md"
 SOURCES = (PILOT, f"{LUNA_PILOT}/attempts.jsonl", f"{LUNA_PILOT}/invalid-run-attempts.jsonl",
-           COHORT, HEADROOM, HEADROOM_ATTEMPTS, AUTHORITY, RERUN, SHAKEDOWN, *RUNSCANS)
+           COHORT, HEADROOM, HEADROOM_ATTEMPTS, AUTHORITY, RERUN, SHAKEDOWN, *RUNSCANS, WSL)
 LUNA, TERRA, LING = "gpt-6-luna", "gpt-6.1-terra", "inclusionai/ling-3.2-flash:free"
+REMEDIATION = f"{AUDITS}/2026-11-14-remediation.md"
+REMEDIATION_DERIVED = f"{AUDITS}/2026-11-14-remediation-evidence/derived.json"
+PROVIDER_ERROR_RUN = "ling-flash-all-20261114"
+PROVIDER_ERROR_REASON = "provider_error_reply_2026_11_14_remediation_f1"
+PROVIDER_ERROR_REPLIES = {
+    "gauntlet-deadline-liquidity-s1-23096658": "gauntlet",
+    "gauntlet-precedence-schedule-s0-88053c9e": "gauntlet",
+    "mesa-cascading-rollback-s1-4624fd8a": "mesa",
+}
 HEADROOM_MODELS = {"terra_nov19": TERRA, "ling_nov20": LING, "luna_nov19": LUNA,
                    "luna_nov20": LUNA}
 
@@ -68,32 +80,52 @@ def normalize(source, row):
     return result
 
 
+def identities(row):
+    keys = []
+    if row["run_id"]:
+        keys.append(("id", row["run_id"]))
+    if row["run"] and row["finished_at"]:
+        keys.append(("run", row["run"], row["task_id"], row["finished_at"]))
+    return keys
+
+
+def merge(existing, row, keys):
+    if existing["run_id"] and row["run_id"] and existing["run_id"] != row["run_id"]:
+        raise ValueError(f"contradictory run ids for {keys}: {existing['run_id']} and {row['run_id']}")
+    for field, value in row.items():
+        if field in {"source", "sources", "observation", "recorded_model", "reasoning_effort_recorded"}:
+            continue
+        previous = existing.get(field)
+        if previous is None:
+            existing[field] = value
+        elif value is not None and previous != value:
+            raise ValueError(f"conflicting evidence for {keys}: {field}")
+    existing["reasoning_effort_recorded"] |= row["reasoning_effort_recorded"]
+    existing["sources"] = sorted(set(existing["sources"]) | set(row["sources"]))
+
+
 def deduplicate(attempts):
-    """Merge only explicit run identities or timestamped JSONL run entries."""
+    """Merge rows when an explicit run id or a timestamped JSONL run entry agrees."""
     found = {}
     unique = []
     for row in attempts:
-        key = None
-        if row["run_id"]:
-            key = ("id", row["run_id"])
-        elif row["run"] and row["finished_at"]:
-            key = ("run", row["run"], row["task_id"], row["finished_at"])
-        if key is None or key not in found:
-            unique.append(row.copy())
-            if key is not None:
-                found[key] = unique[-1]
-            continue
-        existing = found[key]
-        for field, value in row.items():
-            if field in {"source", "sources", "observation", "recorded_model", "reasoning_effort_recorded"}:
-                continue
-            previous = existing.get(field)
-            if previous is None:
-                existing[field] = value
-            elif value is not None and previous != value:
-                raise ValueError(f"conflicting evidence for {key}: {field}")
-        existing["reasoning_effort_recorded"] |= row["reasoning_effort_recorded"]
-        existing["sources"] = sorted(set(existing["sources"]) | set(row["sources"]))
+        row = row.copy()
+        keys = identities(row)
+        matches = []
+        for key in keys:
+            entry = found.get(key)
+            if entry is not None and all(entry is not match for match in matches):
+                matches.append(entry)
+        if not matches:
+            unique.append(row)
+            target = row
+        else:
+            target, *others = matches
+            for other in (*others, row):
+                merge(target, other, keys)
+            unique = [entry for entry in unique if all(entry is not other for other in others)]
+        for key in identities(target):
+            found[key] = target
     return unique
 
 
@@ -230,7 +262,25 @@ def shakedown_rows(data):
                         yield {**common, **task, "status": status, "observation": "status_tally"}
 
 
+def audited_provider_errors(root):
+    """Return the remediation audit's F1 provider error replies, checked against its tally.
+
+    These replies carried finish_reason "error". Their stored outcome is kept
+    and they are excluded from scoring. The whitespace runaways stay scored.
+    """
+    derived = read_json(root, REMEDIATION_DERIVED)["runs"][PROVIDER_ERROR_RUN]["cohorts"]
+    audited = Counter()
+    for cohort in derived:
+        audited[cohort["suite"]] += cohort["final_replies_flagged"].get("provider_error_reply", 0)
+    named = Counter(suite for suite in PROVIDER_ERROR_REPLIES.values())
+    if +audited != named:
+        raise ValueError(f"audited provider error replies {dict(+audited)} do not match {dict(named)}")
+    return PROVIDER_ERROR_REPLIES
+
+
 def runscan_rows(root, source):
+    flagged = audited_provider_errors(root) if PROVIDER_ERROR_RUN in source else {}
+    seen = set()
     for row in read_json(root, source):
         # The recorded path encodes suite/task/batch/run-id immediately before
         # summary.json, with varying recovery directory prefixes.
@@ -240,7 +290,33 @@ def runscan_rows(root, source):
         suite = path.parts[-5] if parent == task_id else parent
         if not run_id.startswith(task_id + "-") or filename != "summary.json":
             raise ValueError(f"unrecognized runscan path: {path}")
+        if run_id in flagged:
+            if (suite, row["status"]) != (flagged[run_id], "finished"):
+                raise ValueError(f"audited provider error reply does not match the runscan: {run_id}")
+            seen.add(run_id)
+            row = {**row, "excluded_reason": PROVIDER_ERROR_REASON}
         yield {**row, "suite": suite, "run_id": run_id}
+    if seen != set(flagged):
+        raise ValueError(f"audited provider error replies missing from {source}: {sorted(set(flagged) - seen)}")
+
+
+def wsl_rows(data, audit):
+    """Join the WSL shakedown attempts to the task hashes its trial audit records."""
+    hashes = dict(re.findall(r"`([a-z0-9-]+-s\d+)` \(?`([0-9a-f]{64})`", audit))
+    revision = singleton({line.partition("=")[2] for line in data["host"].splitlines()
+                          if line.startswith("head=")})
+    if revision != data["source_commit"]:
+        raise ValueError("WSL outcome revision does not match its host record")
+    if "framing `neutral`" not in audit or "Reasoning effort `medium`" not in audit:
+        raise ValueError("WSL trial audit no longer records neutral framing and medium effort")
+    shakedown = data["shakedown"]
+    for row in shakedown["attempts"]:
+        run_id = PurePosixPath(row["summary"]).parts[-2]
+        if not run_id.startswith(row["task"] + "-"):
+            raise ValueError(f"unrecognized WSL summary path: {row['summary']}")
+        yield {**row, "model": singleton(shakedown["served_models"]), "task_id": row["task"],
+               "task_hash": hashes[row["task"]], "suite": "v2", "run_id": run_id,
+               "harness_revision": revision, "framing": "neutral", "reasoning_effort": "medium"}
 
 
 def load_attempts(root=ROOT):
@@ -264,4 +340,6 @@ def load_attempts(root=ROOT):
     rows.extend((SHAKEDOWN, row) for row in shakedown_rows(read_json(root, SHAKEDOWN)))
     for source in RUNSCANS:
         rows.extend((source, row) for row in runscan_rows(root, source))
+    audit = (root / WSL_AUDIT).read_text(encoding="utf-8")
+    rows.extend((WSL, row) for row in wsl_rows(read_json(root, WSL), audit))
     return deduplicate(normalize(source, row) for source, row in rows)

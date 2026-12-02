@@ -11,8 +11,10 @@ import shlex
 from statistics import NormalDist
 
 from harness.evaluator.stats import BOOTSTRAP_RESAMPLES, BOOTSTRAP_SEED, paired_bootstrap_difference
+from harness.suite_names import PUBLIC_NAMES
 from harness.validity.evidence import (
-    COHORT, HEADROOM, HEADROOM_MODELS, LUNA, ROOT, RERUN, SOURCES, TERRA,
+    COHORT, HEADROOM, HEADROOM_MODELS, LUNA, PROVIDER_ERROR_REASON, PROVIDER_ERROR_REPLIES, REMEDIATION,
+    ROOT, RERUN, SOURCES, TERRA, WSL_AUDIT,
     expand_task_counts, headroom_task_tallies, load_attempts, model_name, read_json,
 )
 from harness.validity.uncertainty import pass_rate_interval, task_counts, within_noise
@@ -197,10 +199,10 @@ def attempts_per_model(gap):
     return math.ceil(0.5 * ((normal.inv_cdf(0.975) + normal.inv_cdf(0.8)) / gap) ** 2)
 
 
-def report_for(attempts, prior=None, gap=0.10):
-    by_suite = defaultdict(list)
+def report_for(attempts, prior=None, gap=0.10, inventory=tuple(PUBLIC_NAMES)):
+    by_suite = {suite: [] for suite in inventory}
     for row in attempts:
-        by_suite[row["suite"]].append(row)
+        by_suite.setdefault(row["suite"], []).append(row)
     suites = {suite: suite_report(rows, prior) for suite, rows in sorted(by_suite.items())}
     return {
         "method": {"min_shared_tasks": MIN_SHARED_TASKS, "min_rank_models": MIN_RANK_MODELS,
@@ -215,6 +217,7 @@ def report_for(attempts, prior=None, gap=0.10):
         },
         "suites": suites,
         "missing": {
+            "suites_without_attempts": [key for key, rows in sorted(by_suite.items()) if not rows],
             "fewer_than_two_scored_models": [key for key, suite in suites.items()
                                              if len(suite["empirical_ordering"]) < 2],
             "short_pairs": [{"suite": key, "models": pair["models"],
@@ -306,6 +309,9 @@ def render_markdown(report, command):
         lines += ["", "The supplied strength ordering is " + " → ".join(f"`{m}`" for m in report["prior_ordering"]) + "."]
 
     for name, suite in report["suites"].items():
+        if not suite["models"]:
+            lines += ["", f"### {name}", "", "No recorded attempts."]
+            continue
         lines += ["", f"### {name}", "",
                   "| Model | Passes/scored | Rate | Clustered 95% | Wilson 95% | Hashless passes/scored | Excluded |",
                   "| --- | ---: | ---: | --- | --- | ---: | ---: |"]
@@ -335,14 +341,16 @@ def render_markdown(report, command):
               "| Suite | Setting | Variants | Models | Shared hashes | Tau-b or status |",
               "| --- | --- | --- | ---: | ---: | --- |"]
     for name, suite in report["suites"].items():
-        for rank in suite["rank_agreement"]:
+        for rank in suite["rank_agreement"] if suite["models"] else ():
             labels = " / ".join(f"`{item}`" for item in rank["variants"]) or "—"
             tau = f"{rank['tau_b']:.3f}" if rank["tau_b"] is not None else rank["verdict"]
             lines.append(f"| {name} | {rank['field']} | {labels} | {rank['shared_models']} | "
                          f"{rank['shared_tasks']} | {tau} |")
 
     missing = ", ".join(report["missing"]["fewer_than_two_scored_models"]) or "none"
+    empty = ", ".join(report["missing"]["suites_without_attempts"]) or "none"
     lines += ["", "## Missing evidence", "",
+              f"- Suites in the public inventory with no recorded attempts: {empty}.",
               f"- Suites with fewer than two models with scored task hashes include {missing}.",
               f"- {len(report['missing']['short_pairs'])} comparisons fall short of the minimum. "
               "The suite tables list those pairs, and the JSON records each pair's shared-hash shortfall. "
@@ -364,12 +372,17 @@ def render_markdown(report, command):
         details = ", ".join(f"{table} ({count})" for table, count in sorted(insufficient.items()))
         lines += ["", f"The minimum shared-hash requirement could not be met for {details}. "
                   "The before/after deadline rows use changed task hashes and describe separate task versions."]
+    audit_link = f"../{REMEDIATION}"
     lines += ["", "## Recorded sources", ""]
     lines += [f"- [`{path}`](../{path})" for path in report["sources"]]
     lines += ["", "The November 19 headroom columns are slices of the subscription run. "
               "November 20 task hashes are joined to that baseline because the headroom audit documents identical hashes. "
               "The other audit-evidence artifacts contain scripted probes, inventories, or aggregates of existing runs.",
-              ""]
+              "", f"`{PROVIDER_ERROR_REASON}` marks the {len(PROVIDER_ERROR_REPLIES)} November 14 Ling attempts "
+              f"whose final reply the provider reported as an error ([remediation audit]({audit_link}), F1). "
+              "They keep their stored outcome and are not scored. The whitespace runaways in the same audit "
+              "have an unresolved cause and remain scored. The November 19 WSL attempts take their task hashes "
+              f"from the [trial audit](../{WSL_AUDIT}).", ""]
     return "\n".join(lines)
 
 

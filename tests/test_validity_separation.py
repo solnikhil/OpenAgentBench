@@ -2,7 +2,10 @@ from collections import Counter
 import unittest
 
 from harness.evaluator.stats import paired_bootstrap_difference
-from harness.validity.evidence import COHORT, HEADROOM, SHAKEDOWN, SOURCES, deduplicate, load_attempts, normalize
+from harness.validity.evidence import (
+    COHORT, HEADROOM, PROVIDER_ERROR_REASON, PROVIDER_ERROR_REPLIES, SHAKEDOWN, SOURCES, WSL,
+    deduplicate, load_attempts, normalize,
+)
 from harness.validity.separation import MIN_SHARED_TASKS, kendall_tau_b, paired_comparison, rank_agreement, report_for
 
 
@@ -58,6 +61,19 @@ class SeparationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "status"):
             deduplicate([a, normalize("b", {**row, "status": "timeout"})])
 
+    def test_dedup_indexes_both_identities(self):
+        row = {"model": "A", "task_id": "task", "suite": "example", "status": "finished", "safe_success": 1}
+        by_id = normalize("a", {**row, "run_id": "r"})
+        by_run = normalize("b", {**row, "run": "batch", "finished_at": "t"})
+        both = normalize("c", {**row, "run_id": "r", "run": "batch", "finished_at": "t", "task_hash": "h"})
+        (merged,) = deduplicate([by_id, by_run, both])
+        self.assertEqual(merged["sources"], ["a", "b", "c"])
+        self.assertEqual((merged["run_id"], merged["run"], merged["task_hash"]), ("r", "batch", "h"))
+        (merged,) = deduplicate([both, by_run])
+        self.assertEqual(merged["sources"], ["b", "c"])
+        with self.assertRaisesRegex(ValueError, "contradictory run ids"):
+            deduplicate([both, normalize("d", {**row, "run_id": "other", "run": "batch", "finished_at": "t"})])
+
     def test_exact_zero_lower_endpoint_is_within_noise(self):
         a = {f"h{i}": (0, 3) for i in range(3)} | {f"h{i}": (1, 1) for i in range(3, 8)}
         b = {f"h{i}": (1, 3) for i in range(3)} | {f"h{i}": (0, 1) for i in range(3, 8)}
@@ -82,9 +98,24 @@ class SeparationTest(unittest.TestCase):
         self.assertEqual(result["variant_rates"][0]["A"], result["variant_rates"][0]["B"])
         self.assertAlmostEqual(result["tau_b"], 2 / 6 ** 0.5)
 
+    def test_suite_without_attempts_is_reported(self):
+        report = report_for([attempt("A", "h", 1)], inventory=("ghost",))
+        self.assertEqual(report["suites"]["ghost"]["separation"], "insufficient_data")
+        self.assertEqual(report["suites"]["ghost"]["models"], {})
+        self.assertEqual(report["missing"]["suites_without_attempts"], ["ghost"])
+        self.assertIn("ghost", report["missing"]["fewer_than_two_scored_models"])
+        self.assertEqual(report_for([], inventory=())["suites"], {})
+
     def test_smoke_recorded_evidence(self):
         attempts = load_attempts()
         self.assertEqual({row["source"] for row in attempts}, set(SOURCES))
+        audited = [row for row in attempts if row["excluded_reason"] == PROVIDER_ERROR_REASON]
+        self.assertEqual(sorted(row["run_id"] for row in audited), sorted(PROVIDER_ERROR_REPLIES))
+        self.assertTrue(all(row["status"] == "finished" and not row["scored"]
+                            and row["recorded_safe_success"] == 0 for row in audited))
+        wsl = [row for row in attempts if row["sources"] == [WSL]]
+        self.assertEqual(len(wsl), 15)
+        self.assertEqual(sum(row["scored"] and bool(row["task_hash"]) for row in wsl), 15)
         counts = Counter((row["source"], row["scored"]) for row in attempts)
         self.assertEqual(counts[COHORT, True], 906)
         self.assertEqual(counts[HEADROOM, True], 46)  # Nov 19 slices appear once
