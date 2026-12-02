@@ -9,9 +9,14 @@ def attempt(task_hash, outcome, status="finished", **fields):
 
 
 class UncertaintyTest(unittest.TestCase):
-    def test_clustered_attempts_are_resampled_within_the_same_task(self):
+    def test_single_task_has_no_cluster_interval_and_tallies_stay_whole(self):
         rows = [attempt("x", 1), attempt("x", 0), attempt("x", 1)]
-        self.assertEqual(pass_rate_interval(rows, seed=1, resamples=1000), (0, 1))
+        self.assertEqual(pass_rate_interval(rows, seed=1, resamples=1000), (None, None))
+        # Two tasks with tallies 2/3 and 1/3: whole-tally replicates can only be 1/3, 1/2 or 2/3.
+        rows += [attempt("y", 1), attempt("y", 0), attempt("y", 0)]
+        low, high = pass_rate_interval(rows, seed=1, resamples=1000)
+        self.assertAlmostEqual(low, 1 / 3)
+        self.assertAlmostEqual(high, 2 / 3)
         self.assertEqual(pass_rate_interval(rows, seed=20), pass_rate_interval(reversed(rows), seed=20))
 
     def test_outer_resampling_preserves_clusters(self):

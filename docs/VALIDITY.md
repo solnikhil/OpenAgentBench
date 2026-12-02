@@ -111,8 +111,9 @@ is reported, not required, until enough models share tasks.
 
 ## 4. Uncertainty
 
-Pass rates carry 95% intervals: a task-clustered bootstrap (resample tasks,
-then attempts within a task, fixed seed), and a Wilson interval on attempts.
+Pass rates carry 95% intervals: a task-clustered bootstrap (resample tasks
+with replacement, each task's observed tally kept whole, fixed seed; no
+interval from a single task), and a Wilson interval on attempts.
 Seed spread is reported for generated suites where several seeds of one
 family exist. Two scores whose intervals overlap substantially, or whose
 paired difference interval contains 0, are within noise and are reported

@@ -291,8 +291,8 @@ def render_markdown(report, command):
         "difference interval includes zero. These are unadjusted exploratory comparisons over "
         "selected evidence. Task hashes can share lineages, run configurations can differ, and "
         "a zero-width percentile interval can occur with sparse or unanimous outcomes.", "",
-        "Pass-rate intervals are 95% percentile intervals from resampling tasks and then attempts "
-        "within each sampled task. The Wilson interval treats attempts as independent. Neither "
+        "Pass-rate intervals are 95% percentile intervals from resampling task hashes with "
+        "replacement, keeping each task's observed tally whole; a single task has none. The Wilson interval treats attempts as independent. Neither "
         "interval accounts for model selection or establishes generalization beyond the sampled tasks.", "",
         "## Suite results", "",
         "| Suite | Verdict | Models with hashed scores | Separated pairs | Within noise | Insufficient |",

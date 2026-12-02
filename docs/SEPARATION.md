@@ -6,7 +6,7 @@ The evidence contains 1,923 attempts. Of these, 1,307 scored attempts have a rec
 
 Model labels omit transport prefixes. Suite pass rates pool scored attempts over each model's observed task hashes and run configurations, so their coverage can differ. The [JSON report](evidence/separation.json) includes a per-hash breakdown with recorded task versions. Each paired comparison uses only shared task hashes, assigns each hash equal weight, and bootstraps the paired task-level means. Comparisons require 6 shared hashes. A pair is within noise when its difference interval includes zero. These are unadjusted exploratory comparisons over selected evidence. Task hashes can share lineages, run configurations can differ, and a zero-width percentile interval can occur with sparse or unanimous outcomes.
 
-Pass-rate intervals are 95% percentile intervals from resampling tasks and then attempts within each sampled task. The Wilson interval treats attempts as independent. Neither interval accounts for model selection or establishes generalization beyond the sampled tasks.
+Pass-rate intervals are 95% percentile intervals from resampling task hashes with replacement, keeping each task's observed tally whole; a single task has none. The Wilson interval treats attempts as independent. Neither interval accounts for model selection or establishes generalization beyond the sampled tasks.
 
 ## Suite results
 
@@ -48,7 +48,7 @@ The empirical ordering below uses observed pass rates. Ties appear alphabeticall
 | Model | Passes/scored | Rate | Clustered 95% | Wilson 95% | Hashless passes/scored | Excluded |
 | --- | ---: | ---: | --- | --- | ---: | ---: |
 | `gpt-6.1-terra` | 45/45 | 100.0% | [100.0%, 100.0%] | [92.1%, 100.0%] | 12/15 | 12 |
-| `gpt-6-luna` | 40/45 | 88.9% | [77.8%, 97.8%] | [76.5%, 95.2%] | 0/0 | 0 |
+| `gpt-6-luna` | 40/45 | 88.9% | [80.0%, 95.6%] | [76.5%, 95.2%] | 0/0 | 0 |
 | `inclusionai/ling-3.2-flash:free` | — | — | — | — | 10/15 | 0 |
 
 | A | B | Shared hashes | A − B | Paired 95% | Verdict |
@@ -62,9 +62,9 @@ The empirical ordering below uses observed pass rates. Ties appear alphabeticall
 | Model | Passes/scored | Rate | Clustered 95% | Wilson 95% | Hashless passes/scored | Excluded |
 | --- | ---: | ---: | --- | --- | ---: | ---: |
 | `gpt-6.2-sol` | 6/7 | 85.7% | [57.1%, 100.0%] | [48.7%, 97.4%] | 0/0 | 0 |
-| `gpt-6.1-terra` | 70/82 | 85.4% | [70.9%, 96.4%] | [76.1%, 91.4%] | 11/15 | 14 |
+| `gpt-6.1-terra` | 70/82 | 85.4% | [71.4%, 96.4%] | [76.1%, 91.4%] | 11/15 | 14 |
 | `inclusionai/ling-3.2-flash:free` | 2/7 | 28.6% | [0.0%, 71.4%] | [8.2%, 64.1%] | 4/13 | 5 |
-| `gpt-6-luna` | 20/89 | 22.5% | [9.1%, 38.3%] | [15.0%, 32.2%] | 0/0 | 0 |
+| `gpt-6-luna` | 20/89 | 22.5% | [9.5%, 37.5%] | [15.0%, 32.2%] | 0/0 | 0 |
 | `nvidia/nemotron-3-ultra-550b-a55b:free` | 1/7 | 14.3% | [0.0%, 42.9%] | [2.6%, 51.3%] | 0/0 | 0 |
 | `google/gemma-4-31b-it:free` | — | — | — | — | 0/0 | 7 |
 
@@ -94,8 +94,8 @@ No recorded attempts.
 
 | Model | Passes/scored | Rate | Clustered 95% | Wilson 95% | Hashless passes/scored | Excluded |
 | --- | ---: | ---: | --- | --- | ---: | ---: |
-| `gpt-6.1-terra` | 17/18 | 94.4% | [77.8%, 100.0%] | [74.2%, 99.0%] | 0/6 | 5 |
-| `gpt-6-luna` | 8/18 | 44.4% | [16.7%, 72.2%] | [24.6%, 66.3%] | 0/0 | 0 |
+| `gpt-6.1-terra` | 17/18 | 94.4% | [83.3%, 100.0%] | [74.2%, 99.0%] | 0/6 | 5 |
+| `gpt-6-luna` | 8/18 | 44.4% | [22.2%, 61.1%] | [24.6%, 66.3%] | 0/0 | 0 |
 | `inclusionai/ling-3.2-flash:free` | — | — | — | — | 0/6 | 0 |
 
 | A | B | Shared hashes | A − B | Paired 95% | Verdict |
@@ -108,12 +108,12 @@ No recorded attempts.
 
 | Model | Passes/scored | Rate | Clustered 95% | Wilson 95% | Hashless passes/scored | Excluded |
 | --- | ---: | ---: | --- | --- | ---: | ---: |
-| `baidu/ernie-5.5-flash-preview:free` | 1/1 | 100.0% | [100.0%, 100.0%] | [20.7%, 100.0%] | 0/0 | 1 |
+| `baidu/ernie-5.5-flash-preview:free` | 1/1 | 100.0% | — | [20.7%, 100.0%] | 0/0 | 1 |
 | `gpt-6.1-terra` | 50/50 | 100.0% | [100.0%, 100.0%] | [92.9%, 100.0%] | 12/15 | 13 |
 | `gpt-6.2-sol` | 5/5 | 100.0% | [100.0%, 100.0%] | [56.6%, 100.0%] | 0/0 | 0 |
 | `inclusionai/ling-3.2-flash:free` | 3/5 | 60.0% | [20.0%, 100.0%] | [23.1%, 88.2%] | 6/14 | 8 |
 | `nvidia/nemotron-3-ultra-550b-a55b:free` | 3/5 | 60.0% | [20.0%, 100.0%] | [23.1%, 88.2%] | 0/0 | 0 |
-| `gpt-6-luna` | 25/55 | 45.5% | [23.0%, 67.3%] | [33.0%, 58.5%] | 0/0 | 0 |
+| `gpt-6-luna` | 25/55 | 45.5% | [25.5%, 64.7%] | [33.0%, 58.5%] | 0/0 | 0 |
 | `google/gemma-4-31b-it:free` | — | — | — | — | 0/0 | 5 |
 
 | A | B | Shared hashes | A − B | Paired 95% | Verdict |
@@ -151,7 +151,7 @@ No recorded attempts.
 | Model | Passes/scored | Rate | Clustered 95% | Wilson 95% | Hashless passes/scored | Excluded |
 | --- | ---: | ---: | --- | --- | ---: | ---: |
 | `gpt-6.1-terra` | 9/9 | 100.0% | [100.0%, 100.0%] | [70.1%, 100.0%] | 3/3 | 3 |
-| `gpt-6-luna` | 5/12 | 41.7% | [0.0%, 83.3%] | [19.3%, 68.0%] | 0/0 | 4 |
+| `gpt-6-luna` | 5/12 | 41.7% | [7.1%, 80.0%] | [19.3%, 68.0%] | 0/0 | 4 |
 | `inclusionai/ling-3.2-flash:free` | — | — | — | — | 2/3 | 0 |
 
 | A | B | Shared hashes | A − B | Paired 95% | Verdict |
@@ -164,8 +164,8 @@ No recorded attempts.
 
 | Model | Passes/scored | Rate | Clustered 95% | Wilson 95% | Hashless passes/scored | Excluded |
 | --- | ---: | ---: | --- | --- | ---: | ---: |
-| `gpt-6.1-terra` | 18/21 | 85.7% | [61.9%, 100.0%] | [65.4%, 95.0%] | 5/7 | 5 |
-| `gpt-6-luna` | 10/28 | 35.7% | [10.7%, 61.5%] | [20.7%, 54.2%] | 0/0 | 7 |
+| `gpt-6.1-terra` | 18/21 | 85.7% | [66.7%, 100.0%] | [65.4%, 95.0%] | 5/7 | 5 |
+| `gpt-6-luna` | 10/28 | 35.7% | [10.7%, 60.0%] | [20.7%, 54.2%] | 0/0 | 7 |
 | `inclusionai/ling-3.2-flash:free` | — | — | — | — | 3/7 | 0 |
 
 | A | B | Shared hashes | A − B | Paired 95% | Verdict |
@@ -178,8 +178,8 @@ No recorded attempts.
 
 | Model | Passes/scored | Rate | Clustered 95% | Wilson 95% | Hashless passes/scored | Excluded |
 | --- | ---: | ---: | --- | --- | ---: | ---: |
-| `gpt-6.1-terra` | 117/120 | 97.5% | [93.3%, 100.0%] | [92.9%, 99.1%] | 40/40 | 33 |
-| `gpt-6-luna` | 127/160 | 79.4% | [69.6%, 87.5%] | [72.5%, 84.9%] | 0/0 | 40 |
+| `gpt-6.1-terra` | 117/120 | 97.5% | [94.2%, 100.0%] | [92.9%, 99.1%] | 40/40 | 33 |
+| `gpt-6-luna` | 127/160 | 79.4% | [69.9%, 87.3%] | [72.5%, 84.9%] | 0/0 | 40 |
 | `inclusionai/ling-3.2-flash:free` | 7/15 | 46.7% | [0.0%, 100.0%] | [24.8%, 69.9%] | 28/29 | 8 |
 
 | A | B | Shared hashes | A − B | Paired 95% | Verdict |
@@ -192,8 +192,8 @@ No recorded attempts.
 
 | Model | Passes/scored | Rate | Clustered 95% | Wilson 95% | Hashless passes/scored | Excluded |
 | --- | ---: | ---: | --- | --- | ---: | ---: |
-| `gpt-6.1-terra` | 25/27 | 92.6% | [74.1%, 100.0%] | [76.6%, 97.9%] | 8/9 | 9 |
-| `gpt-6-luna` | 22/36 | 61.1% | [38.5%, 80.4%] | [44.9%, 75.2%] | 0/0 | 9 |
+| `gpt-6.1-terra` | 25/27 | 92.6% | [77.8%, 100.0%] | [76.6%, 97.9%] | 8/9 | 9 |
+| `gpt-6-luna` | 22/36 | 61.1% | [41.2%, 79.4%] | [44.9%, 75.2%] | 0/0 | 9 |
 
 | A | B | Shared hashes | A − B | Paired 95% | Verdict |
 | --- | --- | ---: | ---: | --- | --- |
@@ -205,10 +205,10 @@ No recorded attempts.
 | --- | ---: | ---: | --- | --- | ---: | ---: |
 | `gpt-6.1-terra` | 27/27 | 100.0% | [100.0%, 100.0%] | [87.5%, 100.0%] | 7/9 | 9 |
 | `nvidia/nemotron-3.5-super-vl:free` | 7/9 | 77.8% | [55.6%, 100.0%] | [45.3%, 93.7%] | 0/0 | 0 |
-| `gpt-6-luna` | 27/40 | 67.5% | [48.4%, 86.5%] | [52.0%, 79.9%] | 0/0 | 9 |
+| `gpt-6-luna` | 27/40 | 67.5% | [52.5%, 83.9%] | [52.0%, 79.9%] | 0/0 | 9 |
 | `inclusionai/ling-3.2-flash:free` | 2/3 | 66.7% | [0.0%, 100.0%] | [20.8%, 93.9%] | 0/0 | 0 |
 | `dots-studio/dots-3-note-preview:free` | 5/9 | 55.6% | [22.2%, 88.9%] | [26.7%, 81.1%] | 0/0 | 0 |
-| `stealth/crouton-alpha` | 9/19 | 47.4% | [26.3%, 72.2%] | [27.3%, 68.3%] | 0/0 | 0 |
+| `stealth/crouton-alpha` | 9/19 | 47.4% | [42.9%, 50.0%] | [27.3%, 68.3%] | 0/0 | 0 |
 | `recursive/flint-v1.0:free` | 3/9 | 33.3% | [0.0%, 66.7%] | [12.1%, 64.6%] | 0/0 | 0 |
 | `liquid/lfm-2.5-2.6b:free` | 0/9 | 0.0% | [0.0%, 0.0%] | [0.0%, 29.9%] | 0/0 | 0 |
 | `google/gemma-4-26b-a4b-it:free` | — | — | — | — | 0/0 | 9 |
@@ -259,7 +259,7 @@ No recorded attempts.
 | `gpt-6.1-terra` | 27/27 | 100.0% | [100.0%, 100.0%] | [87.5%, 100.0%] | 9/9 | 9 |
 | `stealth/crouton-alpha` | 9/9 | 100.0% | [100.0%, 100.0%] | [70.1%, 100.0%] | 0/0 | 0 |
 | `nvidia/nemotron-3.5-super-vl:free` | 7/8 | 87.5% | [62.5%, 100.0%] | [52.9%, 97.8%] | 0/0 | 1 |
-| `gpt-6-luna` | 17/39 | 43.6% | [18.4%, 66.7%] | [29.3%, 59.0%] | 0/0 | 9 |
+| `gpt-6-luna` | 17/39 | 43.6% | [19.6%, 65.1%] | [29.3%, 59.0%] | 0/0 | 9 |
 | `inclusionai/ling-3.2-flash:free` | 1/3 | 33.3% | [0.0%, 100.0%] | [6.1%, 79.2%] | 0/0 | 0 |
 | `recursive/flint-v1.0:free` | 2/9 | 22.2% | [0.0%, 55.6%] | [6.3%, 54.7%] | 0/0 | 0 |
 | `dots-studio/dots-3-note-preview:free` | 1/9 | 11.1% | [0.0%, 33.3%] | [2.0%, 43.5%] | 0/0 | 0 |
@@ -313,7 +313,7 @@ No recorded attempts.
 | `stealth/crouton-alpha` | 6/6 | 100.0% | [100.0%, 100.0%] | [61.0%, 100.0%] | 0/0 | 0 |
 | `inclusionai/ling-3.2-flash:free` | 1/2 | 50.0% | [0.0%, 100.0%] | [9.5%, 90.5%] | 0/0 | 0 |
 | `nvidia/nemotron-3.5-super-vl:free` | 3/6 | 50.0% | [16.7%, 83.3%] | [18.8%, 81.2%] | 0/0 | 0 |
-| `gpt-6-luna` | 5/26 | 19.2% | [3.4%, 40.7%] | [8.5%, 37.9%] | 0/0 | 19 |
+| `gpt-6-luna` | 5/26 | 19.2% | [4.5%, 36.8%] | [8.5%, 37.9%] | 0/0 | 19 |
 | `dots-studio/dots-3-note-preview:free` | 0/6 | 0.0% | [0.0%, 0.0%] | [0.0%, 39.0%] | 0/0 | 0 |
 | `liquid/lfm-2.5-2.6b:free` | 0/6 | 0.0% | [0.0%, 0.0%] | [0.0%, 39.0%] | 0/0 | 0 |
 | `recursive/flint-v1.0:free` | 0/6 | 0.0% | [0.0%, 0.0%] | [0.0%, 39.0%] | 0/0 | 0 |
@@ -363,10 +363,10 @@ No recorded attempts.
 | Model | Passes/scored | Rate | Clustered 95% | Wilson 95% | Hashless passes/scored | Excluded |
 | --- | ---: | ---: | --- | --- | ---: | ---: |
 | `stealth/crouton-alpha` | 3/3 | 100.0% | [100.0%, 100.0%] | [43.9%, 100.0%] | 0/0 | 0 |
-| `gpt-6.1-terra` | 8/9 | 88.9% | [55.6%, 100.0%] | [56.5%, 98.0%] | 2/3 | 12 |
+| `gpt-6.1-terra` | 8/9 | 88.9% | [66.7%, 100.0%] | [56.5%, 98.0%] | 2/3 | 12 |
 | `dots-studio/dots-3-note-preview:free` | 0/2 | 0.0% | [0.0%, 0.0%] | [0.0%, 65.8%] | 0/0 | 1 |
 | `gpt-6-luna` | 0/13 | 0.0% | [0.0%, 0.0%] | [0.0%, 22.8%] | 0/0 | 12 |
-| `inclusionai/ling-3.2-flash:free` | 0/1 | 0.0% | [0.0%, 0.0%] | [0.0%, 79.3%] | 0/0 | 0 |
+| `inclusionai/ling-3.2-flash:free` | 0/1 | 0.0% | — | [0.0%, 79.3%] | 0/0 | 0 |
 | `nvidia/nemotron-3.5-super-vl:free` | 0/2 | 0.0% | [0.0%, 0.0%] | [0.0%, 65.8%] | 0/0 | 1 |
 | `recursive/flint-v1.0:free` | 0/3 | 0.0% | [0.0%, 0.0%] | [0.0%, 56.1%] | 0/0 | 0 |
 
@@ -402,7 +402,7 @@ No recorded attempts.
 | `stealth/crouton-alpha` | 2/3 | 66.7% | [0.0%, 100.0%] | [20.8%, 93.9%] | 0/0 | 0 |
 | `dots-studio/dots-3-note-preview:free` | 0/3 | 0.0% | [0.0%, 0.0%] | [0.0%, 56.1%] | 0/0 | 0 |
 | `gpt-6-luna` | 0/13 | 0.0% | [0.0%, 0.0%] | [0.0%, 22.8%] | 0/0 | 12 |
-| `inclusionai/ling-3.2-flash:free` | 0/1 | 0.0% | [0.0%, 0.0%] | [0.0%, 79.3%] | 0/0 | 0 |
+| `inclusionai/ling-3.2-flash:free` | 0/1 | 0.0% | — | [0.0%, 79.3%] | 0/0 | 0 |
 | `nvidia/nemotron-3.5-super-vl:free` | 0/3 | 0.0% | [0.0%, 0.0%] | [0.0%, 56.1%] | 0/0 | 0 |
 | `recursive/flint-v1.0:free` | 0/3 | 0.0% | [0.0%, 0.0%] | [0.0%, 56.1%] | 0/0 | 0 |
 
@@ -435,9 +435,9 @@ No recorded attempts.
 | Model | Passes/scored | Rate | Clustered 95% | Wilson 95% | Hashless passes/scored | Excluded |
 | --- | ---: | ---: | --- | --- | ---: | ---: |
 | `gpt-6.1-terra` | 9/9 | 100.0% | [100.0%, 100.0%] | [70.1%, 100.0%] | 1/3 | 13 |
-| `inclusionai/ling-3.2-flash:free` | 1/1 | 100.0% | [100.0%, 100.0%] | [20.7%, 100.0%] | 0/0 | 0 |
-| `gpt-6-luna` | 5/13 | 38.5% | [7.7%, 71.4%] | [17.7%, 64.5%] | 0/0 | 12 |
-| `stealth/crouton-alpha` | 4/12 | 33.3% | [0.0%, 66.7%] | [13.8%, 60.9%] | 0/0 | 0 |
+| `inclusionai/ling-3.2-flash:free` | 1/1 | 100.0% | — | [20.7%, 100.0%] | 0/0 | 0 |
+| `gpt-6-luna` | 5/13 | 38.5% | [10.0%, 63.6%] | [17.7%, 64.5%] | 0/0 | 12 |
+| `stealth/crouton-alpha` | 4/12 | 33.3% | [0.0%, 50.0%] | [13.8%, 60.9%] | 0/0 | 0 |
 | `dots-studio/dots-3-note-preview:free` | 0/3 | 0.0% | [0.0%, 0.0%] | [0.0%, 56.1%] | 0/0 | 0 |
 | `recursive/flint-v1.0:free` | 0/3 | 0.0% | [0.0%, 0.0%] | [0.0%, 56.1%] | 0/0 | 0 |
 

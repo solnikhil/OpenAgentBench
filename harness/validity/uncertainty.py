@@ -35,9 +35,9 @@ def pass_rate_interval(attempts, method="cluster_bootstrap", seed=BOOTSTRAP_SEED
                        resamples=BOOTSTRAP_RESAMPLES):
     """Return (low, high), or (None, None) when no interval is available.
 
-    Cluster bootstrap resamples task hashes, then draws each selected task's
-    original number of attempts with replacement. Each replicate is the
-    attempt-weighted pass rate. Wilson treats scored attempts as binomial trials.
+    Cluster bootstrap resamples task hashes with replacement, keeping each
+    task's observed (passes, scored) tally whole; each replicate is the ratio
+    of summed passes to summed attempts. A single task has no interval. Wilson treats scored attempts as binomial trials.
     Seed spread is the observed min/max of rates by explicit integer/string
     seed (at least two seeds, all scored attempts labeled). It is descriptive.
     """
@@ -66,6 +66,9 @@ def pass_rate_interval(attempts, method="cluster_bootstrap", seed=BOOTSTRAP_SEED
         return float(min(means)), float(max(means))
 
     clusters = list(task_counts(rows).values())
+    if len(clusters) < 2:
+        # One task gives no between-task variation to resample; no interval.
+        return None, None
     if all(outcome == outcomes[0] for outcome in outcomes):
         return float(outcomes[0]), float(outcomes[0])
     rng = random.Random(seed)
@@ -73,13 +76,11 @@ def pass_rate_interval(attempts, method="cluster_bootstrap", seed=BOOTSTRAP_SEED
     for _ in range(resamples):
         successes = size = 0
         for _ in clusters:
+            # Whole observed task tallies: their spread already carries the
+            # attempt-level variation, so attempts are not redrawn (that would
+            # count repeat variability twice).
             passed, count = clusters[rng.randrange(len(clusters))]
-            if passed in (0, count):
-                successes += passed
-            else:
-                # Resampling binary attempts is a binomial draw. The
-                # per-attempt form works on all supported Python versions.
-                successes += sum(rng.randrange(count) < passed for _ in range(count))
+            successes += passed
             size += count
         samples.append(Fraction(successes, size))
     samples.sort()
