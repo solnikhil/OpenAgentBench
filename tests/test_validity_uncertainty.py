@@ -33,6 +33,14 @@ class UncertaintyTest(unittest.TestCase):
         self.assertEqual(pass_rate_interval(rows[:2], "seed_spread"), (None, None))
         self.assertEqual(pass_rate_interval(rows + [attempt("d", 0)], "seed_spread"), (None, None))
 
+    def test_interval_endpoints_are_exact_rationals_serialized_as_floats(self):
+        rows = [attempt("a", 1), attempt("a", 0), attempt("a", 0), attempt("b", 1)] * 2
+        for method in ("cluster_bootstrap", "seed_spread"):
+            low, high = pass_rate_interval([{**row, "seed": i % 2} for i, row in enumerate(rows)], method)
+            self.assertEqual((type(low), type(high)), (float, float))
+        self.assertEqual(pass_rate_interval([attempt("a", 0, seed=0), attempt("b", 1, seed=1)], "seed_spread"),
+                         (0.0, 1.0))
+
     def test_invalid_interval_inputs_and_noise_boundaries(self):
         self.assertEqual(pass_rate_interval([]), (None, None))
         with self.assertRaisesRegex(ValueError, "task hash"):
