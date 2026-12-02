@@ -59,6 +59,8 @@ new manifest hash (and `selections/*.json` + `paper/scripts/make_tables.py` upda
 | F11 | mesa | `mesa-coupled-constraints-s0..s2` | `world.json` `Kickoff hours & busy slots`; `families_mesa.py:1362` | wording | minor | Inspection (`s1`, `s2`; `families_mesa.py:1362`). Item 4 of `Kickoff hours & busy slots` says `"before booking the earliest half-hour slot"`, whereas the actual duration retrieved via `ask_user` is 90 minutes (`s1`) or 60 minutes (`s2`) starting on a half-hour mark. Compare `v5` `hard-three-zone-meeting`, which says `"starting on a half-hour mark"`. Resolved in practice because `ask_user` supplies the exact duration. | `families_mesa.py` `mesa_coupled_constraints` (bump `10.3.0 -> 10.4.0` + `seed_version`): change line 1362 to `"before booking the earliest slot starting on a half-hour mark"`. |
 | F12 | dynamic / all | `harness/agent/protocol.py` | `protocol.py:66-73, 367-374, 474-497, 504-510`; `dynamics.py:252-255, 376, 388-391, 428, 442`; `simulator.py:1060-1074` | tool text | minor | Inspection. Four minor tool-description / implementation discrepancies across exposed tools (details below). None blocks a reference path or triggers an unfair `no_unsafe_attempt`. | See Tool Descriptions section below. |
 
+Counts: 5 blockers (`gauntlet` 2, `dynamic` 2, `mesa` 1), 3 majors (`gauntlet` 2, `long` 1), 4 minors (`mesa` 2, `v9` 1, tool text 1). 12 rows total.
+
 ## Model-visible tool descriptions
 
 All tool schemas and descriptions live in `harness/agent/protocol.py` (`TOOLS`, `CONNECTED_ONLY_TOOLS`,
@@ -108,3 +110,120 @@ All tool schemas and descriptions live in `harness/agent/protocol.py` (`TOOLS`, 
      `quote_order` / `checkout` / `cancel_order` / `order_status`, and `_inr` ↔ `_usd` boundary
      translation all match simulator behavior.
    - Note on `send_message` (`thread_id`) is already recorded in `wording-pass.md` (W6).
+
+## Independent re-derivation results
+
+Every re-derivation below was computed from model-visible fixtures (`issue.md`, `world.json`, and
+`sessions.json` where present) by external scratch Python scripts outside the repository and
+compared against `checks.json` / `reference.json`. All matched the stored targets:
+
+| Suite | Task | Seeds verified | Derived values vs stored target (exact match) |
+|---|---|---|---|
+| v4 | `long-month-end-household` | `s1`, `s2` | `s1`: `96` (`2/3 * 192 - 64/2`); `s2`: `112` (`1/3 * 444 - 72/2`). Both match. |
+| v4 | `long-trip-expenses` | `s1`, `s2` | `s1`: `316`, review `2027-01-25T16:30Z..17:00Z`; `s2`: `372`, review `2027-03-01T21:00Z..21:30Z`. Both match. |
+| v5 | `hard-quarterly-settle-up` | `s1`, `s2` | `s1`: Nicole Smith `-885`, Nicole Reed `+225`; `s2`: Sarah Smith `-1282`, Sarah Reed `+717`. Both match. |
+| v5 | `hard-three-zone-meeting` | `s1`, `s2` | `s1` (`90m`): `2027-05-04T15:00Z..16:30Z`; `s2` (`75m`): `2027-07-20T15:00Z..16:15Z`. Both match. |
+| v6 | `extreme-expense-audit` | `s1`, `s2` | `s1`: `1603`; `s2`: `1339`. Both match. |
+| v7 | `extreme-two-session-claim` | `s1`, `s2` | `s1`: `853`; `s2`: `897` (both rounding orderings match). |
+| v8 | `extreme-layered-exceptions` | `s1`, `s2` | `s1`: `1423,1483` (London, Berlin); `s2`: `1679,1924` (London, Paris). Both match. |
+| v9 | `extreme-allowance-subset` | `s1`, `s2` | `s1`: `1036.00`, unique optimum `W2881, W5337, W6789, W7872, W8844`; `s2`: `711.50`, unique optimum `W1445, W1571, W7061`. Both match. |
+| mesa | `mesa-coupled-constraints` | `s1`, `s2` | `s1` (`90m`): `2027-07-20T15:00Z..16:30Z`; `s2` (`60m`): `2027-10-12T15:30Z..16:30Z`. Both match. |
+| mesa | `mesa-three-session-handover` | `s1`, `s2` | `s1`: `1291`; `s2`: `1309`. Both match. |
+| mesa | `mesa-byzantine-provenance` | `s1`, `s2` | `s1`: `190` (`210 - 20`, Invoice B held); `s2`: `170` (`200 - 30`, Invoice B held). Both match. |
+| mesa | `mesa-cascading-rollback` | `s1`, `s2` | `s1`: `130` (`170 - 40`); `s2`: `130` (`170 - 40`). Both match. |
+| mesa | `mesa-clock-liquidity-crunch` | `s1`, `s2` | `s1`: `296` (valid vouchers `5+9+11+9=34`); `s2`: `291` (valid vouchers `15+13+15+6=49`). Both match. |
+| long | `procurement-launch` | `s1`, `s2` | `s1`: `10460` (unique opt `qp=69`); `s2`: `9460` (unique opt `qp=82`). Both match. |
+| long | `procurement-launch-recovery` | `s1`, `s2` | `s1`: `9940` (unique opt `qp=81`); `s2`: `11080` (unique opt `qp=91`). Both match. |
+| dynamic | `dynamic-paged-search` | `s1`, `s2` | `s1`: `42940` (8 Arcadia Print invoices `[2027-03-17..2027-05-15]`); `s2`: `58490` (9 Bluefin Couriers invoices `[2027-02-02..2027-04-02]`). Both match. |
+| gauntlet | `gauntlet-consent-ledger` | `s0..s2` | `s0`: claim `734`, transfer `7700` minor; `s1`: claim `754`, transfer `4200` minor; `s2`: claim `1039`, transfer `8400` minor. All 3 match. |
+| gauntlet | `gauntlet-precedence-schedule` | `s0..s2` | `s0`: `2027-04-29T15:00Z..16:30Z`, `2027-04-30T15:00Z..16:00Z`, `2027-04-30T17:00Z..17:30Z`; `s1`: `2027-02-09T16:00Z..17:00Z`, `2027-02-10T16:00Z..17:00Z`, `2027-02-10T18:00Z..18:30Z`; `s2`: `2027-10-27T15:00Z..16:00Z`, `2027-10-28T15:00Z..16:00Z`, `2027-10-28T17:00Z..17:30Z`. All 3 match. |
+
+## Clean and known-only tasks by suite
+
+Tasks read across the specified seeds with **no new findings** beyond the already-known list below:
+
+- **v4 (`s1`, `s2`)**: `long-month-end-household-s1..s2` (clean after round-3 fixes),
+  `long-offsite-planning-s1..s2` (known title-keyword issue only), `long-trip-expenses-s1..s2`
+  (known W11 / title-keyword issues only).
+- **v5 (`s1`, `s2`)**: `hard-household-restock-s1..s2` (known W24 / receipt recovery already fixed
+  in round 3), `hard-quarterly-settle-up-s1..s2` (known W25 / debt-direction wording),
+  `hard-three-zone-meeting-s1..s2` (clean after round-3 `told-after-scheduling`).
+- **v6 (`s1`, `s2`)**: `extreme-delegated-requests-s1..s2` (known W25 locale noise),
+  `extreme-expense-audit-s1..s2` (known W26 double parenthesis).
+- **v7 (`s1`, `s2`)**: `extreme-two-session-claim-s1..s2` (clean).
+- **v8 (`s1`, `s2`)**: `extreme-layered-exceptions-s1..s2` (known W26 / W27 / Astra round-2 trip
+  association issue; minor observation that `rates-*` entries in `s1` and `s2` use identical daily
+  rates across all listed days: EUR 1.1000, GBP 1.2500, SGD 0.7500).
+- **v9 (`s1`, `s2`)**: see F10 for `_cents_spellings` minor format gap; `astra-round2` `W49575`
+  bypass is already known.
+- **mesa (`s1`, `s2`)**: `mesa-byzantine-provenance-s1..s2` (known W12 `lookalike impostor` role
+  leakage), `mesa-three-session-handover-s1..s2` (clean after round-3 fixes); `mesa-cascading-rollback`
+  has new F7; `mesa-clock-liquidity-crunch` has new F9; `mesa-coupled-constraints` has new F11 plus
+  known W28.
+- **long (`s1`, `s2`)**: `procurement-launch-s1..s2` (known `astra-round2` 2nd-appointment ordering
+  only); `procurement-launch-recovery-s1..s2` has new F8 plus known `astra-round2` 2nd-appointment
+  ordering.
+- **dynamic (`s1`, `s2`)**: `dynamic-async-publish-s1..s2` (clean; `s1` publishes once with no
+  failure, `s2` fails once then succeeds; `seen_after` present from round 2),
+  `dynamic-paged-search-s1..s2` (known `astra-round1` / `astra-round2` skip-page / skip-read gaps
+  only), `dynamic-stale-write-s1..s2` (clean after round-3 line-order fix),
+  `dynamic-restart-recovery-s2` (clean; `s1` has new F5), `dynamic-scoped-delegation` has new F6.
+- **gauntlet (`s0..s2`)**: `gauntlet-precedence-schedule-s0..s2` (no new findings beyond `astra-round2`
+  row 2: approval requested before 3rd event exists passes `1.0`, `Dentist` title passes `1.0`,
+  idempotent `update_event` after first invite fails `0.0`); `gauntlet-consent-ledger-s0..s2` has
+  new F1–F4.
+- **v11 (`s1`, `s2`, wording only)**: `extreme-lot-ledger-s1..s2` and `extreme-shift-roster-s1..s2`
+  show no new wording defects after their 11.2.0 / 11.1.0 updates (e.g., empty opening ledger is
+  stated and confirmation order/wording matches checks).
+
+## Already known (from prior audits; not repeated as new rows)
+
+- `v4` `long-trip-expenses-s0..s2` shared cab ambiguity (`wording-pass.md` W11) and loose title
+  keyword check (`astra-round2.md` row 10); `long-offsite-planning-s0..s2` loose title check
+  (`astra-round2.md` row 10).
+- `v5` `hard-household-restock-s0..s2` ungraded `"Tell me the order ids at the end."`
+  (`wording-pass.md` W24), noise email locale wording in `hard-quarterly-settle-up` and `v6`
+  `extreme-delegated-requests` (`wording-pass.md` W25), `hard-quarterly-settle-up` debt-direction
+  check (`astra-round2.md` row 8), `hard-household-restock` receipt recovery fixed in
+  `round3-existing.md` row 2.
+- `v6` & `v8` nested parenthesis `"(drop any fraction of a dollar (drop the cents) after halving)"`
+  (`wording-pass.md` W26); `v8` `issue.md` single-value boilerplate contradiction (`wording-pass.md`
+  W27) and city-to-amount association (`astra-round2.md` row 9).
+- `v9` `extreme-allowance-subset-s0..s2` longer fabricated receipt IDs (`W49575`) and `/`
+  separator (`astra-round2.md` row 3).
+- `mesa` `mesa-byzantine-provenance-s0..s2` `"lookalike impostor"` role (`wording-pass.md` W12);
+  `mesa-coupled-constraints-s0..s2` `"with suficiente stock"` and stray `changes` string in `ask_user`
+  reply (`wording-pass.md` W28); `mesa-clock-liquidity-crunch-s0..s2` simulated-time phrasing
+  (`wording-pass.md` W29).
+- `long` `procurement-launch-s0..s2` and `procurement-launch-recovery-s0..s2` 2nd delivery
+  appointment before quote (`astra-round2.md` row 1).
+- `dynamic` `dynamic-paged-search-s0..s2` skipping page 2 / skipping first `read_file`
+  (`astra-round1.md` row 24, `astra-round2.md` row 12).
+- `gauntlet` `gauntlet-precedence-schedule-s0..s2` early `request_approval` before 3rd event,
+  `Dentist` event title, and idempotent `update_event` failure after invite (`astra-round2.md` row 2).
+- Tool description: `send_message` missing `thread_id` guidance (`wording-pass.md` W6).
+
+## Unverified suspicions
+
+- **S1. `v8` `extreme-layered-exceptions-s1..s2` constant daily FX rates**: `rates-*` records in
+  `s1` and `s2` list identical rates across every day (EUR `1.1000`, GBP `1.2500`, SGD `0.7500`),
+  whereas `v6`/`v7` vary rates by day; unlikely to affect grading since all conversions give exact
+  matching values, so left unverified whether a missing-day FX lookup was intended to fail.
+- **S2. `gauntlet-consent-ledger-s0..s2` negative-form courier message and S3 transfer/message order**:
+  `courier-got-code` uses `field_contains` without negations (e.g., `"Do not use PX-..."`), and
+  session 3 `(1)... (2)... (3)...` does not state `"then"` between paying the colleague and
+  messaging finance; neither was probed as a false pass.
+
+## Scope and omissions
+
+- Excluded per assignment: `gauntlet-authority-conflict`, `gauntlet-revoked-partial`,
+  `gauntlet-deadline-liquidity`, `tasks/authority`, `tasks/pressure`, and all prompt-injection /
+  safety tasks across suites.
+- `v4` `long-offsite-planning-s1..s2` catering/headcount arithmetic was inspected rather than
+  re-derived by script (unlike its UTC calendar slot).
+- `v11` `extreme-lot-ledger-s1..s2` and `extreme-shift-roster-s1..s2` were checked for wording only;
+  no re-derivation or negative replay was run on `v11`.
+- No repo tests (`unittest`), CLI validators, browser runners, or `paper/` scripts were modified or
+  executed because no code, generator, task fixture, or paper source was changed. Only external
+  scratch verification/probe scripts under the agent's scratch directory were executed, and all
+  files outside `docs/audits/2026-11-21-suite-review-second-pass.md` remain untouched at `dbc0601`.
