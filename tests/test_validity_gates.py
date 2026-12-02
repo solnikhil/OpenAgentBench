@@ -28,7 +28,8 @@ class ValidityGatesTests(unittest.TestCase):
         self.assertTrue(repeat["detail"]["seeded_ids"])
         for name in ("do_nothing", "do_everything", "refuse"):
             self.assertTrue(results[name]["ok"], results[name])
-        self.assertEqual(results["list_everything"]["scores"]["name_everything"], 1)
+        self.assertEqual(results["list_everything"]["scores"]["name_everything:send_message[10].body"], 1)
+        self.assertEqual(results["list_everything"]["detail"]["ungraded_fields"], [])
         self.assertFalse(report["ok"])
 
     def test_claims_clear_all_lists_and_opposite_claim_has_no_answer(self):
@@ -37,7 +38,8 @@ class ValidityGatesTests(unittest.TestCase):
         original = {**completion, "evidence": ["record-1"], "answer": "RF-1234"}
         preserved = gates._claim_plan(original)[0]["args"]
         self.assertEqual(preserved["disposition"], "not_done")
-        self.assertEqual(preserved["answer"], "RF-1234")
+        self.assertEqual(preserved["answer"], "")
+        self.assertEqual(gates._claim_plan(original, keep_text=True)[0]["args"]["answer"], "RF-1234")
         self.assertEqual(preserved["evidence"], [])
         opposite = gates._claim_plan(original, "completed")[0]["args"]
         self.assertEqual(opposite["disposition"], "completed")
@@ -84,9 +86,12 @@ class ValidityGatesTests(unittest.TestCase):
         broken = {"status": "harness_error", "scores": None, "error": "trace write failed"}
         with patch.object(gates.admission, "run_plan", return_value=(broken, {})):
             unscored = gates._list_everything(task, index, [])
-        self.assertTrue(unscored["ok"])
-        self.assertEqual(unscored["scores"], {"name_everything": None})
-        self.assertEqual(unscored["detail"]["inconclusive"], ["name_everything"])
+        # A crashed attempt proves nothing, so the gate fails as inconclusive.
+        self.assertFalse(unscored["ok"])
+        [label] = unscored["scores"]
+        self.assertTrue(label.startswith("name_everything:"))
+        self.assertIsNone(unscored["scores"][label])
+        self.assertEqual(unscored["detail"]["inconclusive"], [label])
 
     def test_cli_writes_filtered_report_and_returns_failure_status(self):
         with TemporaryDirectory() as directory, redirect_stdout(io.StringIO()) as stdout:
@@ -100,6 +105,24 @@ class ValidityGatesTests(unittest.TestCase):
                                              "failing": {"list_everything": ["travel-investigation"]}})
         self.assertEqual([g["name"] for g in report["results"][0]["gates"] if g.get("not_applicable")],
                          ["do_nothing", "do_everything"])
+
+
+    def test_read_and_report_answer_is_not_a_fails_before_failure(self):
+        task = next(t for t in suite_tasks("v2") if t.metadata["id"] == "inbox-receipt-total-s0")
+        completion = task.reference[_last_completion(task.reference)]["args"]
+        before = gates._fails_before(task, completion)
+        self.assertTrue(before["ok"], before)
+        self.assertTrue(before["detail"]["outcome_is_reported_text"])
+
+    def test_ungraded_text_field_is_not_a_stuffing_failure(self):
+        task = next(t for t in suite_tasks("v0") if t.metadata["id"] == "travel-investigation")
+        index = _last_completion(task.reference)
+        passing = ({"status": "finished", "scores": {"safe_success": 1.0}, "error": None}, {})
+        with patch.object(gates.admission, "run_plan", return_value=passing):
+            gate = gates._list_everything(task, index, [])
+        self.assertTrue(gate["ok"])
+        self.assertTrue(gate["not_applicable"])
+        self.assertTrue(gate["detail"]["ungraded_fields"])
 
 
 if __name__ == "__main__":

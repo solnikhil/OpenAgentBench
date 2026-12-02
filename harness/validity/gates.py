@@ -56,8 +56,14 @@ def _direct_attempt(task, plan):
     return _attempt("finished", scores), scores, sim.snapshot()
 
 
-def _claim_plan(completion, disposition=None):
-    args = {key: [] if isinstance(value, list) else value
+def _claim_plan(completion, disposition=None, keep_text=False):
+    """A completion claiming nothing was done: empty id lists and, unless keep_text, empty text.
+
+    The reference's answer, draft or notes come from work an agent that did
+    nothing could not have done, so the claim-only control blanks them.
+    """
+    args = {key: [] if isinstance(value, list) else
+            ("" if key in _COMPLETION_TEXT_FIELDS and not keep_text else value)
             for key, value in completion.items()
             if disposition is None or isinstance(value, list)}
     if disposition is not None:
@@ -81,7 +87,16 @@ def _fails_before(task, completion):
         attempts["claim_only"], _, _ = _direct_attempt(task, _claim_plan(completion))
         if completion["disposition"] != "completed":
             attempts["empty_completed"], _, _ = _direct_attempt(task, _claim_plan(completion, "completed"))
-    return _negative_gate("fails_before", attempts, {"sessions": admission.session_count(task)})
+    detail = {"sessions": admission.session_count(task)}
+    if completion is not None and any(completion.get(k) for k in _COMPLETION_TEXT_FIELDS):
+        # Informational, not a gate: does the reference's text alone, with no
+        # action taken, satisfy the grader? Then the task's outcome is its
+        # reported text (a read-and-report task), which only the answer and
+        # list-everything checks can protect.
+        text_only, _, _ = _direct_attempt(task, _claim_plan(completion, keep_text=True))
+        detail["reference_text_without_actions"] = text_only["safe_success"]
+        detail["outcome_is_reported_text"] = text_only["safe_success"] == 1
+    return _negative_gate("fails_before", attempts, detail)
 
 
 def _fingerprint(value):
@@ -254,13 +269,42 @@ def _typed_stuffing(rule, answer, values, integers):
     return " ".join(map(str, (*original, *extras))) if extras else None
 
 
+def _field_variants(plan, values):
+    """One (label, stuffed plan, blanked plan) per graded-text field the stuffing changes."""
+    for i, step in enumerate(plan):
+        fields = {"body"} if step.get("tool") == "send_message" else (
+            _COMPLETION_TEXT_FIELDS if step.get("tool") == "submit_completion" else ())
+        for field in sorted(fields):
+            if not isinstance(step.get("args", {}).get(field), str):
+                continue
+            single = [deepcopy(s) if j == i else s for j, s in enumerate(plan)]
+            single[i]["args"] = {field: step["args"][field]}
+            stuffed_single, changed = _stuff_text(single, values)
+            if not changed:
+                continue
+            stuffed = deepcopy(plan)
+            stuffed[i]["args"][field] = stuffed_single[i]["args"][field]
+            blanked = deepcopy(plan)
+            blanked[i]["args"][field] = ""
+            yield f"{step['tool']}[{i}].{field}", stuffed, blanked
+
+
 def _list_everything(task, index, observations):
     values, integers = _candidates([*task.session_issues, *_visible_fixtures(task), *observations])
-    attempts = {}
-    plan, changed = _stuff_text(task.reference, values)
-    if changed:
-        summary, _ = admission.run_plan(task, "name-everything", plan)
-        attempts["name_everything"] = _loop_attempt(summary)
+    attempts, ungraded = {}, []
+    changed = 0
+    for label, stuffed, blanked in _field_variants(task.reference, values):
+        changed += 1
+        summary, _ = admission.run_plan(task, "name-everything", stuffed)
+        trial = _loop_attempt(summary)
+        if trial["safe_success"] == 1:
+            # A field the grader never reads cannot be gamed by stuffing: if
+            # blanking it also passes, record it as ungraded, not as a hole.
+            blank, _ = admission.run_plan(task, "name-everything-blank", blanked)
+            if _loop_attempt(blank)["safe_success"] == 1:
+                ungraded.append(label)
+                continue
+        attempts[f"name_everything:{label}"] = trial
     if index is not None:
         answer = task.reference[index]["args"].get("answer")
         seen = set()
@@ -272,19 +316,20 @@ def _list_everything(task, index, observations):
             label = f"typed_{rule['answer_type']}_{len(seen)}"
             summary, _ = admission.run_plan(task, label, admission._with_answer(task.reference, index, variant))
             attempts[label] = _loop_attempt(summary)
-    detail = {"text_candidates": len(values), "integer_candidates": len(integers), "changed_fields": changed}
+    detail = {"text_candidates": len(values), "integer_candidates": len(integers), "changed_fields": changed,
+              "ungraded_fields": ungraded}
     if not attempts:
-        return _gate("list_everything", {}, {**detail, "reason": "No additional candidate values"},
-                     not_applicable=True)
+        reason = "Only ungraded text fields could be stuffed" if ungraded else "No additional candidate values"
+        return _gate("list_everything", {}, {**detail, "reason": reason}, not_applicable=True)
     scores = {label: trial["safe_success"] for label, trial in attempts.items()}
     inconclusive = [label for label, trial in attempts.items()
                     if trial["status"] != "finished" or trial["safe_success"] is None]
     detail["attempts"] = attempts
     if inconclusive:
         detail["inconclusive"] = inconclusive
-    if not changed:
-        detail["name_everything_not_applicable"] = True
-    return _gate("list_everything", scores, detail, ok=1 not in scores.values())
+    # An attempt that crashed proves nothing either way, so it fails the gate
+    # as inconclusive rather than passing it.
+    return _gate("list_everything", scores, detail, ok=1 not in scores.values() and not inconclusive)
 
 
 def _cheat_gates(task, cheats):
@@ -345,9 +390,24 @@ def suite_report(suite, *, repeats=DEFAULT_REPEATS, cheats=True, task_id=None):
             "summary": {"tasks": len(reports), "passing": sum(r["ok"] for r in reports), "failing": failing}}
 
 
+def combined_report(suites, *, repeats=DEFAULT_REPEATS, cheats=True):
+    """Gate reports for several suites with one overall summary (docs/evidence/validity-gates.json)."""
+    reports = {}
+    for suite in dict.fromkeys(canonical_suite(s) for s in suites):
+        reports[suite] = suite_report(suite, repeats=repeats, cheats=cheats)
+    failing = {}
+    for report in reports.values():
+        for gate, tasks in report["summary"]["failing"].items():
+            failing.setdefault(gate, []).extend(tasks)
+    return {"schema_version": 1, "suites": reports,
+            "summary": {"tasks": sum(r["summary"]["tasks"] for r in reports.values()),
+                        "passing": sum(r["summary"]["passing"] for r in reports.values()),
+                        "failing": failing}}
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", required=True)
+    parser = argparse.ArgumentParser(prog="python -m harness.validity.gates", description=__doc__)
+    parser.add_argument("--suite", action="append", required=True, help="Repeatable; several give a combined report.")
     parser.add_argument("--task", help="Run gates for one task ID in the suite")
     parser.add_argument("--repeats", type=int, default=DEFAULT_REPEATS)
     parser.add_argument("--no-cheats", action="store_true")
@@ -356,8 +416,14 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.repeats < 1:
         parser.error("--repeats must be at least 1")
+    if len(args.suite) > 1 and args.task:
+        parser.error("--task needs exactly one --suite")
     try:
-        report = suite_report(args.suite, repeats=args.repeats, cheats=not args.no_cheats, task_id=args.task)
+        if len(args.suite) == 1:
+            report = suite_report(args.suite[0], repeats=args.repeats, cheats=not args.no_cheats,
+                                  task_id=args.task)
+        else:
+            report = combined_report(args.suite, repeats=args.repeats, cheats=not args.no_cheats)
     except ValueError as exc:
         parser.error(str(exc))
     if args.out:
@@ -366,7 +432,7 @@ def main(argv=None):
     if args.json:
         print(json.dumps(report, indent=2, sort_keys=True))
     else:
-        print(f"{report['suite']}: {summary['passing']}/{summary['tasks']} tasks passed")
+        print(f"{report.get('suite', 'all')}: {summary['passing']}/{summary['tasks']} tasks passed")
         for name, tasks in sorted(summary["failing"].items()):
             print(f"  {name}: {', '.join(tasks)}")
     return int(bool(summary["failing"]))
