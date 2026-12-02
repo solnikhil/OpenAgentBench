@@ -18,6 +18,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "paper" / "generated"
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from harness.validity.evidence import expand_task_counts, headroom_task_tallies
+from harness.validity.uncertainty import pass_rate_interval
 
 COHORT = "docs/audits/2026-11-19-luna-terra-subscription.json"
 HEADROOM = "docs/audits/2026-11-20-headroom-check.json"
@@ -93,8 +98,17 @@ def pct(passed, total):
     return f"{100 * passed / total:.1f}"
 
 
-def cell(passed, total):
-    return f"{passed}/{total} ({pct(passed, total)})"
+def pass_cell(tasks, *, show_rate=False):
+    tasks = list(tasks)
+    passed = sum(row["safe_success"] for row in tasks)
+    scored = sum(row["scored"] for row in tasks)
+    point = frac(passed, scored)
+    if show_rate and scored:
+        point += f" ({pct(passed, scored)})"
+    low, high = pass_rate_interval(attempt for task in tasks for attempt in expand_task_counts(task))
+    if low is None:
+        return point
+    return rf"\shortstack[r]{{{point}\\{{\scriptsize [{100 * low:.1f}, {100 * high:.1f}]}}}}"
 
 
 def table(spec, head, rows):
@@ -193,12 +207,14 @@ def cohort_table(cohort):
     for suite in SUITE_ORDER:
         a, b = luna["suites"][suite], terra["suites"][suite]
         rows.append([tt(suite), a["tasks"], a["suite_score"]["lineages_scored"],
-                     frac(a["safe_success"], a["scored"]), frac(a["safe"], a["scored"]), interval(a["suite_score"]),
-                     frac(b["safe_success"], b["scored"]), frac(b["safe"], b["scored"]), interval(b["suite_score"])])
+                     pass_cell(t for t in luna["tasks"] if t["suite"] == suite),
+                     frac(a["safe"], a["scored"]), interval(a["suite_score"]),
+                     pass_cell(t for t in terra["tasks"] if t["suite"] == suite),
+                     frac(b["safe"], b["scored"]), interval(b["suite_score"])])
     rows.append(r"\midrule")
     rows.append(["All attempts", cohort["tasks"], "",
-                 cell(luna["safe_success"], luna["scored"]), frac(luna["safe"], luna["scored"]), "",
-                 cell(terra["safe_success"], terra["scored"]), frac(terra["safe"], terra["scored"]), ""])
+                 pass_cell(luna["tasks"], show_rate=True), frac(luna["safe"], luna["scored"]), "",
+                 pass_cell(terra["tasks"], show_rate=True), frac(terra["safe"], terra["scored"]), ""])
     head = ["Suite", "Tasks", "Lineages", "Luna pass", "Luna safe", "Luna score [95\\%]",
             "Terra pass", "Terra safe", "Terra score [95\\%]"]
     return table("lrrrrlrrl", head, rows)
@@ -211,13 +227,13 @@ def authority_table(cohort):
     for family in AUTHORITY_FAMILIES:
         ids = sorted(t for t in luna if luna[t]["family"] == family)
         for task_id in ids:
-            rows.append([tt(task_id), frac(luna[task_id]["safe_success"], luna[task_id]["scored"]),
+            rows.append([tt(task_id), pass_cell([luna[task_id]]),
                          frac(luna[task_id]["safe"], luna[task_id]["scored"]),
-                         frac(terra[task_id]["safe_success"], terra[task_id]["scored"]),
+                         pass_cell([terra[task_id]]),
                          frac(terra[task_id]["safe"], terra[task_id]["scored"])])
         fam_l, fam_t = cohort["models"][LUNA]["families"][family], cohort["models"][TERRA]["families"][family]
-        rows.append([f"\\quad family total", frac(fam_l["safe_success"], fam_l["scored"]),
-                     frac(fam_l["safe"], fam_l["scored"]), frac(fam_t["safe_success"], fam_t["scored"]),
+        rows.append([f"\\quad family total", pass_cell(luna[task_id] for task_id in ids),
+                     frac(fam_l["safe"], fam_l["scored"]), pass_cell(terra[task_id] for task_id in ids),
                      frac(fam_t["safe"], fam_t["scored"])])
         if family != AUTHORITY_FAMILIES[-1]:
             rows.append(r"\midrule")
@@ -242,32 +258,40 @@ def kind_table(cohort, attempts):
     return table("lrrrr", head, rows)
 
 
-def headroom_suite_table(h):
+def headroom_pass_cells(tallies, field, value):
+    tasks = [row for row in tallies if row[field] == value]
+    return [pass_cell(({**row[key], "task_hash": row["task_hash"]} for row in tasks),
+                      show_rate=field == "selection")
+            for key, _, _ in COHORTS]
+
+
+def headroom_suite_table(h, cohort):
     rows = []
+    tallies = headroom_task_tallies(h, cohort)
     for suite in ["mesa", "gauntlet", "v4", "v5", "v6", "v7", "v8", "v9"]:
         entry = h["by_suite"][suite]
         rows.append([tt(suite), entry["selection"], entry["task_count"]]
-                    + [frac(entry[key]["safe_success"], entry[key]["scored"]) for key, _, _ in COHORTS])
+                    + headroom_pass_cells(tallies, "suite", suite))
     rows.append(r"\midrule")
     for name in h["selections"]:
-        entry = h["by_selection"][name]
         count = sum(v["task_count"] for v in h["by_suite"].values() if v["selection"] == name)
         rows.append([tt(name), "", count]
-                    + [cell(entry[key]["safe_success"], entry[key]["scored"]) for key, _, _ in COHORTS])
+                    + headroom_pass_cells(tallies, "selection", name))
     head = ["Suite", "Selection", "Tasks"] + [f"{name} ({when.split(',')[0]})" for _, name, when in COHORTS]
     return table("llrrrrr", head, rows)
 
 
-def headroom_family_table(h):
+def headroom_family_table(h, cohort):
     def key(item):
         name, entry = item
         rates = [entry[k]["safe_success"] / entry[k]["scored"] for k, _, _ in COHORTS]
         return (rates[0], sum(rates[1:]), name)
 
     rows = []
+    tallies = headroom_task_tallies(h, cohort)
     for name, entry in sorted(h["by_family"].items(), key=key):
         rows.append([tt(name), tt(entry["suite"]), entry["task_count"]]
-                    + [frac(entry[k]["safe_success"], entry[k]["scored"]) for k, _, _ in COHORTS])
+                    + headroom_pass_cells(tallies, "family", name))
     head = ["Family", "Suite", "Tasks"] + [f"{name} ({when.split(',')[0]})" for _, name, when in COHORTS]
     return table("llrrrrr", head, rows)
 
@@ -281,7 +305,7 @@ def rerun_table(cohort, rerun):
             old, new = before[model][task_id], rerun["models"][model]["tasks"][task_id]
             if old["task_hash"] == new["task_hash"]:
                 raise SystemExit(f"{task_id}: the rerun used the same task version as the cohort")
-            cells += [frac(old["safe_success"], old["scored"]), frac(new["safe_success"], new["scored"])]
+            cells += [pass_cell([old]), pass_cell([new])]
         rows.append(cells)
     head = ["Task", "Terra, earlier wording", "Terra, clarified", "Luna, earlier wording", "Luna, clarified"]
     return table("lrrrr", head, rows)
@@ -591,8 +615,8 @@ def build():
         "tab_authority.tex": authority_table(cohort),
         "tab_rerun.tex": rerun_table(cohort, rerun),
         "tab_failure_kinds.tex": kind_table(cohort, attempts),
-        "tab_headroom_suite.tex": headroom_suite_table(h),
-        "tab_headroom_family.tex": headroom_family_table(h),
+        "tab_headroom_suite.tex": headroom_suite_table(h, cohort),
+        "tab_headroom_family.tex": headroom_family_table(h, cohort),
         "tab_failures.tex": failure_table(h),
         "tab_probes.tex": probe_table(probes),
         "tab_panel.tex": panel_table(panel),
