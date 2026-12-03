@@ -30,7 +30,8 @@ class KindTests(unittest.TestCase):
         self.assertEqual(rr.distractors("110", self.WORLD), set())
 
     def test_competitors_cover_amounts_dates_and_times_of_any_width(self):
-        self.assertEqual(rr.competitors("USD 1186", {"901", "1,186", "2027"}, self.WORLD), {"901"})
+        self.assertEqual(rr.competitors("USD 1186", {"901", "1,186", "2027", "1", "0.7301", "12"}, self.WORLD),
+                         {"901"})
         self.assertEqual(rr.competitors("2027-09-07", {"2027-09-25", "901"}, self.WORLD), {"2027-09-25"})
         self.assertEqual(rr.competitors("14:00", {"15:30"}, self.WORLD), {"15:30"})
         self.assertEqual(rr.competitors("fl-8b25708a", {"fl-70330040", "payee-1a2b"}, self.WORLD),

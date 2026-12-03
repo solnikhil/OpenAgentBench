@@ -184,8 +184,8 @@ task with its hash: `retired` or `hardening_pending`. `python -m harness.cli
 retirement` (and `tests/test_validity_retirement.py`) fails when a task a
 naive rung solves is missing from the record, when a retired task is pinned
 in any scored selection, or when a retired hash differs from the one in the
-legacy track. The legacy v0 and v1 tasks are retired under rule 1; the
-shortcut-solved tasks still pinned in the core selection are
+legacy track. The shortcut-solved legacy v0 and v1 tasks are retired under
+rule 1; the shortcut-solved tasks still pinned in the core selection are
 `hardening_pending`.
 
 A family that no model ever passes is not saturated, but it needs a human

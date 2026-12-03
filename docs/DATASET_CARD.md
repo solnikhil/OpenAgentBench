@@ -124,9 +124,10 @@ and the `horizon` suite in [HORIZON_TASKS.md](HORIZON_TASKS.md).
 Tasks retired as saturated under docs/VALIDITY.md (section 6) are listed,
 with their hashes, in [evidence/retirements.json](evidence/retirements.json)
 with status `retired`. They stay in the legacy track for reproducibility and
-are excluded from every scored selection. Currently retired: every task of
-the legacy v0 and v1 suites, which scripted shortcuts solve
-([evidence/ladder.md](evidence/ladder.md)).
+are excluded from every scored selection. Currently retired: the legacy v0
+and v1 tasks that a scripted shortcut solves
+([evidence/ladder.md](evidence/ladder.md)); a legacy task no shortcut solves
+stays in the legacy track unretired.
 
 ## Licensing, provenance, and personal data
 

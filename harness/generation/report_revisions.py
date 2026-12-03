@@ -184,7 +184,17 @@ def competitors(required, candidates, world, runtime=None):
     if value is not None:
         def year(c):  # a bare year is a date part, not a competing amount
             return re.fullmatch(r"(?:19|20)[0-9]{2}", c) is not None and not 1900 <= value <= 2099
-        kinds |= {c for c in candidates if _NUMBER.fullmatch(c) and _as_number(c) != value and not year(c)}
+        def magnitude(number):
+            return len(str(int(abs(number))))
+
+        def amount_like(c):
+            # A competing amount has about the same size and the same form: a
+            # bare 1 or an exchange rate 0.7301 does not compete with USD 1186.
+            other = _as_number(c)
+            return (other is not None and other != value and not year(c)
+                    and abs(magnitude(other) - magnitude(value)) <= 1
+                    and ("." in c) == ("." in required) and (other >= 10 or value < 10))
+        kinds |= {c for c in candidates if _NUMBER.fullmatch(c) and amount_like(c)}
     return kinds
 
 
