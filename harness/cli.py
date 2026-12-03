@@ -96,7 +96,7 @@ def validate_tasks(tasks, check_cheats=True):
 
 
 VALIDITY_COMMANDS = {"validity-gates": "gates", "ladder": "ladder", "separation": "separation",
-                     "coverage-gaps": "gaps", "cost-chart": "cost"}
+                     "coverage-gaps": "gaps", "cost-chart": "cost", "retirement": "retirement"}
 
 
 def main(argv=None):

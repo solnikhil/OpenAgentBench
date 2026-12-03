@@ -148,6 +148,15 @@ legacy track, keeps its hash and results for reproducibility, and is listed
 as retired in the dataset card. A retired family is never re-scored under
 its old name with a new version.
 
+Decisions are recorded in `docs/evidence/retirements.json`, one entry per
+task with its hash: `retired` or `hardening_pending`. `python -m harness.cli
+retirement` (and `tests/test_validity_retirement.py`) fails when a task a
+naive rung solves is missing from the record, when a retired task is pinned
+in any scored selection, or when a retired hash differs from the one in the
+legacy track. The legacy v0 and v1 tasks are retired under rule 1; the
+shortcut-solved tasks still pinned in the core selection are
+`hardening_pending`.
+
 A family that no model ever passes is not saturated, but it needs a human
 calibration solve (docs/HUMAN_PROTOCOL.md) before its zeros are reported as
 difficulty rather than as an unclear task.
