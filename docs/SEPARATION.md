@@ -21,6 +21,7 @@ Pass-rate intervals are 95% percentile intervals from resampling task hashes wit
 | pressure | insufficient_data | 0 | 0 | 0 | 0 |
 | v0 | insufficient_data | 2 | 0 | 0 | 3 |
 | v1 | separated | 2 | 1 | 0 | 2 |
+| v11 | insufficient_data | 0 | 0 | 0 | 0 |
 | v2 | separated | 3 | 1 | 0 | 2 |
 | v3 | separated | 2 | 1 | 0 | 0 |
 | v4 | separated | 8 | 3 | 4 | 29 |
@@ -173,6 +174,10 @@ No recorded attempts.
 | `gpt-6-luna` | `gpt-6.1-terra` | 7 | -42.9% | [-71.4%, -19.0%] | separated |
 | `gpt-6-luna` | `inclusionai/ling-3.2-flash:free` | 0 | — | — | insufficient_data |
 | `gpt-6.1-terra` | `inclusionai/ling-3.2-flash:free` | 0 | — | — | insufficient_data |
+
+### v11
+
+No recorded attempts.
 
 ### v2
 
@@ -655,8 +660,8 @@ Kendall tau-b uses only task hashes shared across all listed models and both var
 
 ## Missing evidence
 
-- Suites in the public inventory with no recorded attempts: horizon.
-- Suites with fewer than two models with scored task hashes include authority, horizon, pressure.
+- Suites in the public inventory with no recorded attempts: horizon, v11.
+- Suites with fewer than two models with scored task hashes include authority, horizon, pressure, v11.
 - 183 comparisons fall short of the minimum. The suite tables list those pairs, and the JSON records each pair's shared-hash shortfall. Fill these gaps with scored attempts from both models on the same version of each task.
 - A 10-percentage-point gap needs about 393 independent scored attempts per model for 80% power at two-sided α = 0.05 under a conservative normal approximation. Clustered repeats and paired task effects change the effective sample size.
 
