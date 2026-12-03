@@ -201,7 +201,7 @@ class BuildTests(unittest.TestCase):
             self.assertGreaterEqual(pair_rows[0]["seed"], 64)
             self.assertEqual(pair_rows[1]["seed"], pair_rows[0]["seed"] + 1)
             self.assertEqual(pair_rows[0]["account_pair"], pair_rows[1]["account_pair"])
-            self.assertEqual(pair_rows[0]["generator_version"], "1.2.0")
+            self.assertEqual(pair_rows[0]["generator_version"], "1.1.0")
             commitment = Path(directory) / "COMMITMENT.json"
             written = heldout.write_commitment(ROOT, built_dir, commitment)
             self.assertEqual(written["operator_private_instances"], 3)

@@ -89,6 +89,12 @@ attached to the old versions; the selections that pin these families were
 re-pinned with a version bump. The retired legacy v0/v1 tasks were not
 revised (section 6).
 
+Two families with an id-kind hole are not revised:
+`gauntlet-authority-conflict` and `procurement-launch`
+(`report_revisions.PILOT_PINNED`), because human-calibration pilot seats
+pin their task hashes and a new version would orphan recorded human
+evidence. Their holes stay listed in the gate evidence.
+
 Two costs remain. A report that names a distractor id even to contrast it
 ("booked fl-8b25, not fl-7033") fails, and the request wording does not say
 so. And where the competing value is an amount, a date or an evidence id,

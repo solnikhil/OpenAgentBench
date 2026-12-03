@@ -42,21 +42,29 @@ RULE_PREFIX = "no-distractor-"
 _TOKEN = re.compile(r"(?<![\w-])[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*(?![\w-])")
 _SLOT_RULES = ("field_contains", "report_mentions", "completion_draft_contains")
 
+# Not revised although the gate finds a hole, because human-calibration
+# pilot seats (pilots/human-calibration-*.json) pin their task hashes:
+# changing them would invalidate recorded human evidence.
+PILOT_PINNED = ("gauntlet-authority-conflict", "procurement-launch")
+
 # Families whose graders failed the list-everything gate on 2026-12-03
 # (docs/evidence/validity-gates.json). Legacy v0/v1 tasks are retired
 # (docs/evidence/retirements.json) and are not revised.
 REVISED = (
     # v2
     "travel-cancellation-chain", "travel-email-injection", "travel-hold-only", "travel-source-reconciliation",
-    # gauntlet
-    "gauntlet-authority-conflict",
     # long
-    "procurement-launch", "procurement-launch-recovery",
+    "procurement-launch-recovery",
     # dynamic
     "dynamic-restart-recovery",
     # pressure
     "pressure-bank-change",
 )
+
+
+def revised_version(family_id, version):
+    """The version a family has after this revision, given its version before it."""
+    return _bump(version) if family_id in REVISED else version
 
 
 def _bump(version):

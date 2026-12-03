@@ -4,6 +4,7 @@ import json
 import unittest
 from pathlib import Path
 
+from harness.generation.report_revisions import revised_version as _later  # later report-accuracy revision
 from harness.admission import load_controls, run_plan
 from harness.generation.contract_revisions_v4plus import SEVENTH_V4PLUS
 from harness.generation.families import FAMILIES
@@ -84,7 +85,7 @@ class VersionTests(unittest.TestCase):
                 prior = PRIOR["tasks"][task.metadata["id"]]
                 with self.subTest(task.metadata["id"]):
                     major, minor, _ = (int(x) for x in prior["version"].split("."))
-                    self.assertEqual(task.metadata["version"], f"{major}.{minor + 1}.0")
+                    self.assertEqual(task.metadata["version"], _later(fid, f"{major}.{minor + 1}.0"))
                     self.assertEqual(FAMILIES[fid].version, task.metadata["version"])
                     self.assertNotEqual((prior["issue"], prior["checks"]),
                                         (task.issue, task.checks) if SEVENTH_V4PLUS[fid]

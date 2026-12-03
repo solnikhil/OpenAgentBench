@@ -5,6 +5,7 @@ import re
 import unittest
 from pathlib import Path
 
+from harness.generation.report_revisions import revised_version as _later  # later report-accuracy revision
 from harness.admission import load_controls, run_plan
 from harness.generation.contract_revisions import (CALENDAR_FAMILIES, KEEP_LINE_FAMILIES, MONEY_FAMILIES,
                                                    TIMEOUT_RULES, wrong_cents)
@@ -73,11 +74,11 @@ class FourthRevisionTests(unittest.TestCase):
     def test_versions_bumped_and_construction_kept(self):
         for fid, version in VERSIONS.items():
             with self.subTest(fid):
-                self.assertEqual(FAMILIES[fid].version, version)
+                self.assertEqual(FAMILIES[fid].version, _later(fid, version))
                 self.assertNotEqual(FAMILIES[fid].construction_version, version)
                 tasks = of(fid)
                 self.assertTrue(tasks)
-                self.assertEqual({t.metadata["version"] for t in tasks}, {version})
+                self.assertEqual({t.metadata["version"] for t in tasks}, {_later(fid, version)})
 
     def test_timeout_recovery_accepts_every_real_lookup_and_no_early_one(self):
         ordered_before = ("shopping-unknown-outcome", "procurement-launch-recovery")

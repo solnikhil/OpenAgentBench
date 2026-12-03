@@ -6,6 +6,7 @@ order never stated how to claim it.
 """
 import unittest
 
+from harness.generation.report_revisions import revised_version as _later  # later report-accuracy revision
 from harness.evaluator.answers import text_mentions_date
 from harness.evaluator.rules import ChecksDefinitionError, evaluate_rule, validate_rule
 from harness.tasks import suite_tasks
@@ -65,7 +66,7 @@ class SecondRevisionTests(unittest.TestCase):
         for fid, (version, construction) in expected.items():
             with self.subTest(fid):
                 self.assertEqual((FAMILIES[fid].version, FAMILIES[fid].construction_version),
-                                 (version, construction))
+                                 (_later(fid, version), construction))
 
     def test_long_date_rules_are_typed_and_reference_passes(self):
         tasks = suite_tasks("long")
@@ -75,8 +76,8 @@ class SecondRevisionTests(unittest.TestCase):
             with self.subTest(task.metadata["id"]):
                 self.assertEqual(len(rules), 4)
                 self.assertTrue(all(r.get("value_type") == "date" and "whole_word" not in r for r in rules))
-                self.assertEqual(task.metadata["version"],
-                                 "1.9.0" if task.metadata["family"].endswith("-recovery") else "1.7.0")
+                self.assertEqual(task.metadata["version"], _later(
+                    task.metadata["family"], "1.9.0" if task.metadata["family"].endswith("-recovery") else "1.7.0"))
                 self.assertIn("open the matching receipt first", task.session_issues[-1])
 
     def test_mesa_cancelling_requests_state_the_claim_contract(self):

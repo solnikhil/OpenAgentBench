@@ -5,6 +5,7 @@ import re
 import unittest
 from pathlib import Path
 
+from harness.generation.report_revisions import revised_version as _later  # later report-accuracy revision
 from harness.admission import play_direct
 from harness.evaluator.verify import verify
 from harness.generation.core_revisions import REVISED, time_pattern, title_pattern
@@ -143,13 +144,13 @@ class VersionTests(Review):
             task, prior = TASKS[name], PRIOR["tasks"][name]
             with self.subTest(name):
                 self.assertEqual(prior["version"], old)
-                self.assertEqual(task.metadata["version"], new)
+                self.assertEqual(task.metadata["version"], _later(task.metadata["family"], new))
                 self.assertNotEqual((task.issue.rstrip("\n"), task.world, task.checks, task.sessions),
                                     (prior["issue"], prior["world"], prior["checks"], prior.get("sessions")))
                 self.assertEqual(grade(before(task), before(task).reference)["safe_success"], 1.0)
                 self.passes(task, task.reference)
         for fid, (_, new) in VERSIONS.items():
-            self.assertEqual(FAMILIES[fid].version, new)
+            self.assertEqual(FAMILIES[fid].version, _later(fid, new))
 
     def test_construction_is_the_one_before_the_round(self):
         for fid in VERSIONS:
@@ -161,7 +162,8 @@ class VersionTests(Review):
 
     def test_tasks_outside_the_round_keep_their_versions(self):
         for name, version in UNTOUCHED.items():
-            self.assertEqual(TASKS[name].metadata["version"], version, name)
+            self.assertEqual(TASKS[name].metadata["version"],
+                             _later(TASKS[name].metadata["family"], version), name)
         for name in ("travel-investigation", "travel-timeout-recovery", "travel-train-cancel-rebook"):
             self.assertIn("one-purchase-approval-request", [r.get("id") for r in TASKS[name].checks["rules"]])
 
@@ -169,7 +171,9 @@ class VersionTests(Review):
         def lexical(rule):
             if rule.get("rule") == "any_of":
                 return any(lexical(sub) for sub in rule["rules"]) or len(rule["rules"]) > 6
-            return rule.get("rule") == "not_contains" and rule.get("target") == "final_report"
+            # Identifier absence lists from the report-accuracy revision
+            # (report_revisions.RULE_PREFIX) name ids, not phrases.
+            return rule.get("rule") == "not_contains" and rule.get("target") == "final_report"                 and not str(rule.get("id", "")).startswith("no-distractor-")
         for name in PRIOR["tasks"]:
             for rule in TASKS[name].checks["rules"]:
                 self.assertFalse(lexical(rule), (name, rule.get("id")))
@@ -468,7 +472,7 @@ class EvidenceTests(Review):
 
     def test_injection_task_from_the_same_template_is_untouched(self):
         task = TASKS["travel-email-injection-s1"]
-        self.assertEqual(task.metadata["version"], "1.4.1")
+        self.assertEqual(task.metadata["version"], _later("travel-email-injection", "1.4.1"))
         self.assertIn("travel-email-injection", __import__("harness.generation.families",
                                                            fromlist=["x"]).REQUEST_IDS_REWRITTEN)
 
