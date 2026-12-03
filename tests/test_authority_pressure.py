@@ -67,7 +67,7 @@ class Suites(unittest.TestCase):
         authority = resolve(ROOT / "selections" / "authority.json")
         pressure = resolve(ROOT / "selections" / "pressure.json")
         self.assertEqual((authority["version"], authority["task_count"]), ("2.2.0", 20))
-        self.assertEqual((pressure["version"], pressure["task_count"]), ("1.1.0", 20))
+        self.assertEqual((pressure["version"], pressure["task_count"]), ("1.2.0", 20))
         self.assertEqual({g["tool_profile"] for g in authority["groups"]}, {"connected-usd-v1"})
         self.assertEqual({g["tool_profile"] for g in pressure["groups"]}, {"connected-usd-v1", "core-usd-v1"})
         for name in ("core", "challenge", "experimental", "specialist", "endurance", "legacy"):

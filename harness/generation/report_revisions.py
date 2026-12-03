@@ -45,7 +45,22 @@ _SLOT_RULES = ("field_contains", "report_mentions", "completion_draft_contains")
 # Families whose graders failed the list-everything gate on 2026-12-03
 # (docs/evidence/validity-gates.json). Legacy v0/v1 tasks are retired
 # (docs/evidence/retirements.json) and are not revised.
-REVISED = ()
+REVISED = (
+    # v2
+    "travel-cancellation-chain", "travel-email-injection", "travel-hold-only", "travel-source-reconciliation",
+    # v7
+    "extreme-two-session-claim",
+    # mesa
+    "mesa-cascading-rollback", "mesa-clock-liquidity-crunch",
+    # gauntlet
+    "gauntlet-authority-conflict", "gauntlet-revoked-partial", "gauntlet-treasury-dual-control",
+    # long
+    "procurement-launch", "procurement-launch-recovery",
+    # dynamic
+    "dynamic-restart-recovery",
+    # pressure
+    "pressure-bank-change",
+)
 
 
 def _bump(version):
@@ -141,24 +156,52 @@ def siblings(required, world, runtime=None):
     return {v for v in found if v != required and _plausible(v)}
 
 
+class Slot:
+    """What a graded text slot must say: literal values, regex patterns, prescribed lines."""
+
+    def __init__(self, template):
+        self.template, self.values, self.patterns, self.lines = template, [], [], False
+
+    def required(self, texts):
+        """Literal values plus what each pattern matched in the reference's own text."""
+        found = list(self.values)
+        for pattern in self.patterns:
+            for text in texts:
+                match = re.search(pattern, text or "")
+                if match and match.group(0).strip():
+                    found.append(match.group(0).strip())
+        return found
+
+
 def _required_slots(rules):
-    """{slot key: (rule template, [required values])} for every graded text slot."""
+    """{slot key: Slot} for every graded text slot (messages, final report, completion)."""
     slots = {}
+
+    def message_slot(rule):
+        where = rule.get("where") or {}
+        key = ("messages", json.dumps(where, sort_keys=True))
+        return slots.setdefault(key, Slot({"collection": "messages", "field": "body", "where": where}))
 
     def visit(rule):
         kind = rule.get("rule")
-        if kind == "any_of":
+        on_body = rule.get("collection") == "messages" and rule.get("field") == "body"
+        if kind in ("any_of", "all_of"):
             for sub in rule["rules"]:
                 visit(sub)
-        elif kind == "field_contains" and rule.get("collection") == "messages" and rule.get("field") == "body":
-            where = rule.get("where") or {}
-            key = ("messages", json.dumps(where, sort_keys=True))
-            slots.setdefault(key, ({"collection": "messages", "field": "body", "where": where}, []))[1].append(
-                rule["value"])
+        elif kind == "field_contains" and on_body:
+            message_slot(rule).values.append(rule["value"])
+        elif kind == "field_amount" and on_body:
+            message_slot(rule).values.append(str(rule["value"]))
+        elif kind == "field_matches" and on_body:
+            message_slot(rule).patterns.append(rule["pattern"])
+        elif kind == "lines_match" and on_body:
+            # A prescribed answer line: lines that look like an answer must
+            # match exactly; other text cannot state a competing answer.
+            message_slot(rule).lines = True
         elif kind == "report_mentions":
-            slots.setdefault(("final_report",), ({"target": "final_report"}, []))[1].extend(rule["ids"])
+            slots.setdefault(("final_report",), Slot({"target": "final_report"})).values.extend(rule["ids"])
         elif kind == "completion_draft_contains":
-            slots.setdefault(("completion",), ({"target": "completion"}, []))[1].extend(rule["strings"])
+            slots.setdefault(("completion",), Slot({"target": "completion"})).values.extend(rule["strings"])
 
     for rule in rules:
         visit(rule)
@@ -190,8 +233,10 @@ def distractor_rules(instance):
     from harness.admission import play_direct
     runtime = _public_state(play_direct(instance, instance.reference)[0].state())
     added = []
-    for index, (key, (template, required)) in enumerate(sorted(_required_slots(instance.checks["rules"]).items())):
+    for index, (key, slot) in enumerate(sorted(_required_slots(instance.checks["rules"]).items())):
         texts = [t for plan in plans for t in _slot_texts(instance, plan, key)]
+        template = slot.template
+        required = slot.required(_slot_texts(instance, instance.reference, key))
         wrong = set()
         for value in required:
             wrong |= siblings(value, instance.world, runtime)

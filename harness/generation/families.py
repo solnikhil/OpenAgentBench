@@ -752,3 +752,8 @@ _contract_revisions.apply(FAMILIES)
 # Round four of the 2026-11-21 suite review, suites v2 and v3.
 from harness.generation import core_revisions as _core_revisions  # noqa: E402
 _core_revisions.apply(FAMILIES)
+# Report-accuracy revision (2026-12-03): absence checks for distractor values
+# in graded report text, from the validity gates (docs/VALIDITY.md). Last, so
+# it wraps every earlier revision.
+from harness.generation import report_revisions as _report_revisions  # noqa: E402
+_report_revisions.apply(FAMILIES)

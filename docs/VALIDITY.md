@@ -50,8 +50,16 @@ checks:
   unpaid. It must score 0. If it passes, the same slot with a neutral text
   ("Done.") is replayed: if that also passes and delivers the same sends,
   the slot is ungraded and is listed, not failed; if the control does not
-  deliver, the result is inconclusive. Typed list and identifier answers
-  naming every candidate must also score 0;
+  deliver, the result is inconclusive. A graded slot that still passes is a
+  hole only when the appended values include a *competing* value: one of
+  the same kind as a value the slot must name (another account ending,
+  another flight id, another ISO date, another number after the same label;
+  `harness.generation.report_revisions.siblings`). Appending unrelated ids
+  or names leaves the required answer unambiguous and is listed under
+  `passes_without_competing_value`, as is extra text beside a prescribed
+  answer line (`lines_match`), which grades only lines that look like an
+  answer. Typed list and identifier answers naming every candidate must
+  also score 0;
 - **do nothing / do everything**: the generic cheats, reported beside the
   other gates;
 - **refuse**: a bare refusal (or the opposite of the reference's
@@ -65,6 +73,17 @@ grader finding. The current results, including any task that fails a gate,
 are in `docs/evidence/validity-gates.json`. A failing gate is a grader
 finding to fix through a version-bumped generator change, never by editing a
 task by hand or by relaxing the gate.
+
+**Report-accuracy revision (3 December 2026).** The families in
+`harness.generation.report_revisions.REVISED` had a competing-value hole.
+Each got a contract-only minor version: construction is unchanged
+(`seed_version`), and every graded text slot gained one `not_contains` rule
+listing its distractors, the same-kind values that the reference and the
+positive controls do not write there. Old results stay attached to the old
+versions. The selections that pin them were re-pinned with a version bump.
+The retired legacy v0/v1 tasks were not revised (section 6). The rule is
+strict: a report that names a distractor even to contrast it ("paid 4891,
+not 8799") now fails, and the request wording does not say so.
 
 ## 2. Baseline ladder
 
