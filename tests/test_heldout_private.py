@@ -195,7 +195,7 @@ class BuildTests(unittest.TestCase):
                 by_family.setdefault(row["family"], []).append(row)
             self.assertEqual(len(by_family["gauntlet-revoked-partial"]), 1)
             self.assertGreaterEqual(by_family["gauntlet-revoked-partial"][0]["seed"], 64)
-            self.assertEqual(by_family["gauntlet-revoked-partial"][0]["generator_version"], "1.2.0")
+            self.assertEqual(by_family["gauntlet-revoked-partial"][0]["generator_version"], "1.1.0")
             pair_rows = sorted(by_family["gauntlet-authority-conflict"], key=lambda r: r["seed"])
             self.assertEqual(len(pair_rows), 2)
             self.assertGreaterEqual(pair_rows[0]["seed"], 64)

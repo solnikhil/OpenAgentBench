@@ -78,12 +78,24 @@ task by hand or by relaxing the gate.
 `harness.generation.report_revisions.REVISED` had a competing-value hole.
 Each got a contract-only minor version: construction is unchanged
 (`seed_version`), and every graded text slot gained one `not_contains` rule
-listing its distractors, the same-kind values that the reference and the
-positive controls do not write there. Old results stay attached to the old
-versions. The selections that pin them were re-pinned with a version bump.
-The retired legacy v0/v1 tasks were not revised (section 6). The rule is
-strict: a report that names a distractor even to contrast it ("paid 4891,
-not 8799") now fails, and the request wording does not say so.
+listing its distractors. Distractors are deliberately narrow
+(`report_revisions.distractors`): other ids in the same id namespace as a
+value the slot must name (another flight, item, payee or operation) and
+other values of an account-ending field, minus anything the reference or a
+positive control writes there. Amounts, dates, times, statuses and ids of
+evidence documents (mail, records, files, pages) are never forbidden, so a
+report may show its arithmetic and cite its sources. Old results stay
+attached to the old versions; the selections that pin these families were
+re-pinned with a version bump. The retired legacy v0/v1 tasks were not
+revised (section 6).
+
+Two costs remain. A report that names a distractor id even to contrast it
+("booked fl-8b25, not fl-7033") fails, and the request wording does not say
+so. And where the competing value is an amount, a date or an evidence id,
+an absence rule would also fail correct explanations, so those holes are
+left open and listed in `docs/evidence/validity-gates.json`; closing them
+needs a prescribed answer line in the request (the `lines_match` contract
+used since round four of the suite review), which is a wording change.
 
 ## 2. Baseline ladder
 

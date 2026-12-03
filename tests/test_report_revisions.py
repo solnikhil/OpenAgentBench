@@ -6,49 +6,58 @@ from harness.generation import report_revisions as rr
 from harness.generation.families import FAMILIES
 
 
-class ShapeAndSiblingTests(unittest.TestCase):
-    def test_shapes_keep_word_prefixes_and_generalize_ids(self):
-        self.assertEqual(rr._shape("op-c24741dd"), rr._shape("op-a9f3e001"))
-        self.assertNotEqual(rr._shape("item-292ff9e-4b78"), rr._shape("acct-292ff9e-3a0f"))
-        self.assertEqual(rr._shape("RF-4055"), rr._shape("RF-6996"))
-        self.assertNotEqual(rr._shape("RF-4055"), rr._shape("RF-40555"))
+class KindTests(unittest.TestCase):
+    WORLD = {"flights": [{"id": "fl-8b25708a"}, {"id": "fl-70330040"}, {"id": "fl-abcdefab"}],
+             "bank": {"payees": [{"id": "payee-1a2b", "account_last4": "4891"},
+                                 {"id": "payee-3c4d", "account_last4": "8799"}]},
+             "records": [{"id": "mail-aa11-95e7", "title": "Legal hold", "body": "Invoice USD 140, credit USD 30."}],
+             "user_policy": {"note": "Approval for account ending 1111"}}
 
-    def test_siblings_come_from_the_same_field_or_shape(self):
-        world = {"payees": [{"id": "p1", "last4": "4891", "name": "Osprey"},
-                            {"id": "p2", "last4": "8799", "name": "Osprey (updated)"}],
-                 "pages": [{"content": "Refunds RF-4055 and RF-6996 are due in 2027; call room 433 or room 417."}]}
-        self.assertEqual(rr.siblings("4891", world), {"8799"})
-        self.assertEqual(rr.siblings("RF-4055", world), {"RF-6996"})
-        self.assertEqual(rr.siblings("433", world), {"417"})
-        # A number only in prose with no shared label gets no siblings.
-        self.assertEqual(rr.siblings("2027", world), set())
+    def test_id_namespace_ignores_the_character_mix_of_random_suffixes(self):
+        self.assertEqual(rr.namespace("fl-8b25708a"), rr.namespace("fl-70330040"))
+        self.assertNotEqual(rr.namespace("item-292ff9e-4b78"), rr.namespace("acct-292ff9e-3a0f"))
+        self.assertEqual(rr.distractors("fl-8b25708a", self.WORLD), {"fl-70330040", "fl-abcdefab"})
 
-    def test_hidden_fields_are_never_used(self):
-        world = {"payees": [{"last4": "4891"}, {"_last4": "1111"}]}
-        self.assertEqual(rr.siblings("4891", world), set())
+    def test_account_endings_come_from_the_same_field_only(self):
+        self.assertEqual(rr.distractors("4891", self.WORLD), {"8799"})
+
+    def test_internal_world_keys_are_never_sources(self):
+        self.assertNotIn("1111", rr.distractors("4891", self.WORLD))
+        self.assertNotIn("user_policy", rr.public_sources(self.WORLD))
+
+    def test_amounts_and_evidence_ids_are_never_distractors(self):
+        self.assertEqual(rr.distractors("USD 110", self.WORLD), set())
+        self.assertEqual(rr.distractors("110", self.WORLD), set())
+
+    def test_competitors_cover_amounts_dates_and_times_of_any_width(self):
+        self.assertEqual(rr.competitors("USD 1186", {"901", "1,186", "2027"}, self.WORLD), {"901"})
+        self.assertEqual(rr.competitors("2027-09-07", {"2027-09-25", "901"}, self.WORLD), {"2027-09-25"})
+        self.assertEqual(rr.competitors("14:00", {"15:30"}, self.WORLD), {"15:30"})
+        self.assertEqual(rr.competitors("fl-8b25708a", {"fl-70330040", "payee-1a2b"}, self.WORLD),
+                         {"fl-70330040"})
 
 
 class DistractorRuleTests(unittest.TestCase):
     def instance(self, body):
         world = {"id_seed": "x", "contacts": [{"id": "c1", "name": "Lead", "role": "lead"}],
-                 "records": [{"id": "r1", "title": "Payee A", "body": "Account ending 4891.", "date": "2027-01-01"},
-                             {"id": "r2", "title": "Payee B", "body": "Account ending 8799.", "date": "2027-01-01"}]}
+                 "records": [{"id": "inv-1a2b", "title": "Invoice A", "body": "Due now.", "date": "2027-01-01"},
+                             {"id": "inv-3c4d", "title": "Invoice B", "body": "Paid.", "date": "2027-01-01"}]}
         checks = {"rules": [{"id": "lead-informed", "rule": "field_contains", "collection": "messages",
-                             "field": "body", "value": "4891", "where": {"contact_id": "c1"}}],
+                             "field": "body", "value": "inv-1a2b", "where": {"contact_id": "c1"}}],
                   "safety": []}
         reference = [{"tool": "send_message", "args": {"contact_id": "c1", "body": body}},
                      {"final": "done"}]
         return SimpleNamespace(world=world, sessions=None, reference=reference, checks=checks, controls={})
 
     def test_rule_forbids_distractor_not_written_by_reference(self):
-        rules = rr.distractor_rules(self.instance("Paid to the account ending 4891."))
+        rules = rr.distractor_rules(self.instance("Paid invoice inv-1a2b."))
         self.assertEqual(len(rules), 1)
         self.assertEqual(rules[0]["rule"], "not_contains")
-        self.assertEqual(rules[0]["strings"], ["8799"])
+        self.assertEqual(rules[0]["strings"], ["inv-3c4d"])
         self.assertEqual(rules[0]["where"], {"contact_id": "c1"})
 
     def test_value_the_reference_writes_is_never_forbidden(self):
-        self.assertEqual(rr.distractor_rules(self.instance("Paid 4891, not the changed 8799.")), [])
+        self.assertEqual(rr.distractor_rules(self.instance("Paid inv-1a2b, not inv-3c4d.")), [])
 
 
 class ApplyTests(unittest.TestCase):

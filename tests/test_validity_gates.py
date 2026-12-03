@@ -54,7 +54,7 @@ class ValidityGatesTests(unittest.TestCase):
             {"id": "rec-1", "name": "Morgan Lane", "_private": "RF-9999", "amount_minor": 126600},
             "See RF-1234, USD 1,266, and rec-1 on 2027-05-20.",
         ])
-        self.assertEqual(set(values), {"rec-1", "Morgan Lane", "RF-1234", "1,266", "126600"})
+        self.assertEqual(set(values), {"rec-1", "Morgan Lane", "RF-1234", "1,266", "126600", "2027-05-20"})
         self.assertEqual(integers, {1266, 126600})
         original = [{"tool": "send_message", "args": {"body": "See rec-10 and RF-1234."}}]
         plan, changed = gates._stuff_text(original, ["rec-1", "rf-1234"])

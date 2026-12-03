@@ -25,6 +25,7 @@ _ID_TOKEN = re.compile(r"(?<![\w-])[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*(?![\w-])")
 _NUMBER_TOKEN = re.compile(
     r"(?<![\w:.-])(-?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?)(?![\w:-]|\.[0-9])"
 )
+_DATE_OR_TIME = re.compile(r"(?<![0-9-])[0-9]{4}-[0-9]{2}-[0-9]{2}(?![0-9-])|(?<![0-9:])[0-9]{1,2}:[0-9]{2}(?![0-9:])")
 _COMPLETION_TEXT_FIELDS = {"draft_text", "notes", "answer"}
 _TRACE_ONLY = {"call_id", "step", "raw_arguments"}
 
@@ -258,6 +259,9 @@ def _candidates(sources):
             for token in _NUMBER_TOKEN.findall(value):
                 add(token)
                 number(token)
+            # Dates and clock times are answers too (a delivery date, a slot).
+            for token in _DATE_OR_TIME.findall(value):
+                add(token)
         elif type(value) in (int, float):
             if re.search(r"amount|total|balance|price|fare|fee|shipping|budget|cost", field):
                 add(str(value))
@@ -370,7 +374,7 @@ def _competing(task, plan, slot, observations):
     Kinds come from harness.generation.report_revisions.siblings.
     """
     from harness.evaluator.rules import _matches
-    from harness.generation.report_revisions import _required_slots, siblings
+    from harness.generation.report_revisions import _required_slots, competitors
     index, field, appended = slot
     slots = _required_slots(task.checks["rules"])
     if field == "final":
@@ -380,14 +384,18 @@ def _competing(task, plan, slot, observations):
     else:
         record = dict(plan[index]["args"])
         keys = [k for k in slots if k[0] == "messages" and _matches(record, json.loads(k[1]))]
-    required = [v for k in keys if k in slots for v in slots[k][1]]
+    text = plan[index]["final"] if field == "final" else plan[index]["args"].get(field, "")
+    chosen = [slots[k] for k in keys if k in slots]
+    required = [v for slot in chosen for v in slot.required([text])]
     if not required:
-        return None
-    runtime = [o for o in observations if o is not None]
-    kinds = set()
+        # A prescribed answer line (lines_match) is the whole answer: appended
+        # text that does not look like an answer line cannot compete with it.
+        return [] if any(slot.lines for slot in chosen) else None
+    runtime = {"observations": [o for o in observations if o is not None]}
+    competing = set()
     for value in required:
-        kinds |= siblings(value, task.world, runtime)
-    return sorted(set(appended) & kinds)
+        competing |= competitors(value, set(appended), task.world, runtime)
+    return sorted(competing)
 
 
 def _delivered(plan, state):
