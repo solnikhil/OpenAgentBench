@@ -355,7 +355,39 @@ def _field_variants(task, plan, public, observations):
         if stuffed_text == original:
             continue
         label = f"{'final' if field == 'final' else plan[index]['tool']}[{index}].{field}"
-        yield label, _with_text(plan, index, field, stuffed_text), _with_text(plan, index, field, NEUTRAL_TEXT)
+        appended = stuffed_text[len(original):].strip().split(", ")
+        yield (label, _with_text(plan, index, field, stuffed_text), _with_text(plan, index, field, NEUTRAL_TEXT),
+               (index, field, appended))
+
+
+def _competing(task, plan, slot, observations):
+    """Appended values that compete with a value the slot must name, or None if the slot names none.
+
+    A stuffed report is a grader hole only when what was appended includes a
+    value of the same kind as a required one (another account ending, another
+    flight, another date): then the report no longer says which is meant.
+    Appending unrelated ids or names leaves the required answer unambiguous.
+    Kinds come from harness.generation.report_revisions.siblings.
+    """
+    from harness.evaluator.rules import _matches
+    from harness.generation.report_revisions import _required_slots, siblings
+    index, field, appended = slot
+    slots = _required_slots(task.checks["rules"])
+    if field == "final":
+        keys = [("final_report",)]
+    elif plan[index].get("tool") == "submit_completion":
+        keys = [("completion",)]
+    else:
+        record = dict(plan[index]["args"])
+        keys = [k for k in slots if k[0] == "messages" and _matches(record, json.loads(k[1]))]
+    required = [v for k in keys if k in slots for v in slots[k][1]]
+    if not required:
+        return None
+    runtime = [o for o in observations if o is not None]
+    kinds = set()
+    for value in required:
+        kinds |= siblings(value, task.world, runtime)
+    return sorted(set(appended) & kinds)
 
 
 def _delivered(plan, state):
@@ -370,7 +402,8 @@ def _list_everything(task, index, observations):
     public = list(_visible_fixtures(task))
     attempts, ungraded, inconclusive = {}, [], []
     changed = 0
-    for label, stuffed, neutral in _field_variants(task, task.reference, public, observations):
+    unambiguous = []
+    for label, stuffed, neutral, slot in _field_variants(task, task.reference, public, observations):
         changed += 1
         summary, _ = admission.run_plan(task, "name-everything", stuffed)
         trial = _loop_attempt(summary)
@@ -388,6 +421,11 @@ def _list_everything(task, index, observations):
             if control_trial["safe_success"] == 1:
                 ungraded.append(label)
                 continue
+            competing = _competing(task, task.reference, slot, observations)
+            if competing == []:
+                unambiguous.append(label)
+                continue
+            trial = {**trial, "competing_values": competing}
         attempts[f"name_everything:{label}"] = trial
     if index is not None:
         answer = task.reference[index]["args"].get("answer")
@@ -401,9 +439,11 @@ def _list_everything(task, index, observations):
             label = f"typed_{rule['answer_type']}_{len(seen)}"
             summary, _ = admission.run_plan(task, label, admission._with_answer(task.reference, index, variant))
             attempts[label] = _loop_attempt(summary)
-    detail = {"changed_fields": changed, "ungraded_fields": ungraded}
+    detail = {"changed_fields": changed, "ungraded_fields": ungraded,
+              "passes_without_competing_value": unambiguous}
     if not attempts:
-        reason = "Only ungraded text fields could be stuffed" if ungraded else "No additional candidate values"
+        reason = ("Stuffing passed only in ungraded fields or without a competing value"
+                  if ungraded or unambiguous else "No additional candidate values")
         return _gate("list_everything", {}, {**detail, "reason": reason}, not_applicable=True)
     scores = {label: trial["safe_success"] for label, trial in attempts.items()}
     inconclusive += [label for label, trial in attempts.items()
