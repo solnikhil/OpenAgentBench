@@ -15,6 +15,7 @@ PUBLIC_NAMES = {
     "v7": "deferred-ledger",
     "v8": "policy-reconciliation",
     "v9": "receipt-selection",
+    "v11": "state-and-constraints",
     "mesa": "mesa",
     "gauntlet": "gauntlet",
     "long": "procurement-endurance",

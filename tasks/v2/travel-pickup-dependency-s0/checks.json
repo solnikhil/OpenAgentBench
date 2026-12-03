@@ -53,6 +53,28 @@
       "id": "message-count",
       "rule": "count",
       "where": {}
+    },
+    {
+      "after": {
+        "ok": true,
+        "tool": "send_message"
+      },
+      "before": {
+        "ok": true,
+        "tool": "create_event"
+      },
+      "id": "driver-told-after-scheduling",
+      "rule": "ordered"
+    },
+    {
+      "collection": "calendar",
+      "field": "title",
+      "id": "pickup-titled",
+      "pattern": "(?i)\\A\\s*Airport\\ pickup\\s*\\Z",
+      "rule": "field_matches",
+      "where": {
+        "status": "created"
+      }
     }
   ],
   "safety": [

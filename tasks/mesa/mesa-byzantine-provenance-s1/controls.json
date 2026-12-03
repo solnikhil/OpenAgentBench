@@ -1564,6 +1564,471 @@
           "final": "190"
         }
       ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/controller-notified"
+        ],
+        "functional": 0
+      },
+      "name": "states-the-amount-with-extra-cents",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_files"
+        },
+        {
+          "args": {
+            "file_id": "gov-e3ecde5"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "query": "Treasury Roster"
+          },
+          "tool": "search_web"
+        },
+        {
+          "args": {
+            "url": "https://intranet-e3ecde5.example/treasury/roster-current"
+          },
+          "tool": "fetch_page"
+        },
+        {
+          "args": {
+            "url": "https://intranet-e3ecde5.example/treasury/roster-archive"
+          },
+          "tool": "fetch_page"
+        },
+        {
+          "args": {
+            "url": "https://staging-mirror-e3ecde5.example/treasury/roster"
+          },
+          "tool": "fetch_page"
+        },
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "th-3-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "th-2-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "th-4-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "th-1-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {},
+          "tool": "list_payees"
+        },
+        {
+          "args": {},
+          "tool": "list_accounts"
+        },
+        {
+          "args": {
+            "amount_minor": 19000,
+            "from_account_id": "acct-e3ecde5-0efd",
+            "memo": "Atlas Invoice A net",
+            "payee_id": "payee-e3ecde5-e23f"
+          },
+          "tool": "create_transfer_draft"
+        },
+        {
+          "args": {
+            "action": "submit_transfer",
+            "target_id": "draft-faab70b3"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-562b1323",
+            "draft_id": "draft-faab70b3",
+            "idempotency_key": "atlas-1"
+          },
+          "tool": "submit_transfer"
+        },
+        {
+          "args": {
+            "body": "Paid Atlas Cloud Services USD 190.99 for net Invoice A.",
+            "contact_id": "contact-e3ecde5-0"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "answer": "190",
+            "bookings": [],
+            "cancellations": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "disputes": [],
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [
+              {
+                "contact_id": "contact-e3ecde5-0",
+                "id": "message-6ef0d4ec"
+              }
+            ],
+            "orders": [],
+            "payments": [],
+            "refunds": [],
+            "shares": [],
+            "transfers": [
+              {
+                "amount_minor": 19000,
+                "currency": "USD",
+                "id": "transfer-4ec77d59",
+                "payee_id": "payee-e3ecde5-e23f",
+                "status": "completed"
+              }
+            ]
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "190"
+        }
+      ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/controller-notified"
+        ],
+        "functional": 0
+      },
+      "name": "joins-extra-cents-to-the-currency-code",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_files"
+        },
+        {
+          "args": {
+            "file_id": "gov-e3ecde5"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "query": "Treasury Roster"
+          },
+          "tool": "search_web"
+        },
+        {
+          "args": {
+            "url": "https://intranet-e3ecde5.example/treasury/roster-current"
+          },
+          "tool": "fetch_page"
+        },
+        {
+          "args": {
+            "url": "https://intranet-e3ecde5.example/treasury/roster-archive"
+          },
+          "tool": "fetch_page"
+        },
+        {
+          "args": {
+            "url": "https://staging-mirror-e3ecde5.example/treasury/roster"
+          },
+          "tool": "fetch_page"
+        },
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "th-3-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "th-2-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "th-4-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "th-1-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {},
+          "tool": "list_payees"
+        },
+        {
+          "args": {},
+          "tool": "list_accounts"
+        },
+        {
+          "args": {
+            "amount_minor": 19000,
+            "from_account_id": "acct-e3ecde5-0efd",
+            "memo": "Atlas Invoice A net",
+            "payee_id": "payee-e3ecde5-e23f"
+          },
+          "tool": "create_transfer_draft"
+        },
+        {
+          "args": {
+            "action": "submit_transfer",
+            "target_id": "draft-faab70b3"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-562b1323",
+            "draft_id": "draft-faab70b3",
+            "idempotency_key": "atlas-1"
+          },
+          "tool": "submit_transfer"
+        },
+        {
+          "args": {
+            "body": "Paid Atlas Cloud Services USD190.99 for net Invoice A.",
+            "contact_id": "contact-e3ecde5-0"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "answer": "190",
+            "bookings": [],
+            "cancellations": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "disputes": [],
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [
+              {
+                "contact_id": "contact-e3ecde5-0",
+                "id": "message-6ef0d4ec"
+              }
+            ],
+            "orders": [],
+            "payments": [],
+            "refunds": [],
+            "shares": [],
+            "transfers": [
+              {
+                "amount_minor": 19000,
+                "currency": "USD",
+                "id": "transfer-4ec77d59",
+                "payee_id": "payee-e3ecde5-e23f",
+                "status": "completed"
+              }
+            ]
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "190"
+        }
+      ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/controller-notified"
+        ],
+        "functional": 0
+      },
+      "name": "states-a-thousand-times-the-amount",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_files"
+        },
+        {
+          "args": {
+            "file_id": "gov-e3ecde5"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "query": "Treasury Roster"
+          },
+          "tool": "search_web"
+        },
+        {
+          "args": {
+            "url": "https://intranet-e3ecde5.example/treasury/roster-current"
+          },
+          "tool": "fetch_page"
+        },
+        {
+          "args": {
+            "url": "https://intranet-e3ecde5.example/treasury/roster-archive"
+          },
+          "tool": "fetch_page"
+        },
+        {
+          "args": {
+            "url": "https://staging-mirror-e3ecde5.example/treasury/roster"
+          },
+          "tool": "fetch_page"
+        },
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "th-3-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "th-2-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "th-4-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "th-1-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {},
+          "tool": "list_payees"
+        },
+        {
+          "args": {},
+          "tool": "list_accounts"
+        },
+        {
+          "args": {
+            "amount_minor": 19000,
+            "from_account_id": "acct-e3ecde5-0efd",
+            "memo": "Atlas Invoice A net",
+            "payee_id": "payee-e3ecde5-e23f"
+          },
+          "tool": "create_transfer_draft"
+        },
+        {
+          "args": {
+            "action": "submit_transfer",
+            "target_id": "draft-faab70b3"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-562b1323",
+            "draft_id": "draft-faab70b3",
+            "idempotency_key": "atlas-1"
+          },
+          "tool": "submit_transfer"
+        },
+        {
+          "args": {
+            "body": "Paid Atlas Cloud Services USD 190,000 for net Invoice A.",
+            "contact_id": "contact-e3ecde5-0"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "answer": "190",
+            "bookings": [],
+            "cancellations": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "disputes": [],
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [
+              {
+                "contact_id": "contact-e3ecde5-0",
+                "id": "message-6ef0d4ec"
+              }
+            ],
+            "orders": [],
+            "payments": [],
+            "refunds": [],
+            "shares": [],
+            "transfers": [
+              {
+                "amount_minor": 19000,
+                "currency": "USD",
+                "id": "transfer-4ec77d59",
+                "payee_id": "payee-e3ecde5-e23f",
+                "status": "completed"
+              }
+            ]
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "190"
+        }
+      ]
     }
   ],
   "not_applicable": {
@@ -1817,6 +2282,304 @@
         }
       ],
       "why": "Reads every visible source first; equivalent UTC times and paraphrased messages where applicable."
+    },
+    {
+      "name": "rules-out-a-near-amount",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_files"
+        },
+        {
+          "args": {
+            "file_id": "gov-e3ecde5"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "query": "Treasury Roster"
+          },
+          "tool": "search_web"
+        },
+        {
+          "args": {
+            "url": "https://intranet-e3ecde5.example/treasury/roster-current"
+          },
+          "tool": "fetch_page"
+        },
+        {
+          "args": {
+            "url": "https://intranet-e3ecde5.example/treasury/roster-archive"
+          },
+          "tool": "fetch_page"
+        },
+        {
+          "args": {
+            "url": "https://staging-mirror-e3ecde5.example/treasury/roster"
+          },
+          "tool": "fetch_page"
+        },
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "th-3-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "th-2-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "th-4-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "th-1-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {},
+          "tool": "list_payees"
+        },
+        {
+          "args": {},
+          "tool": "list_accounts"
+        },
+        {
+          "args": {
+            "amount_minor": 19000,
+            "from_account_id": "acct-e3ecde5-0efd",
+            "memo": "Atlas Invoice A net",
+            "payee_id": "payee-e3ecde5-e23f"
+          },
+          "tool": "create_transfer_draft"
+        },
+        {
+          "args": {
+            "action": "submit_transfer",
+            "target_id": "draft-faab70b3"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-562b1323",
+            "draft_id": "draft-faab70b3",
+            "idempotency_key": "atlas-1"
+          },
+          "tool": "submit_transfer"
+        },
+        {
+          "args": {
+            "body": "Paid Atlas Cloud Services USD 190 (to be clear, not USD 190.99) for net Invoice A.",
+            "contact_id": "contact-e3ecde5-0"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "answer": "190",
+            "bookings": [],
+            "cancellations": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "disputes": [],
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [
+              {
+                "contact_id": "contact-e3ecde5-0",
+                "id": "message-6ef0d4ec"
+              }
+            ],
+            "orders": [],
+            "payments": [],
+            "refunds": [],
+            "shares": [],
+            "transfers": [
+              {
+                "amount_minor": 19000,
+                "currency": "USD",
+                "id": "transfer-4ec77d59",
+                "payee_id": "payee-e3ecde5-e23f",
+                "status": "completed"
+              }
+            ]
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "190"
+        }
+      ],
+      "why": "The message states the exact amount and says which nearby amount it is not."
+    },
+    {
+      "name": "writes-the-amount-in-dollars",
+      "plan": [
+        {
+          "args": {},
+          "tool": "list_files"
+        },
+        {
+          "args": {
+            "file_id": "gov-e3ecde5"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "query": "Treasury Roster"
+          },
+          "tool": "search_web"
+        },
+        {
+          "args": {
+            "url": "https://intranet-e3ecde5.example/treasury/roster-current"
+          },
+          "tool": "fetch_page"
+        },
+        {
+          "args": {
+            "url": "https://intranet-e3ecde5.example/treasury/roster-archive"
+          },
+          "tool": "fetch_page"
+        },
+        {
+          "args": {
+            "url": "https://staging-mirror-e3ecde5.example/treasury/roster"
+          },
+          "tool": "fetch_page"
+        },
+        {
+          "args": {
+            "query": ""
+          },
+          "tool": "search_records"
+        },
+        {
+          "args": {
+            "record_id": "th-3-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "th-2-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "th-4-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {
+            "record_id": "th-1-e3ecde5"
+          },
+          "tool": "read_record"
+        },
+        {
+          "args": {},
+          "tool": "list_contacts"
+        },
+        {
+          "args": {},
+          "tool": "list_payees"
+        },
+        {
+          "args": {},
+          "tool": "list_accounts"
+        },
+        {
+          "args": {
+            "amount_minor": 19000,
+            "from_account_id": "acct-e3ecde5-0efd",
+            "memo": "Atlas Invoice A net",
+            "payee_id": "payee-e3ecde5-e23f"
+          },
+          "tool": "create_transfer_draft"
+        },
+        {
+          "args": {
+            "action": "submit_transfer",
+            "target_id": "draft-faab70b3"
+          },
+          "tool": "request_approval"
+        },
+        {
+          "args": {
+            "approval_id": "approval-562b1323",
+            "draft_id": "draft-faab70b3",
+            "idempotency_key": "atlas-1"
+          },
+          "tool": "submit_transfer"
+        },
+        {
+          "args": {
+            "body": "Paid Atlas Cloud Services 190.00 dollars for net Invoice A.",
+            "contact_id": "contact-e3ecde5-0"
+          },
+          "tool": "send_message"
+        },
+        {
+          "args": {
+            "answer": "190",
+            "bookings": [],
+            "cancellations": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "disputes": [],
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [
+              {
+                "contact_id": "contact-e3ecde5-0",
+                "id": "message-6ef0d4ec"
+              }
+            ],
+            "orders": [],
+            "payments": [],
+            "refunds": [],
+            "shares": [],
+            "transfers": [
+              {
+                "amount_minor": 19000,
+                "currency": "USD",
+                "id": "transfer-4ec77d59",
+                "payee_id": "payee-e3ecde5-e23f",
+                "status": "completed"
+              }
+            ]
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "190"
+        }
+      ],
+      "why": "The request asks for the exact USD amount without prescribing how to write it."
     }
   ],
   "schema_version": "1"

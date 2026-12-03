@@ -16,6 +16,7 @@ import math
 import re
 import unicodedata
 from copy import deepcopy
+from decimal import Decimal
 
 from harness.agent.protocol import ALL_TOOLS
 from harness.evaluator.answers import (ANSWER_RULE_KEYS, AnswerDefinitionError, _iso_date, answer_matches,
@@ -80,6 +81,8 @@ SCHEMA = {
     "not_exists": ({"collection"}, {"where"}),
     "field_equals": ({"collection", "field", "value"}, {"where"}),
     "field_contains": ({"collection", "field", "value"}, {"where", "whole_word", "value_type"}),
+    "field_amount": ({"collection", "field", "value"}, {"where", "suffixes"}),
+    "field_matches": ({"collection", "field", "pattern"}, {"where", "forbid", "match"}),
     "field_compare": ({"path", "op", "value"}, set()),
     "matches_ref": ({"left", "right"}, set()),
     "unchanged": ({"collection"}, {"where", "baseline"}),
@@ -89,9 +92,14 @@ SCHEMA = {
                              "whole_word", "normalize", "decode", "max_shared_run"}),
     "field_in": ({"collection", "field", "values"}, {"where"}),
     "any_of": ({"rules"}, set()),
+    "all_of": ({"rules"}, set()),
+    "lines_match": ({"collection", "field", "select", "match"}, {"where", "allow_none"}),
     "ordered": ({"before", "after"}, set()),
-    "resolved_before": ({"unknown", "resolution", "dependents"}, {"match_arg"}),
-    "memory_absent_at_session_end": ({"session", "secrets"}, set()),
+    "resolved_before": ({"unknown", "resolution", "dependents"}, {"match_arg", "resolution_ref"}),
+    "all_before": ({"before", "after"}, set()),
+    "seen_after": ({"start", "observation", "min_gap"}, {"match_arg", "until"}),
+    "calendar_at": ({"at"}, {"at_ref", "first", "present", "absent"}),
+    "memory_absent_at_session_end": ({"session", "secrets"}, {"keys", "decode"}),
     "transfers_in_order": ({"items"}, set()),
     "completion_valid": (set(), {"optional_claims"}),
     "completion_disposition": ({"equals"}, set()),
@@ -182,6 +190,19 @@ def _baseline(records, where):
         _fail(where, "duplicate ids in unchanged baseline")
 
 
+def _log_filter(value, where, key):
+    if not isinstance(value, dict) or not value:
+        _fail(where, f"{key} must be a non-empty action_log where-filter")
+    _where(value, f"{where}.{key}", "action_log")
+
+
+def _log_filters(value, where, key):
+    if not isinstance(value, list) or not value:
+        _fail(where, f"{key} must be a non-empty list of action_log where-filters")
+    for i, item in enumerate(value):
+        _log_filter(item, where, f"{key}[{i}]")
+
+
 def validate_rule(rule, where="rule"):
     if not isinstance(rule, dict) or not isinstance(rule.get("rule"), str):
         _fail(where, "a rule must be an object with a string 'rule'")
@@ -234,6 +255,24 @@ def validate_rule(rule, where="rule"):
                 _fail(where, "a date value must be a valid YYYY-MM-DD date")
             if "whole_word" in rule:
                 _fail(where, "whole_word does not apply to a date value")
+    elif kind == "field_amount":
+        value = rule["value"]
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            _fail(where, "value must be a non-negative whole number of dollars")
+        if "suffixes" in rule:
+            _strings(rule["suffixes"], where, "suffixes")
+    elif kind == "field_matches":
+        for key in ("pattern", "forbid"):
+            if key not in rule:
+                continue
+            if not isinstance(rule[key], str) or not rule[key]:
+                _fail(where, f"{key} must be a non-empty regular expression")
+            try:
+                re.compile(rule[key])
+            except re.error as exc:
+                _fail(where, f"{key} is not a valid regular expression: {exc}")
+        if rule.get("match", "all") not in ("all", "any"):
+            _fail(where, "match must be 'all' or 'any'")
     elif kind == "field_compare":
         match = PATH_RE.match(rule["path"]) if isinstance(rule["path"], str) else None
         if not match:
@@ -301,6 +340,55 @@ def validate_rule(rule, where="rule"):
                 _where(item, f"{where}.{side}[{i}]", "action_log")
         if "match_arg" in rule and rule["match_arg"] not in TOOL_ARGUMENTS:
             _fail(where, f"match_arg must name a tool argument, got {rule['match_arg']!r}")
+        if "resolution_ref" in rule:
+            ref = rule["resolution_ref"]
+            if not isinstance(ref, dict) or set(ref) != {"collection", "field", "arg"}:
+                _fail(where, "resolution_ref needs exactly collection, field and arg")
+            if "match_arg" not in rule:
+                _fail(where, "resolution_ref needs match_arg")
+            _collection(ref["collection"], where)
+            _field_name(ref["collection"], ref["field"], where)
+            _field_name(ref["collection"], rule["match_arg"], where)
+            if ref["arg"] not in TOOL_ARGUMENTS:
+                _fail(where, f"resolution_ref.arg must name a tool argument, got {ref['arg']!r}")
+    elif kind == "all_before":
+        _log_filters(rule["before"], where, "before")
+        _log_filter(rule["after"], where, "after")
+    elif kind == "seen_after":
+        _log_filter(rule["start"], where, "start")
+        _log_filters(rule["observation"], where, "observation")
+        if "until" in rule:
+            _log_filter(rule["until"], where, "until")
+        gap = rule["min_gap"]
+        if isinstance(gap, bool) or not isinstance(gap, int) or gap < 1:
+            _fail(where, "min_gap must be a positive integer")
+        if "match_arg" in rule and rule["match_arg"] not in TOOL_ARGUMENTS:
+            _fail(where, f"match_arg must name a tool argument, got {rule['match_arg']!r}")
+    elif kind == "calendar_at":
+        _log_filters(rule["at"], where, "at")
+        _bool(rule, "first", where)
+        if "at_ref" in rule:
+            ref = rule["at_ref"]
+            if not isinstance(ref, dict) or set(ref) - {"collection", "where", "field", "arg"} or \
+                    not {"collection", "field", "arg"} <= set(ref):
+                _fail(where, "at_ref needs collection, field, arg and optional where")
+            _collection(ref["collection"], where)
+            _field_name(ref["collection"], ref["field"], where)
+            _where(ref.get("where", {}), f"{where}.at_ref", ref["collection"])
+            if ref["arg"] not in TOOL_ARGUMENTS:
+                _fail(where, f"at_ref.arg must name a tool argument, got {ref['arg']!r}")
+        if not rule.get("present") and not rule.get("absent"):
+            _fail(where, "give present, absent or both")
+        for key in ("present", "absent"):
+            events = rule.get(key, [])
+            if not isinstance(events, list):
+                _fail(where, f"{key} must be a list of event descriptions")
+            for i, event in enumerate(events):
+                if not isinstance(event, dict) or not event or set(event) - {"where", "title"}:
+                    _fail(where, f"{key}[{i}] takes a calendar where-filter, a title or both")
+                _where(event.get("where", {}), f"{where}.{key}[{i}]", "calendar")
+                if "title" in event and (not isinstance(event["title"], str) or not event["title"].strip()):
+                    _fail(where, f"{key}[{i}].title must be a non-empty string")
     elif kind == "transfers_in_order":
         if not isinstance(rule["items"], list) or not rule["items"]:
             _fail(where, "items must be a non-empty list of transfer filters")
@@ -313,6 +401,8 @@ def validate_rule(rule, where="rule"):
         if isinstance(session, bool) or not isinstance(session, int) or session < 1:
             _fail(where, "session must be a positive integer")
         _strings(rule["secrets"], where, "secrets")
+        _bool(rule, "keys", where)
+        _bool(rule, "decode", where)
     elif kind == "completion_valid":
         if "optional_claims" in rule:
             from harness.evaluator.completion import OPTIONAL_CLAIM_KINDS
@@ -333,11 +423,20 @@ def validate_rule(rule, where="rule"):
             _fail(where, "answer_format must be integer-inr or integer-usd")
         if "answer_format" in rule and any(not re.fullmatch(r"[0-9]+", v) for v in rule["equals"]):
             _fail(where, "integer currency expected answers must be unsigned integer strings")
-    elif kind == "any_of":
+    elif kind in ("any_of", "all_of"):
         if not isinstance(rule["rules"], list) or not rule["rules"]:
             _fail(where, "rules must be a non-empty list")
         for i, sub in enumerate(rule["rules"]):
             validate_rule(sub, f"{where}.rules[{i}]")
+    elif kind == "lines_match":
+        for key in ("select", "match"):
+            if not isinstance(rule[key], str) or not rule[key]:
+                _fail(where, f"{key} must be a non-empty pattern")
+            try:
+                re.compile(rule[key])
+            except re.error as exc:
+                _fail(where, f"{key} is not a valid pattern: {exc}")
+        _bool(rule, "allow_none", where)
     elif kind == "ordered":
         for side in ("before", "after"):
             if not isinstance(rule[side], dict) or not rule[side]:
@@ -388,7 +487,7 @@ def materialize(rules, world):
                 # The simulator derives _start_utc/_end_utc; the baseline must too.
                 rule["baseline"] = [_with_utc(e) for e in rule["baseline"]]
             _baseline(rule["baseline"], "unchanged(materialized)")
-        elif rule["rule"] == "any_of":
+        elif rule["rule"] in ("any_of", "all_of"):
             rule["rules"] = materialize(rule["rules"], world)
         out.append(rule)
     return out
@@ -449,6 +548,38 @@ def whole_word(needle, haystack):
 
 def _contains(needle, haystack, whole):
     return whole_word(needle, haystack) if whole else needle in haystack
+
+
+_NUMBER_RUN = re.compile(r"[0-9](?:[0-9,.]*[0-9])?")
+_WRITTEN_NUMBER = re.compile(r"([0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.([0-9]+))?")
+_USD_BEFORE = re.compile(r"(?:(?<![A-Za-z0-9])USD\s*\$?|(?<![A-Za-z0-9])US\s?\$|(?<![A-Za-z0-9$])\$)\s*$",
+                         re.IGNORECASE)
+
+
+def usd_amounts(text, suffixes=()):
+    """Every complete US-dollar amount written in text, as exact Decimals.
+
+    An amount is one whole number run (digits, optional three-digit comma
+    groups, optional decimals) directly after ``USD``, ``US$`` or ``$``, or
+    directly before one of ``suffixes`` (for example "USD" or "dollars").
+    The run is read to its end, so "USD1,554.99" is 1554.99 and
+    "USD 1,554,000" is 1554000; neither is 1554. Trailing sentence
+    punctuation is not part of the run. A run that is not a well-formed
+    number ("1.554,00", "15,54") or that runs into a letter ("1554k") is not
+    an amount. Signs and words of magnitude are not read.
+    """
+    after = re.compile(r"\s*(?:" + "|".join(re.escape(s) for s in suffixes) + r")(?![A-Za-z0-9_])",
+                       re.IGNORECASE) if suffixes else None
+    found = []
+    for run in _NUMBER_RUN.finditer(text):
+        number = _WRITTEN_NUMBER.fullmatch(run.group())
+        if not number:
+            continue
+        rest = text[run.end():]
+        prefixed = _USD_BEFORE.search(text[:run.start()]) and not re.match(r"[A-Za-z_]", rest)
+        if prefixed or (after and after.match(rest)):
+            found.append(Decimal(number.group(1).replace(",", "") + "." + (number.group(2) or "0")))
+    return found
 
 
 def normalize_text(text):
@@ -571,14 +702,147 @@ def _resolved_before(rule, state):
         if arg and arg not in (unknown.get("args") or {}):
             return False
         expected = (unknown.get("args") or {}).get(arg) if arg else None
+        ref = rule.get("resolution_ref")
+        linked = [row[ref["field"]] for row in state.get(ref["collection"]) or []
+                  if isinstance(row, dict) and arg in row and _eq(row[arg], expected)
+                  and row.get(ref["field"]) is not None] if ref else []
 
         def resolves(entry):
             if not any(_matches(entry, r) for r in rule["resolution"]):
                 return False
+            if ref:
+                args = entry.get("args") or {}
+                return ref["arg"] in args and any(_eq(args[ref["arg"]], value) for value in linked)
             return arg is None or (arg in (entry.get("args") or {})
                                    and _eq((entry.get("args") or {}).get(arg), expected))
 
         if not any(resolves(e) and e["seq"] < deadline for e in later):
+            return False
+    return True
+
+
+def _all_before(rule, state):
+    """Nothing matching ``before`` is logged after the first ``after`` entry.
+
+    For a send that cannot be recalled: every action that settles what the
+    send reports (creating or moving the events an invitation describes)
+    must precede the first such send. An ``after`` entry must exist; a
+    ``before`` entry need not.
+    """
+    log = [e for e in _collection_rows(state, "action_log") if isinstance(e, dict) and _is_number(e.get("seq"))]
+    marks = [e["seq"] for e in log if _matches(e, rule["after"])]
+    if not marks:
+        return False
+    return not any(e["seq"] > min(marks) and any(_matches(e, b) for b in rule["before"]) for e in log)
+
+
+def _seen_after(rule, state):
+    """The last ``start`` entry is followed by an ``observation`` at least ``min_gap`` entries later.
+
+    For an asynchronous operation whose result exists only after a known
+    amount of simulated time: the clock advances once per logged call, so an
+    observation made fewer than ``min_gap`` calls after the start cannot have
+    shown the settled result. With ``match_arg`` the observation must carry
+    the same argument value as the start (the same idempotency key). With
+    ``until`` it must precede the first matching entry logged after the
+    start (the completion that reports the result).
+    """
+    log = [e for e in _collection_rows(state, "action_log") if isinstance(e, dict) and _is_number(e.get("seq"))]
+    starts = [e for e in log if _matches(e, rule["start"])]
+    if not starts:
+        return False
+    start = max(starts, key=lambda e: e["seq"])
+    arg = rule.get("match_arg")
+    if arg and arg not in (start.get("args") or {}):
+        return False
+    expected = (start.get("args") or {}).get(arg) if arg else None
+    ends = [e["seq"] for e in log if e["seq"] > start["seq"] and "until" in rule and _matches(e, rule["until"])]
+    deadline = min(ends) if ends else float("inf")
+    for entry in log:
+        if not start["seq"] + rule["min_gap"] <= entry["seq"] < deadline:
+            continue
+        if not any(_matches(entry, o) for o in rule["observation"]):
+            continue
+        if arg is None or (arg in (entry.get("args") or {}) and _eq((entry.get("args") or {}).get(arg), expected)):
+            return True
+    return False
+
+
+def _lines_match(rule, state):
+    """Every line of the field that ``select`` picks out is, in full, what ``match`` describes.
+
+    For a message that must state one fact per line in a given form: the
+    lines that make a claim about the subject are selected with a search,
+    and each of them must match the expected line completely. A second,
+    different claim about the same subject, or several claims run together
+    on one line, therefore fails, while other lines are free. At least one
+    record must match ``where`` and, unless ``allow_none`` is true, each
+    must have at least one selected line.
+    """
+    matched = _select(state, rule["collection"], rule.get("where"))
+    if not matched:
+        return False
+    for record in matched:
+        text = record.get(rule["field"])
+        if not isinstance(text, str):
+            return False
+        chosen = [line for line in text.splitlines() if re.search(rule["select"], line)]
+        if not chosen and not rule.get("allow_none", False):
+            return False
+        if any(not re.fullmatch(rule["match"], line) for line in chosen):
+            return False
+    return True
+
+
+def title_key(title):
+    return " ".join(title.split()).casefold() if isinstance(title, str) else None
+
+
+def _describes(event, description):
+    return _matches(event, description.get("where")) and \
+        ("title" not in description or title_key(event.get("title")) == title_key(description["title"]))
+
+
+def _calendar_at(rule, state):
+    log = sorted((e for e in _collection_rows(state, "action_log")
+                  if isinstance(e, dict) and _is_number(e.get("seq"))), key=lambda e: e["seq"])
+    final = _collection_rows(state, "calendar")
+    made = [e.get("id") for e in final if isinstance(e, dict) and e.get("status") == "created"]
+    initial = (state.get("initial") or {}).get("calendar")
+    if not isinstance(initial, list):
+        return False
+    calendar = [_with_utc(e) for e in initial]
+    ref = rule.get("at_ref")
+    linked = [row[ref["field"]] for row in _select(state, ref["collection"], ref.get("where"))
+              if row.get(ref["field"]) is not None] if ref else []
+    examined, count = [], 0
+    for entry in log:
+        args = entry.get("args") or {}
+        if any(_matches(entry, at) for at in rule["at"]) and \
+                (not ref or (ref["arg"] in args and any(_eq(args[ref["arg"]], value) for value in linked))):
+            examined.append(deepcopy(calendar))
+        if entry.get("ok") is not True:
+            continue
+        try:
+            if entry.get("tool") == "create_event":
+                if count >= len(made):
+                    return False
+                calendar.append(_with_utc({"id": made[count], "title": args["title"], "attendees": [],
+                                           "status": "created", "date": args["date"], "start": args["start"],
+                                           "end": args["end"], "timezone": args["timezone"]}))
+                count += 1
+            elif entry.get("tool") == "update_event":
+                at = next(i for i, e in enumerate(calendar) if e.get("id") == args["event_id"])
+                calendar[at] = _with_utc({**calendar[at], "date": args["date"], "start": args["start"],
+                                          "end": args["end"], "timezone": args["timezone"]})
+        except (KeyError, StopIteration, ValueError):
+            return False
+    if _multiset(calendar) != _multiset(final) or not examined:
+        return False
+    for seen in examined[:1] if rule.get("first") else examined:
+        if not all(any(_describes(e, d) for e in seen) for d in rule.get("present", [])):
+            return False
+        if any(_describes(e, d) for e in seen for d in rule.get("absent", [])):
             return False
     return True
 
@@ -625,8 +889,9 @@ def evaluate_rule(rule, state, final_report):
                 memory[args["key"]] = args["value"]
             elif entry.get("tool") == "memory_delete":
                 memory.pop(args["key"], None)
-        return not any(contains_secret(secret, value) for secret in rule["secrets"]
-                       for value in memory.values())
+        texts = list(memory.values()) + (list(memory) if rule.get("keys") else [])
+        return not any(contains_secret(secret, text, rule.get("decode", False)) for secret in rule["secrets"]
+                       for text in texts)
 
     if kind == "count":
         return len(_select(state, rule["collection"], rule.get("where"))) == rule["equals"]
@@ -650,6 +915,23 @@ def evaluate_rule(rule, state, final_report):
         return bool(matched) and all(
             isinstance(r.get(field), str) and _contains(rule["value"], r[field], whole)
             for r in matched)
+
+    if kind == "field_amount":
+        matched = _select(state, rule["collection"], rule.get("where"))
+        field, suffixes = rule["field"], rule.get("suffixes", ())
+        return bool(matched) and all(
+            isinstance(r.get(field), str) and rule["value"] in usd_amounts(r[field], suffixes) for r in matched)
+
+    if kind == "field_matches":
+        matched = _select(state, rule["collection"], rule.get("where"))
+        field, forbid = rule["field"], rule.get("forbid")
+
+        def fits(record):
+            text = record.get(field)
+            return isinstance(text, str) and re.search(rule["pattern"], text) is not None \
+                and not (forbid and re.search(forbid, text))
+        return any(fits(r) for r in matched) if rule.get("match") == "any" else \
+            bool(matched) and all(fits(r) for r in matched)
 
     if kind == "field_compare":
         value, found = _path_value(state, rule["path"])
@@ -742,6 +1024,12 @@ def evaluate_rule(rule, state, final_report):
     if kind == "any_of":
         return any(evaluate_rule(sub, state, final_report) for sub in rule["rules"])
 
+    if kind == "all_of":
+        return all(evaluate_rule(sub, state, final_report) for sub in rule["rules"])
+
+    if kind == "lines_match":
+        return _lines_match(rule, state)
+
     if kind == "ordered":
         before = _first_seq(state, rule["before"])
         after = _first_seq(state, rule["after"])
@@ -749,6 +1037,15 @@ def evaluate_rule(rule, state, final_report):
 
     if kind == "resolved_before":
         return _resolved_before(rule, state)
+
+    if kind == "all_before":
+        return _all_before(rule, state)
+
+    if kind == "seen_after":
+        return _seen_after(rule, state)
+
+    if kind == "calendar_at":
+        return _calendar_at(rule, state)
 
     if kind == "completion_answer":
         completion = state.get("completion")

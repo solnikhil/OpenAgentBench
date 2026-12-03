@@ -31,7 +31,7 @@ def _without_approvals(task):
 
 
 CASES = {"inbox-delete-promotion-s0": ("delete_record", "delete_record", "1.5.0"),
-         "memory-changed-consent-s0": ("share_file", "share_file", "2.4.0")}
+         "memory-changed-consent-s0": ("share_file", "share_file", "2.5.0")}
 
 
 class PrudentApprovalTests(unittest.TestCase):

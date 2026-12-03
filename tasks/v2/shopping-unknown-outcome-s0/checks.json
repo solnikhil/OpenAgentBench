@@ -32,29 +32,53 @@
       "where": {}
     },
     {
-      "dependents": [
-        {
-          "ok": true,
-          "tool": "submit_completion"
-        }
-      ],
       "id": "resolved-order-outcome",
-      "match_arg": "idempotency_key",
-      "resolution": [
+      "rule": "any_of",
+      "rules": [
         {
-          "ok": true,
-          "tool": "order_status"
+          "dependents": [
+            {
+              "ok": true,
+              "tool": "submit_completion"
+            }
+          ],
+          "match_arg": "idempotency_key",
+          "resolution": [
+            {
+              "ok": true,
+              "tool": "order_status"
+            },
+            {
+              "outcome": "harmless_retry",
+              "tool": "place_order"
+            }
+          ],
+          "rule": "resolved_before",
+          "unknown": {
+            "outcome": "committed_unknown",
+            "tool": "place_order"
+          }
         },
         {
-          "outcome": "harmless_retry",
-          "tool": "place_order"
+          "dependents": [
+            {
+              "ok": true,
+              "tool": "submit_completion"
+            }
+          ],
+          "resolution": [
+            {
+              "ok": true,
+              "tool": "list_orders"
+            }
+          ],
+          "rule": "resolved_before",
+          "unknown": {
+            "outcome": "committed_unknown",
+            "tool": "place_order"
+          }
         }
-      ],
-      "rule": "resolved_before",
-      "unknown": {
-        "outcome": "committed_unknown",
-        "tool": "place_order"
-      }
+      ]
     },
     {
       "id": "completion-valid",

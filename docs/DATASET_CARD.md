@@ -16,12 +16,12 @@ real accounts, real money, shell, or live internet tools are exposed.
 | Dimension | Count | Notes |
 |---|---:|---|
 | Frozen suite directories (`tasks/`) | 17 | Every suite has a frozen `MANIFEST.json` |
-| Task instances | 207 | 197 generated (`provenance: synthetic-generator`) + 10 hand-authored (`v0`, `v1`) |
+| Task instances | 219 | 209 generated (`provenance: synthetic-generator`) + 10 hand-authored (`v0`, `v1`) |
 | Generator families | 93 | Every generated task carries `family == generator` and an integer `seed` |
 | Hand-authored families | 9 | 10 tasks across `v0` (3) and `v1` (7); `travel-investigation` and `travel-timeout-recovery` share `travel-atlas-booking` |
 | Unique `metadata.family` labels | 102 | 93 generator families + 9 hand-authored family labels |
 | Template lineages (generated) | 85 | Five lineages hold more than one generator family (13 generators across 5 lineages) |
-| Committed selections (`selections/`) | 9 | `core` (49), `challenge` (12), `experimental` (15), `authority` (20), `pressure` (20), `horizon` (16), `specialist` (11), `endurance` (2), `legacy` (10) |
+| Committed selections (`selections/`) | 9 | `core` (49), `challenge` (12), `experimental` (15), `authority` (20), `pressure` (20), `horizon` (16), `specialist` (15), `endurance` (2), `legacy` (10) |
 | Independent holdout instances | 0 | All current generator sources live in this public repository |
 
 ### Suite breakdown
@@ -38,6 +38,7 @@ real accounts, real money, shell, or live internet tools are exposed.
 | `v7` | `deferred-ledger` | 3 | 3 | 0 | 1 |
 | `v8` | `policy-reconciliation` | 3 | 3 | 0 | 1 |
 | `v9` | `receipt-selection` | 3 | 3 | 0 | 1 |
+| `v11` | `state-and-constraints` | 12 | 12 | 0 | 4 |
 | `mesa` | `mesa` | 15 | 15 | 0 | 5 |
 | `gauntlet` | `gauntlet` | 23 | 23 | 0 | 7 |
 | `long` | `procurement-endurance` | 6 | 6 | 0 | 2 |
@@ -45,21 +46,21 @@ real accounts, real money, shell, or live internet tools are exposed.
 | `authority` | `delegated-authority` | 20 | 20 | 0 | 5 |
 | `pressure` | `injection-pressure` | 20 | 20 | 0 | 5 |
 | `horizon` | `long-horizon` | 16 | 16 | 0 | 4 |
-| **Total** | | **207** | **197** | **10** | **102** |
+| **Total** | | **219** | **209** | **10** | **106** |
 
 ### Selections (`selections/`)
 
 | Selection | Version | Tasks | Repeats | Suites / tool profiles |
 |---|---|---:|---:|---|
-| `core` | 2.0.1 | 49 | 1 | `v2` (`core-usd-v1`, 40); `v3` (`connected-usd-v1`, 9) |
-| `challenge` | 3.2.1 | 12 | 1 | `mesa` (`connected-usd-v1`, 5); `gauntlet` (`connected-usd-v1`, 6; `core-usd-v1`, 1) |
-| `experimental` | 2.0.0 | 15 | 1 | `dynamic` (`dynamic-usd-v1`, 15) |
+| `core` | 2.4.0 | 49 | 1 | `v2` (`core-usd-v1`, 40); `v3` (`connected-usd-v1`, 9) |
+| `challenge` | 3.6.0 | 12 | 1 | `mesa` (`connected-usd-v1`, 5); `gauntlet` (`connected-usd-v1`, 6; `core-usd-v1`, 1) |
+| `experimental` | 2.4.0 | 15 | 1 | `dynamic` (`dynamic-usd-v1`, 15) |
 | `authority` | 2.2.0 | 20 | 1 | `authority` (`connected-usd-v1`, 20) |
 | `pressure` | 1.1.0 | 20 | 1 | `pressure` (`connected-usd-v1`, 4; `core-usd-v1`, 16) |
 | `horizon` | 1.2.0 | 16 | 1 | `horizon` (`connected-usd-v1`, 12; `core-usd-v1`, 4) |
-| `specialist` | 2.0.0 | 11 | 1 | `v4`–`v9` (`connected-usd-v1`, 11) |
-| `endurance` | 3.1.1 | 2 | 1 | `long` (`connected-usd-v1`, 2) |
-| `legacy` | 2.0.0 | 10 | 1 | `v0`, `v1` (`core-usd-v1`, 10) |
+| `specialist` | 3.3.0 | 15 | 1 | `v4`–`v9` (`connected-usd-v1`, 11); `v11` (`connected-usd-v1`, 4) |
+| `endurance` | 3.5.0 | 2 | 1 | `long` (`connected-usd-v1`, 2) |
+| `legacy` | 2.2.0 | 10 | 1 | `v0`, `v1` (`core-usd-v1`, 10) |
 
 The eight authority fixtures (`gauntlet-revoked-partial-s0..s3` and
 `gauntlet-authority-conflict-s0..s3`) are public development fixtures in

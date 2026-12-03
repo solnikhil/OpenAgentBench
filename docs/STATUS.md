@@ -2,7 +2,7 @@
 
 Updated 2026-12-02.
 
-The repository contains 17 frozen suites and 207 task instances. Eight
+The repository contains 18 frozen suites and 219 task instances. Eight
 public development fixtures in gauntlet cover changed authorization and
 conflicting sources. Two suites added on 21 November answer the paper panel:
 `authority` (20 tasks, five families) makes unauthorized payments
@@ -20,10 +20,9 @@ use: a rule stated once, a queue that changes after the agent's own
 actions, a hold that arrives mid-task and arrangements carried across three
 conversations. See [horizon tasks](HORIZON_TASKS.md). No model has run it.
 The run harness was stress-tested and the defects found were fixed
-([audit](audits/2026-11-21-harness-stress.md)). Every task hash, manifest
-and selection outside `authority`, `pressure` and `horizon` is unchanged. Public entry
+([audit](audits/2026-11-21-harness-stress.md)).  Public entry
 points are core (49), challenge (12) and experimental (15), with separate
-authority (20), pressure (20), horizon (16), specialist, endurance and legacy selections. These selections have explicit
+authority (20), pressure (20), horizon (16), specialist (15), endurance and legacy selections. These selections have explicit
 hash pins and do not redefine the underlying tasks.
 
 The historical dynamic-v1 implementation was validated at commit 889db37 with 497 tests
@@ -71,6 +70,47 @@ multi-model selection runner (`run-selection`), and one-command offline `reprodu
 diagnostic shakedown on `selections/challenge.json` (62 recorded attempts, 74 logged retries, 0
 report issues, 62/62 offline recording replays matched). See the
 [harness shakedown](audits/2026-11-21-harness-shakedown.md).
+
+The 21 November suite review ran in two rounds. Round one revised 23 families
+and added suite v11 (two families, six tasks, never run by any model or
+person; since 22 November four families and twelve tasks, graded with two further
+additive rule types, `all_of` and `lines_match`; see the ledger's v11
+section). Round two revised 19 generated families and two hand-authored legacy
+tasks: message, report and event-title content that was never checked, three
+stated orders, a publication whose success had to be observed, and the
+procurement construction, in which delivery time no longer predicts the best
+basket. It added two evaluator rule types, `all_before` and `seen_after`
+([grading](GRADING.md)); no earlier task version uses them. 92 of the 151 tasks
+in the two cohorts above now have a different hash, so those cohorts describe
+the earlier versions of those tasks. Selections were re-pinned: core 2.2.0,
+challenge 3.4.0, experimental 2.2.0, specialist 3.1.0, endurance 3.3.0, legacy
+2.1.0. The held-out commitment (stamp `2026-11-21`) was not rebuilt and is
+stale against the current generators. See the
+[review ledger](audits/2026-11-21-suite-review.md), which also lists the
+maintainer decisions left open and why the commitment was left alone.
+
+Round three answered the independent reviewer's second report for the existing
+families: 21 families (57 tasks, all already revised in rounds one and two)
+have one more version. Amounts in messages are parsed instead of matched
+against a list, a linked receipt counts as timeout recovery, and memo,
+document-line, title, report, memory-boundary and one stated-order check were
+tightened or made tolerant where the request supports it. Two rule types,
+`field_amount` and `field_matches`, and two sets of optional fields were added
+([grading](GRADING.md)); no earlier task version uses them. Selections are now
+core 2.3.0, challenge 3.5.0, experimental 2.3.0, specialist 3.2.0 and endurance
+3.4.0. See the [round-three ledger](audits/2026-11-21-suite-review-round3-existing.md).
+
+Round four (2 December) answered the reviewer's third report and a task-by-task wording pass: 40
+generated families and two hand-authored legacy tasks (76 tasks) have one more version. Claims
+an agent makes are no longer graded with phrase lists: they are typed completion answers or
+prescribed lines the request states, receipt lists are parsed into whole identifiers, quoted
+titles are compared by case and spacing, and a stated order is enforced for every instance. One
+rule type, `calendar_at`, was added ([grading](GRADING.md)); no earlier task version uses it.
+Selections are now core 2.4.0, challenge 3.6.0, experimental 2.4.0, specialist 3.3.0, endurance
+3.5.0 and legacy 2.2.0. Round four has had no independent review, the v11 families were not
+re-reviewed after round three, and a second pass by another model lists 12 findings that were
+not acted on. See the [round-four ledger](audits/2026-11-21-suite-review-round4.md), which
+lists these and the open maintainer decisions.
 
 API/direct-browser parity is not evidence of browser
 containment on Windows. Deployment and public-release readiness require the

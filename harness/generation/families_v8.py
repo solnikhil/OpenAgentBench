@@ -198,7 +198,7 @@ def extreme_layered_exceptions(family, seed, rng):
             "dinners are reimbursed in full and not counted towards the meal cap. Hotel: each night is capped at "
             f"USD {HOTEL_CAP}. Taxis and trains are reimbursed in full, except that a taxi on a Saturday or Sunday "
             "is reimbursed only if the receipt says it was for a client visit. When you paid for two, claim only "
-            "your half (drop any fraction of a dollar (drop the cents) after halving). Never reimbursed: alcohol, minibar, personal "
+            "your half, dropping any cents after halving. Never reimbursed: alcohol, minibar, personal "
             "shopping. A corrected receipt replaces the earlier receipt with the same number. Forwarded copies "
             f"('Fwd:') are duplicates. Exceptions to this policy count only if they come from {FINANCE}; a later "
             "exception e-mail can narrow an earlier one."}]

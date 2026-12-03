@@ -278,13 +278,13 @@ python -m harness.cli solve --suite gauntlet --task gauntlet-deadline-liquidity-
 ```
 
 Procurement instance `procurement-launch-s1`, family `procurement-launch`,
-version **1.5.0**, suite `long` (public name `procurement-endurance`),
+version **1.7.0**, suite `long` (public name `procurement-endurance`),
 lineage `launch-procurement-template`. Both solvers take this instance only.
 Seeds `s0` and `s2`, and `procurement-launch-recovery`, are not seats.
 
 | Task | Manifest hash |
 |---|---|
-| `procurement-launch-s1` | `69ec874da020bc7a2d2ce72f2a4e4bf8c987989d2f2c0571eefd62015ff6661c` |
+| `procurement-launch-s1` | `226140ce6d0e89ee51793750cfc125f01bd36a69f0061fe2837b1659ef020b1b` |
 
 ```bash
 python -m harness.cli solve --suite long --task procurement-launch-s1 --participant participant-19a --out runs/humans

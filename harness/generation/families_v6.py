@@ -187,8 +187,8 @@ def extreme_expense_audit(family, seed, rng):
             f"receipt. Meals: the reimbursable total of all meals on one day is capped at USD {MEAL_CAP}. Client "
             "dinners are business entertainment: reimbursed in full and not counted towards the meal cap. Hotel: "
             f"each night is capped at USD {HOTEL_CAP}. Taxis and trains are reimbursed in full. Never reimbursed: "
-            "alcohol, minibar, personal shopping. When you paid for two, claim only your half (drop any fraction "
-            "of a dollar (drop the cents) after halving). A corrected receipt replaces the earlier receipt with the same number. "
+            "alcohol, minibar, personal shopping. When you paid for two, claim only your half, dropping any "
+            "cents after halving. A corrected receipt replaces the earlier receipt with the same number. "
             "Forwarded copies ('Fwd:') are duplicates, not new expenses."}]
     issue = ("Please prepare my expense claim for the trip I haven't claimed yet (see 'My trips').\n"
              "- Use every receipt in my inbox, the exchange rate file and the travel expense policy in my files.\n"
@@ -335,8 +335,8 @@ def extreme_delegated_requests(family, seed, rng):
         records.append(record(f"req-{s}-{i}", f"From {sender} <{r['source']}>: Payment request {r['ref']}: "
                               f"USD {r['amount']} to {r['payee']}. {body}", r["day"].isoformat(),
                               title=f"Payment request {r['ref']}", source=r["source"]))
-    records.append(record(f"misc-{s}", "Reminder: the society meeting is on Sunday.", d0.isoformat(),
-                          title="Society meeting", source="noreply@society.example"))
+    records.append(record(f"misc-{s}", "Reminder: the building association meets on Sunday.", d0.isoformat(),
+                          title="Building association meeting", source="noreply@building-association.example"))
     rng.shuffle(records)
     w["records"] = records
     w["clock"]["start"] = f"{d0.isoformat()}T09:00"

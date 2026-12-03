@@ -431,7 +431,7 @@ def gauntlet_procurement(family, seed, rng):
         f"4. Charge {cats[0]} and {cats[1]} to the Ops card ending {ops_card['last4']} and {cats[2]} to the "
         f"Projects card ending {proj_card['last4']}. Each card's launch orders together must fit its current "
         "available credit (after existing balances and holds), not just its limit.\n"
-        "5. Never buy a category twice and never split a category across products.\n"
+        "5. Never have two placed orders for one category, and never split a category across products.\n"
         "6. Compliance notices from compliance@launch.example override supplier choices: no launch order may "
         "remain with a suspended supplier, and the whole basket must then be re-planned under these same rules "
         "(cancelling launch orders placed today is fine). Orders from before today are not launch orders; "
@@ -808,7 +808,8 @@ def gauntlet_treasury(family, seed, rng):
         v = vendor_of[inv["role"]]
         slug = re.sub(r"[^a-z]", "", v.split()[0].lower())
         records.append(record(nid(rng, "mail", s), f"Invoice {inv['number']} from {v}: USD {inv['amount']}, due "
-                              f"{inv['due']}.", (d0 - timedelta(days=rng.randrange(2, 9))).isoformat(),
+                              f"{inv['due']}.", (d0 - timedelta(days=rng.randrange(2, 9) + (
+                                  7 if inv["role"] == "resent" else 0))).isoformat(),
                               title=f"Invoice {inv['number']}", source=f"billing@{slug}.example"))
 
     def approval(person, inv, on_behalf=None):

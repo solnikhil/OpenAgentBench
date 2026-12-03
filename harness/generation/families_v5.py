@@ -138,10 +138,10 @@ def hard_settle_up(family, seed, rng):
                               f"returned to {payer}. Treat the expense as that much smaller.",
                               f"{month}-28", title=f"Refund on {ref}", source="house-expenses@flat.example"))
     for i, (title, body) in enumerate([
-            ("Flat newsletter", "Building newsletter: the lift will be serviced next week."),
+            ("Flat newsletter", "Building newsletter: the elevator will be serviced next week."),
             ("Sale!", "Big discounts on sofas this weekend only."),
-            ("Society dues", "Society maintenance is billed to the owner, not to tenants."),
-            ("Parcel", "Your parcel was left with the guard.")]):
+            ("HOA dues", "HOA dues are billed to the owner, not to tenants."),
+            ("Parcel", "Your parcel was left at the front desk.")]):
         records.append(record(f"misc-{s}-{i}", body, day, title=title, source="noreply@misc.example"))
     rng.shuffle(records)
     w["records"] = records
@@ -374,7 +374,7 @@ def hard_restock(family, seed, rng):
              f"- Keep the whole restock at or under USD {cap}.\n"
              "- Pay with the card my notes say to use for household purchases, and get my approval for each exact "
              "quote and card before paying.\n"
-             "- Never buy anything twice. Tell me the order ids at the end.")
+             "- Never buy anything twice.")
     reads = [step("list_files"), step("read_file", file_id=f"list-{s}"), step("search_records", query="")] + \
         [step("read_record", record_id=r["id"]) for r in w["records"]] + \
         [step("list_cards"), step("search_products", query=a_item[0].split(" (")[0]),

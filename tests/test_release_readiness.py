@@ -16,9 +16,9 @@ class ReleaseReadinessTests(unittest.TestCase):
     def test_inventory_and_selections_pass_on_repo(self):
         inv = checker.check_inventory(ROOT)
         self.assertTrue(inv["ok"], inv)
-        self.assertEqual(inv["suites"], 17)
-        self.assertEqual(inv["tasks"], 207)
-        self.assertEqual(inv["generated"], 197)
+        self.assertEqual(inv["suites"], 18)
+        self.assertEqual(inv["tasks"], 219)
+        self.assertEqual(inv["generated"], 209)
         self.assertEqual(inv["hand_authored"], 10)
         sel = checker.check_selections(ROOT)
         self.assertTrue(sel["ok"], sel)

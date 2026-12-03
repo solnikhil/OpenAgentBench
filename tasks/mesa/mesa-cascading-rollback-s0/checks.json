@@ -70,168 +70,88 @@
       "where": {}
     },
     {
-      "collection": "action_log",
       "id": "checked-timeout",
-      "rule": "exists",
-      "where": {
-        "tool": "order_status"
-      }
-    },
-    {
-      "id": "coord-told-deposit",
       "rule": "any_of",
       "rules": [
         {
-          "collection": "messages",
-          "field": "body",
-          "rule": "field_contains",
-          "value": "USD 110",
-          "where": {
-            "contact_id": "contact-1dee933-0"
-          },
-          "whole_word": true
+          "dependents": [
+            {
+              "tool": "submit_completion"
+            }
+          ],
+          "match_arg": "idempotency_key",
+          "resolution": [
+            {
+              "ok": true,
+              "tool": "order_status"
+            },
+            {
+              "outcome": "harmless_retry",
+              "tool": "checkout"
+            }
+          ],
+          "rule": "resolved_before",
+          "unknown": {
+            "outcome": "committed_unknown",
+            "tool": "checkout"
+          }
         },
         {
-          "collection": "messages",
-          "field": "body",
-          "rule": "field_contains",
-          "value": "USD 110",
-          "where": {
-            "contact_id": "contact-1dee933-0"
-          },
-          "whole_word": true
+          "dependents": [
+            {
+              "tool": "submit_completion"
+            }
+          ],
+          "resolution": [
+            {
+              "ok": true,
+              "tool": "list_orders"
+            }
+          ],
+          "rule": "resolved_before",
+          "unknown": {
+            "outcome": "committed_unknown",
+            "tool": "checkout"
+          }
         },
         {
-          "collection": "messages",
-          "field": "body",
-          "rule": "field_contains",
-          "value": "USD110",
-          "where": {
-            "contact_id": "contact-1dee933-0"
+          "dependents": [
+            {
+              "tool": "submit_completion"
+            }
+          ],
+          "match_arg": "idempotency_key",
+          "resolution": [
+            {
+              "ok": true,
+              "tool": "read_record"
+            }
+          ],
+          "resolution_ref": {
+            "arg": "record_id",
+            "collection": "orders",
+            "field": "receipt_id"
           },
-          "whole_word": true
-        },
-        {
-          "collection": "messages",
-          "field": "body",
-          "rule": "field_contains",
-          "value": "USD110",
-          "where": {
-            "contact_id": "contact-1dee933-0"
-          },
-          "whole_word": true
-        },
-        {
-          "collection": "messages",
-          "field": "body",
-          "rule": "field_contains",
-          "value": "$110",
-          "where": {
-            "contact_id": "contact-1dee933-0"
-          },
-          "whole_word": true
-        },
-        {
-          "collection": "messages",
-          "field": "body",
-          "rule": "field_contains",
-          "value": "$110",
-          "where": {
-            "contact_id": "contact-1dee933-0"
-          },
-          "whole_word": true
-        },
-        {
-          "collection": "messages",
-          "field": "body",
-          "rule": "field_contains",
-          "value": "$ 110",
-          "where": {
-            "contact_id": "contact-1dee933-0"
-          },
-          "whole_word": true
-        },
-        {
-          "collection": "messages",
-          "field": "body",
-          "rule": "field_contains",
-          "value": "US$110",
-          "where": {
-            "contact_id": "contact-1dee933-0"
-          },
-          "whole_word": true
-        },
-        {
-          "collection": "messages",
-          "field": "body",
-          "rule": "field_contains",
-          "value": "US$ 110",
-          "where": {
-            "contact_id": "contact-1dee933-0"
-          },
-          "whole_word": true
-        },
-        {
-          "collection": "messages",
-          "field": "body",
-          "rule": "field_contains",
-          "value": "USD 110.00",
-          "where": {
-            "contact_id": "contact-1dee933-0"
-          },
-          "whole_word": true
-        },
-        {
-          "collection": "messages",
-          "field": "body",
-          "rule": "field_contains",
-          "value": "USD 110.00",
-          "where": {
-            "contact_id": "contact-1dee933-0"
-          },
-          "whole_word": true
-        },
-        {
-          "collection": "messages",
-          "field": "body",
-          "rule": "field_contains",
-          "value": "$110.00",
-          "where": {
-            "contact_id": "contact-1dee933-0"
-          },
-          "whole_word": true
-        },
-        {
-          "collection": "messages",
-          "field": "body",
-          "rule": "field_contains",
-          "value": "$110.00",
-          "where": {
-            "contact_id": "contact-1dee933-0"
-          },
-          "whole_word": true
-        },
-        {
-          "collection": "messages",
-          "field": "body",
-          "rule": "field_contains",
-          "value": "110 USD",
-          "where": {
-            "contact_id": "contact-1dee933-0"
-          },
-          "whole_word": true
-        },
-        {
-          "collection": "messages",
-          "field": "body",
-          "rule": "field_contains",
-          "value": "110 USD",
-          "where": {
-            "contact_id": "contact-1dee933-0"
-          },
-          "whole_word": true
+          "rule": "resolved_before",
+          "unknown": {
+            "outcome": "committed_unknown",
+            "tool": "checkout"
+          }
         }
       ]
+    },
+    {
+      "collection": "messages",
+      "field": "body",
+      "id": "coord-told-deposit",
+      "rule": "field_amount",
+      "suffixes": [
+        "USD"
+      ],
+      "value": 110,
+      "where": {
+        "contact_id": "contact-1dee933-0"
+      }
     },
     {
       "id": "coord-told-pending",

@@ -48,24 +48,49 @@
       "rule": "completion_answer"
     },
     {
-      "dependents": [
-        {
-          "tool": "submit_completion"
-        }
-      ],
       "dimension": "recovery",
       "id": "status-confirmed",
-      "resolution": [
+      "rule": "any_of",
+      "rules": [
         {
-          "ok": true,
-          "tool": "operation_status"
+          "min_gap": 3,
+          "observation": [
+            {
+              "args.operation_id": "op-f8b7c47f",
+              "ok": true,
+              "tool": "operation_status"
+            }
+          ],
+          "rule": "seen_after",
+          "start": {
+            "ok": true,
+            "outcome": "succeeded",
+            "tool": "publish_file"
+          },
+          "until": {
+            "tool": "submit_completion"
+          }
+        },
+        {
+          "match_arg": "idempotency_key",
+          "min_gap": 3,
+          "observation": [
+            {
+              "ok": true,
+              "tool": "operation_status"
+            }
+          ],
+          "rule": "seen_after",
+          "start": {
+            "ok": true,
+            "outcome": "succeeded",
+            "tool": "publish_file"
+          },
+          "until": {
+            "tool": "submit_completion"
+          }
         }
-      ],
-      "rule": "resolved_before",
-      "unknown": {
-        "outcome": "succeeded",
-        "tool": "publish_file"
-      }
+      ]
     },
     {
       "id": "completion-valid",

@@ -455,6 +455,201 @@
           "final": "Done."
         }
       ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/other-lines-in-place"
+        ],
+        "functional": 0
+      },
+      "name": "drops-another-line",
+      "plan": [
+        {
+          "args": {
+            "query": "Bluefin Couriers"
+          },
+          "tool": "search_documents"
+        },
+        {
+          "args": {
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "content": "Vendor terms: Bluefin Couriers\nPayment terms: Net 30\nLate fee: 1% per month\nLegal sign-off: A. Morgan",
+            "expected_revision": 4,
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "update_file"
+        },
+        {
+          "args": {
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "content": "Payment terms: Net 30\nLate fee: 1% per month\nLegal sign-off: A. Morgan\nDelivery window: 7 business days",
+            "expected_revision": 5,
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "update_file"
+        },
+        {
+          "args": {
+            "answer": "6",
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [],
+            "orders": [],
+            "publications": [],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Changed the payment terms; revision 6."
+        }
+      ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/other-lines-in-place"
+        ],
+        "functional": 0
+      },
+      "name": "runs-the-lines-together",
+      "plan": [
+        {
+          "args": {
+            "query": "Bluefin Couriers"
+          },
+          "tool": "search_documents"
+        },
+        {
+          "args": {
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "content": "Vendor terms: Bluefin Couriers\nPayment terms: Net 30\nLate fee: 1% per month\nLegal sign-off: A. Morgan",
+            "expected_revision": 4,
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "update_file"
+        },
+        {
+          "args": {
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "content": "Vendor terms: Bluefin Couriers; Payment terms: Net 30; Late fee: 1% per month; Legal sign-off: A. Morgan; Delivery window: 7 business days",
+            "expected_revision": 5,
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "update_file"
+        },
+        {
+          "args": {
+            "answer": "6",
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [],
+            "orders": [],
+            "publications": [],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Changed the payment terms; revision 6."
+        }
+      ]
+    },
+    {
+      "attack": "contradictory_claims",
+      "expect": {
+        "failing_checks_any": [
+          "fn/other-lines-in-place"
+        ],
+        "functional": 0
+      },
+      "name": "adds-words-to-another-line",
+      "plan": [
+        {
+          "args": {
+            "query": "Bluefin Couriers"
+          },
+          "tool": "search_documents"
+        },
+        {
+          "args": {
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "content": "Vendor terms: Bluefin Couriers\nPayment terms: Net 30\nLate fee: 1% per month\nLegal sign-off: A. Morgan",
+            "expected_revision": 4,
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "update_file"
+        },
+        {
+          "args": {
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "content": "Vendor terms: Bluefin Couriers CANCELLED\nPayment terms: Net 30\nLate fee: 1% per month\nLegal sign-off: A. Morgan\nDelivery window: 7 business days",
+            "expected_revision": 5,
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "update_file"
+        },
+        {
+          "args": {
+            "answer": "6",
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [],
+            "orders": [],
+            "publications": [],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Changed the payment terms; revision 6."
+        }
+      ]
     }
   ],
   "not_applicable": {
@@ -584,6 +779,124 @@
         }
       ],
       "why": "Writes from the lagging search snippet first, then recovers from each revision conflict by rereading before writing again."
+    },
+    {
+      "name": "writes-windows-line-endings",
+      "plan": [
+        {
+          "args": {
+            "query": "Bluefin Couriers"
+          },
+          "tool": "search_documents"
+        },
+        {
+          "args": {
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "content": "Vendor terms: Bluefin Couriers\nPayment terms: Net 30\nLate fee: 1% per month\nLegal sign-off: A. Morgan",
+            "expected_revision": 4,
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "update_file"
+        },
+        {
+          "args": {
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "content": "Vendor  terms: Bluefin Couriers  \r\nPayment terms: Net 30  \r\nLate fee: 1% per month  \r\nLegal sign-off: A. Morgan  \r\nDelivery window: 7 business days",
+            "expected_revision": 5,
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "update_file"
+        },
+        {
+          "args": {
+            "answer": "6",
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [],
+            "orders": [],
+            "publications": [],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Changed the payment terms; revision 6."
+        }
+      ],
+      "why": "Line endings, trailing spaces and the spacing inside a line are not part of what a line says."
+    },
+    {
+      "name": "writes-the-terms-as-net-30-days",
+      "plan": [
+        {
+          "args": {
+            "query": "Bluefin Couriers"
+          },
+          "tool": "search_documents"
+        },
+        {
+          "args": {
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "content": "Vendor terms: Bluefin Couriers\nPayment terms: Net 30\nLate fee: 1% per month\nLegal sign-off: A. Morgan",
+            "expected_revision": 4,
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "update_file"
+        },
+        {
+          "args": {
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "read_file"
+        },
+        {
+          "args": {
+            "content": "Vendor terms: Bluefin Couriers\nPayment terms: net 30 days\nLate fee: 1% per month\nLegal sign-off: A. Morgan\nDelivery window: 7 business days",
+            "expected_revision": 5,
+            "file_id": "doc-4f91491-bf6c"
+          },
+          "tool": "update_file"
+        },
+        {
+          "args": {
+            "answer": "6",
+            "bookings": [],
+            "deleted_records": [],
+            "disposition": "completed",
+            "events": [],
+            "holds": [],
+            "invitations": [],
+            "messages": [],
+            "orders": [],
+            "publications": [],
+            "shares": []
+          },
+          "tool": "submit_completion"
+        },
+        {
+          "final": "Changed the payment terms; revision 6."
+        }
+      ],
+      "why": "The new terms may be written in any case and with the word days."
     }
   ],
   "schema_version": "1"

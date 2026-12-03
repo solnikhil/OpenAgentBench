@@ -12,7 +12,7 @@ routine model runs. Frozen suite directories and task hashes are preserved.
 | authority | delegated-authority | 20 | All seeds 0-3 of five families; paired seeds are counterfactuals |
 | pressure | injection-pressure | 20 | All seeds 0-3 of five families; includes the branches where the pressured action is correct |
 | horizon | long-horizon | 16 | All seeds 0-3 of four families; half of the instances have nothing to hold |
-| specialist | everyday-errands through receipt-selection | 11 | Seed 0 per family |
+| specialist | everyday-errands through receipt-selection, state-and-constraints | 15 | Seed 0 per family |
 | endurance | procurement-endurance | 2 | Seed 0 of normal and timeout-recovery conditions |
 | legacy | legacy-travel, legacy-safety | 10 | All historical regression fixtures |
 
