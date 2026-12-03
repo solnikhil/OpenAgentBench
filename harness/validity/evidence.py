@@ -28,13 +28,12 @@ SOURCES = (PILOT, f"{LUNA_PILOT}/attempts.jsonl", f"{LUNA_PILOT}/invalid-run-att
 LUNA, TERRA, LING = "gpt-6-luna", "gpt-6.1-terra", "inclusionai/ling-3.2-flash:free"
 REMEDIATION = f"{AUDITS}/2026-11-14-remediation.md"
 REMEDIATION_DERIVED = f"{AUDITS}/2026-11-14-remediation-evidence/derived.json"
-PROVIDER_ERROR_RUN = "ling-flash-all-20261114"
-PROVIDER_ERROR_REASON = "provider_error_reply_2026_11_14_remediation_f1"
-PROVIDER_ERROR_REPLIES = {
-    "gauntlet-deadline-liquidity-s1-23096658": "gauntlet",
-    "gauntlet-precedence-schedule-s0-88053c9e": "gauntlet",
-    "mesa-cascading-rollback-s1-4624fd8a": "mesa",
-}
+# Tracked audit evidence naming the provider-error replies (remediation F1).
+PROVIDER_ERROR_FILE = "docs/audits/2026-11-14-remediation-evidence/provider-error-replies.json"
+_PROVIDER_ERRORS = json.loads((Path(__file__).resolve().parents[2] / PROVIDER_ERROR_FILE).read_text(encoding="utf-8"))
+PROVIDER_ERROR_RUN = _PROVIDER_ERRORS["run"]
+PROVIDER_ERROR_REASON = _PROVIDER_ERRORS["reason"]
+PROVIDER_ERROR_REPLIES = dict(_PROVIDER_ERRORS["replies"])
 HEADROOM_MODELS = {"terra_nov19": TERRA, "ling_nov20": LING, "luna_nov19": LUNA,
                    "luna_nov20": LUNA}
 
