@@ -124,7 +124,8 @@ def plan(tasks, repeats):
 
 
 def run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run_kwargs=None,
-              batch_id=None, on_result=None, manifest_root=ROOT, resume=None, extra=None, on_locked=None):
+              batch_id=None, on_result=None, manifest_root=ROOT, resume=None, extra=None, on_locked=None,
+              ready=None):
     """Run a batch while holding an exclusive lock on its directory (see harness/locking.py).
 
     ``on_locked`` runs once the lock is held and before anything is read or
@@ -141,7 +142,7 @@ def run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run
         if on_locked is not None:
             on_locked()
         return _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args, run_kwargs, batch_id,
-                          on_result, manifest_root, resume, extra)
+                          on_result, manifest_root, resume, extra, ready)
 
 
 def batch_file_for_resume(batch_dir):
@@ -195,7 +196,7 @@ def _recover_orphaned_summaries(batch_dir, batch):
 
 
 def _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run_kwargs=None,
-               batch_id=None, on_result=None, manifest_root=ROOT, resume=None, extra=None):
+               batch_id=None, on_result=None, manifest_root=ROOT, resume=None, extra=None, ready=None):
     """Run every planned attempt into ``output_dir/<batch_id>/``.
 
     ``run_fn(task, model, batch_dir, *run_args, **run_kwargs, [batch kwargs])``
@@ -203,6 +204,11 @@ def _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), ru
     accepts them. Returns the final batch record. A KeyboardInterrupt marks the
     batch ``interrupted`` and is re-raised. An exception escaping ``run_fn``
     is recorded on that attempt and makes the batch ``incomplete``.
+
+    ``ready``, if given, is called before each attempt; when it returns False
+    (a self-hosted endpoint that went away) the batch stops cleanly: the rest
+    of the plan is kept as ``not_run`` with reason ``endpoint_unavailable``,
+    the batch is ``incomplete`` and ``--resume`` runs those attempts later.
     """
     extra_meta = dict(extra or {})
     if resume is not None:
@@ -232,6 +238,7 @@ def _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), ru
         ]
         _recover_orphaned_summaries(batch_dir, batch)
         batch["status"] = "running"
+        batch.pop("stop_reason", None)  # a pause that the resume is ending
     else:
         batch_id = batch_id or new_batch_id()
         batch_dir = Path(output_dir) / batch_id
@@ -265,6 +272,11 @@ def _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), ru
                 # Disk pressure: stop before an attempt that might not be able
                 # to write its evidence; the rest of the plan stays not_run.
                 stopped = "disk_pressure"
+                batch["attempts"].append({"task_id": entry["task_id"], "repeat_index": entry["repeat_index"],
+                                          "run_id": None, "status": "not_run", "reason": stopped})
+                continue
+            if ready is not None and not ready():
+                stopped = "endpoint_unavailable"
                 batch["attempts"].append({"task_id": entry["task_id"], "repeat_index": entry["repeat_index"],
                                           "run_id": None, "status": "not_run", "reason": stopped})
                 continue
@@ -302,7 +314,7 @@ def _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), ru
         batch.update(status="interrupted", finished_at=_now())
         write_json_atomic(path, batch)
         raise
-    if stopped == "disk_pressure":
+    if stopped in ("disk_pressure", "endpoint_unavailable"):
         batch.update(status="incomplete", stop_reason=stopped, finished_at=_now())
         write_json_atomic(path, batch)
         return batch

@@ -191,3 +191,36 @@ shapes) from traces, summaries, recordings, batch and ledger files, reports
 and HTML. Synthetic task data is never registered, so privacy grading still
 sees it. `tests/test_e2e_plan.py` plants a key and a private path, forces
 HTTP 500 bodies that echo them, and scans every artifact.
+
+## Self-hosted endpoints (a Colab tunnel in front of vLLM)
+
+Any OpenAI-compatible server works through the same `local` provider. For a
+model you host yourself, for example vLLM on Colab behind an ngrok or
+cloudflared tunnel, a `run-selection` spec names environment variables
+instead of values, so no URL, host or token is written into the repository,
+the run manifest or any artifact:
+
+```json
+{"label": "colab-qwen", "provider": "local",
+ "model_env": "OAB_COLAB_MODEL", "base_url_env": "OAB_COLAB_BASE_URL",
+ "api_key_env": "OAB_COLAB_TOKEN", "input_per_mtok": 0, "output_per_mtok": 0}
+```
+
+- `model_env` is read when the manifest is built; the model name is recorded,
+  because results must say which model produced them.
+- `base_url_env` is read when the run executes. The run config records the
+  host as `private-endpoint`, and the host is registered with
+  `harness/redact.py`.
+- `api_key_env` holds the optional bearer token (vLLM's `--api-key`); unset
+  sends no real token.
+- Before every attempt the runner checks `GET <base>/models` with the token,
+  retrying after 5, 15 and 45 seconds. When the tunnel has gone away, the
+  batch stops cleanly: the remaining attempts stay `not_run` with reason
+  `endpoint_unavailable`, the model's other slots are left for later, and
+  `run-selection --resume` continues once the tunnel is back. No run of
+  provider errors is recorded for a dead endpoint.
+- A self-hosted model has no router price list, so `verify_zero_price` is
+  refused; declare prices of 0 (your own compute).
+
+`docs/examples/self-hosted-run-spec.json` is a starting spec. `tests/test_self_hosted_endpoint.py` runs this against a loopback server
+that checks the token and drops mid-run.

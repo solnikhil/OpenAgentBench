@@ -184,12 +184,19 @@ def parse_chat_completion(body):
         served if isinstance(served, str) else None
 
 
+# A loopback host names no deployment; redacting it would rewrite unrelated text.
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
 class LocalProvider:
     """Chat Completions adapter (provider_contract.PROTOCOL). No task files or verifier data enter this class."""
     def __init__(self, model, base_url=None, max_tokens=MAX_TOKENS, api_key_env="OPENAGENTBENCH_API_KEY",
                  served_model_rule="exact-or-dated", accepted_served_models=(), require_served_model=False,
-                 reasoning_effort=None, seed=None):
+                 reasoning_effort=None, seed=None, private_endpoint=False):
         self.model = model
+        # A self-hosted endpoint (e.g. a tunnel URL read from an environment
+        # variable): its host is a secret too, so artifacts never record it.
+        self.private_endpoint = bool(private_endpoint)
         if reasoning_effort not in (None, "low", "medium", "high"):
             raise ValueError("reasoning_effort must be low, medium or high")
         if seed is not None and (isinstance(seed, bool) or not isinstance(seed, int)):
@@ -214,7 +221,8 @@ class LocalProvider:
         # Paths and queries of private endpoints often carry deployment or
         # tenant identifiers: they are registered so no artifact contains them.
         redact.register(parts.path if parts.path not in ("", "/", "/v1") else None,
-                        parts.query or None, parts.username, parts.password)
+                        parts.query or None, parts.username, parts.password,
+                        parts.hostname if private_endpoint and parts.hostname not in LOOPBACK_HOSTS else None)
         # Name the server reported it actually served; filled after the first
         # reply. Stays None if the server omits it. Best-effort evidence only.
         self.served_model = None
@@ -226,7 +234,11 @@ class LocalProvider:
             port = parts.port
         except ValueError:
             port = None
-        return {"provider": "local", "protocol": PROTOCOL, "base_url_host": parts.hostname,
+        if self.private_endpoint:
+            host, port = "private-endpoint", None
+        else:
+            host = parts.hostname
+        return {"provider": "local", "protocol": PROTOCOL, "base_url_host": host,
                 "base_url_port": port, "temperature": TEMPERATURE, "max_tokens": self.max_tokens,
                 "tool_choice": TOOL_CHOICE, "reasoning_effort": self.reasoning_effort,
                 "seed": self.seed}

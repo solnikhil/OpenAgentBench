@@ -47,6 +47,7 @@ MODEL_SPEC_KEYS = {
     "served_model_rule", "accepted_served_models", "require_served_model",
     "verify_zero_price", "min_request_interval_s", "input_per_mtok",
     "output_per_mtok", "cached_input_per_mtok", "capabilities", "role",
+    "base_url_env", "model_env",
 }
 
 
@@ -171,6 +172,48 @@ def _resolve_selection_path(item: str | Path, repo_root: Path) -> Path:
     raise ValueError(f"selection file not found: {item}")
 
 
+def endpoint_url(model_cfg: dict) -> str:
+    """The base URL of a model: literal, or read now from its base_url_env variable."""
+    if model_cfg.get("base_url_env"):
+        value = os.environ.get(model_cfg["base_url_env"], "").strip()
+        if not value:
+            raise ValueError(f"environment variable {model_cfg['base_url_env']} (endpoint URL) is not set")
+        parts = urlsplit(value)
+        if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password:
+            raise ValueError(f"{model_cfg['base_url_env']} must hold a clean HTTP(S) URL")
+        return value
+    return model_cfg["base_url"]
+
+
+ENDPOINT_WAITS_S = (5, 15, 45)
+
+
+def endpoint_ready(base_url: str, api_key_env: str, waits=ENDPOINT_WAITS_S, timeout: float = 10.0,
+                   opener=None, sleep=None) -> bool:
+    """True when a self-hosted endpoint answers GET {base_url}/models; retried with backoff.
+
+    A tunnel that dropped returns False after the waits, and the batch stops
+    cleanly instead of recording a run of provider errors. Nothing about the
+    URL or the token is logged.
+    """
+    import time as _time
+    opener = opener or urllib.request.urlopen
+    sleep = sleep or _time.sleep
+    key = os.environ.get(api_key_env, "local")
+    request = urllib.request.Request(base_url.rstrip("/") + "/models",
+                                     headers={"Authorization": "Bearer " + key})
+    for wait in (0, *waits):
+        if wait:
+            sleep(wait)
+        try:
+            with opener(request, timeout=timeout) as response:
+                if 200 <= getattr(response, "status", 200) < 300:
+                    return True
+        except Exception:  # noqa: BLE001 - any failure means not reachable now
+            continue
+    return False
+
+
 def build_run_manifest(spec: dict, repo_root: Path = ROOT) -> dict:
     """Validate a multi-model selection spec offline and produce a frozen run manifest."""
     if not isinstance(spec, dict):
@@ -267,7 +310,18 @@ def build_run_manifest(spec: dict, repo_root: Path = ROOT) -> dict:
         provider = entry.get("provider", "local")
         if provider not in ("local", "chatgpt", "mock"):
             raise ValueError(f"unsupported provider {provider!r}; use local, chatgpt or mock")
-        model_id = entry.get("model")
+        model_env = entry.get("model_env")
+        if model_env is not None:
+            # The served model name of a self-hosted endpoint, read from the
+            # environment so a spec file names no deployment. It is recorded:
+            # results must say which model produced them.
+            if "model" in entry or not isinstance(model_env, str) or not model_env.isidentifier():
+                raise ValueError("model_env must name an environment variable and replaces model")
+            if not os.environ.get(model_env, "").strip():
+                raise ValueError(f"environment variable {model_env} (model name) is not set")
+            model_id = os.environ[model_env].strip()
+        else:
+            model_id = entry.get("model")
         if not isinstance(model_id, str) or not model_id.strip():
             raise ValueError("each model needs a non-empty model string")
         label = entry.get("label") or (f"{provider}:{model_id}" if provider != "mock" else "mock:reference")
@@ -281,9 +335,21 @@ def build_run_manifest(spec: dict, repo_root: Path = ROOT) -> dict:
             raise ValueError(f"{provider}:{model_id} is listed twice; its attempts would pool into one cohort")
         seen_models.add((provider, model_id))
         base_url = entry.get("base_url")
-        if provider == "local":
+        base_url_env = entry.get("base_url_env")
+        if base_url_env is not None:
+            # A self-hosted endpoint (a Colab tunnel in front of vLLM, say):
+            # only the variable's name is stored; the URL is read when the run
+            # executes and its host never reaches an artifact.
+            if provider != "local" or base_url is not None or not isinstance(base_url_env, str) \
+                    or not base_url_env.isidentifier():
+                raise ValueError(f"{label}: base_url_env names an environment variable and replaces base_url "
+                                 "(local provider only)")
+            if entry.get("verify_zero_price"):
+                raise ValueError(f"{label}: verify_zero_price needs a router price list; a self-hosted "
+                                 "endpoint declares input_per_mtok and output_per_mtok of 0 instead")
+        elif provider == "local":
             if not isinstance(base_url, str) or not base_url.strip():
-                raise ValueError(f"{label}: local provider requires base_url")
+                raise ValueError(f"{label}: local provider requires base_url or base_url_env")
             parts = urlsplit(base_url)
             if parts.scheme not in ("http", "https") or not parts.hostname \
                     or parts.username or parts.password or parts.query or parts.fragment:
@@ -310,6 +376,8 @@ def build_run_manifest(spec: dict, repo_root: Path = ROOT) -> dict:
             "provider": provider,
             "model": model_id,
             "base_url": base_url,
+            "base_url_env": base_url_env,
+            "private_endpoint": base_url_env is not None,
             "api_key_env": api_key_env,
             "served_model_rule": entry.get("served_model_rule", "exact-or-dated"),
             "accepted_served_models": list(entry.get("accepted_served_models") or []),
@@ -582,6 +650,7 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
         _write_state(state_path, state)
         pricing_path = _write_pricing_file(run_dir, manifest)
         quota_stopped = set(state.get("quota_stopped_models") or [])
+        endpoint_down = set()
         models_by_label = {m["label"]: m for m in manifest["models"]}
         groups_by_id = {g["group_id"]: g for g in manifest["groups"]}
 
@@ -599,6 +668,8 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
                 slot.update(status="skipped_quota", finished_at=_now())
                 _write_state(state_path, state)
                 continue
+            if slot["model"] in endpoint_down:
+                continue  # left as is; resumed on the next invocation
             if harness_source_sha256() != manifest["harness_source_sha256"]:
                 raise ValueError("harness source changed mid-run; refusing to split cohort")
             if model_cfg["verify_zero_price"] and model_cfg["provider"] == "local" \
@@ -663,7 +734,8 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
                     raw = None
                 elif m["provider"] == "local":
                     raw = LocalProvider(
-                        m["model"], m["base_url"],
+                        m["model"], endpoint_url(m),
+                        private_endpoint=m.get("private_endpoint", False),
                         max_tokens=manifest["max_output_tokens_per_call"],
                         api_key_env=m["api_key_env"],
                         served_model_rule=m["served_model_rule"],
@@ -704,11 +776,15 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
                 if on_progress is not None:
                     on_progress(slot, result, record)
 
+            ready = None
+            if model_cfg.get("private_endpoint"):
+                def ready(m=model_cfg):
+                    return endpoint_ready(endpoint_url(m), m["api_key_env"])
             try:
                 batch = batches.run_batch(
                     tasks, model_cli_label, model_attempts_dir, suite, group["repeats"],
                     attempt_fn, batch_id=batch_id, on_result=on_result,
-                    resume=batch_file,
+                    resume=batch_file, ready=ready,
                     extra={
                         "run_manifest_sha256": manifest["manifest_sha256"],
                         "selection": group["selection"],
@@ -726,6 +802,10 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
                 raise
 
             bstatus = batch["status"]
+            if batch.get("stop_reason") == "endpoint_unavailable":
+                # Stop this model cleanly for this invocation; --resume
+                # continues its not_run attempts once the endpoint is back.
+                endpoint_down.add(slot["model"])
             if bstatus == "provider_quota":
                 quota_stopped.add(slot["model"])
                 state["quota_stopped_models"] = sorted(quota_stopped)
@@ -761,6 +841,7 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
         "summary_report_md": str(report_md_path),
         "slots": state["slots"],
         "replays": replays,
+        "endpoint_unavailable_models": sorted(endpoint_down) if "endpoint_down" in locals() else [],
         "all_completed": all(s["status"] == "completed" for s in state["slots"]),
         "all_scored": all(s["scored"] == planned[s["group_id"]] for s in state["slots"]),
         "replays_ok": all(r["exit_code"] == 0 for r in replays) if replays else True,
