@@ -158,5 +158,16 @@ class SelfHostedEndpointTests(unittest.TestCase):
                 self.assertNotIn(host_port, text, path)
 
 
+class SlotOrderTests(unittest.TestCase):
+    def test_group_first_order_is_recorded_and_validated(self):
+        spec = {"selections": ["selections/endurance.json"], "slot_order": "group-first",
+                "models": [{"provider": "mock", "model": "reference"}]}
+        self.assertEqual(build_run_manifest(spec)["slot_order"], "group-first")
+        default = build_run_manifest({**spec, "slot_order": "model-first"})
+        self.assertNotIn("slot_order", default)
+        with self.assertRaises(ValueError):
+            build_run_manifest({**spec, "slot_order": "random"})
+
+
 if __name__ == "__main__":
     unittest.main()

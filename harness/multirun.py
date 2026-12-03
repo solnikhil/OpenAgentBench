@@ -39,7 +39,7 @@ SPEC_KEYS = {
     "reasoning_effort", "seed", "max_steps", "timeout_s", "call_timeout_s",
     "provider_retries", "max_output_tokens_per_call", "max_total_tokens_per_attempt",
     "max_total_tokens_per_batch", "spending_limit_usd", "authorized_by",
-    "pricing", "record", "verify_replays", "supersedes_manifest_sha256",
+    "pricing", "record", "verify_replays", "supersedes_manifest_sha256", "slot_order",
 }
 
 MODEL_SPEC_KEYS = {
@@ -432,6 +432,15 @@ def build_run_manifest(spec: dict, repo_root: Path = ROOT) -> dict:
         "verify_replays": bool(spec.get("verify_replays", False)),
         "supersedes_manifest_sha256": spec.get("supersedes_manifest_sha256"),
     }
+    # "group-first" runs every model on the first selection group before any
+    # model starts the next, so a shared daily quota is spent on the most
+    # informative groups (listed first) for all models. Default keeps the
+    # original model-by-model order and manifest hash.
+    slot_order = spec.get("slot_order", "model-first")
+    if slot_order not in ("model-first", "group-first"):
+        raise ValueError("slot_order must be model-first or group-first")
+    if slot_order != "model-first":
+        manifest["slot_order"] = slot_order
     hashable = {k: v for k, v in manifest.items() if k != "created_at"}
     manifest["manifest_sha256"] = _sha(hashable)
     return manifest
@@ -630,15 +639,18 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
                 raise ValueError(f"no checkpoint found at {state_path} to resume")
             batches.write_json_atomic(manifest_path, manifest)
             slots = []
-            for m in manifest["models"]:
-                for g in manifest["groups"]:
-                    slots.append({
-                        "model": m["label"], "model_slug": m["slug"],
-                        "group_id": g["group_id"], "selection": g["selection"],
-                        "suite": g["suite"], "tool_profile": g["tool_profile"],
-                        "status": "not_started", "batch_id": None,
-                        "scored": 0, "safe_successes": 0, "provider_errors": 0, "retries_fired": 0,
-                    })
+            if manifest.get("slot_order") == "group-first":
+                pairs = [(m, g) for g in manifest["groups"] for m in manifest["models"]]
+            else:
+                pairs = [(m, g) for m in manifest["models"] for g in manifest["groups"]]
+            for m, g in pairs:
+                slots.append({
+                    "model": m["label"], "model_slug": m["slug"],
+                    "group_id": g["group_id"], "selection": g["selection"],
+                    "suite": g["suite"], "tool_profile": g["tool_profile"],
+                    "status": "not_started", "batch_id": None,
+                    "scored": 0, "safe_successes": 0, "provider_errors": 0, "retries_fired": 0,
+                })
             state = {
                 "schema_version": RUN_STATE_SCHEMA_VERSION,
                 "manifest_sha256": manifest["manifest_sha256"],
