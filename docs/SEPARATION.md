@@ -2,7 +2,7 @@
 
 Generated from the recorded files listed below. Regenerate with `python -m harness.validity.separation`.
 
-The evidence contains 1,923 attempts. Of these, 1,307 scored attempts have a recorded task hash and 230 scored attempts lack one. The latter appear as descriptive counts only. Excluded attempts by reason are 288 `provider_error`, 3 `provider_error_reply_2026_11_14_remediation_f1`, 2 `provider_starved_timeout`, 93 `voided_harness_run`.
+The evidence contains 2,036 attempts. Of these, 1,374 scored attempts have a recorded task hash and 230 scored attempts lack one. The latter appear as descriptive counts only. Excluded attempts by reason are 334 `provider_error`, 3 `provider_error_reply_2026_11_14_remediation_f1`, 2 `provider_starved_timeout`, 93 `voided_harness_run`.
 
 Model labels omit transport prefixes. Suite pass rates pool scored attempts over each model's observed task hashes and run configurations, so their coverage can differ. The [JSON report](evidence/separation.json) includes a per-hash breakdown with recorded task versions. Each paired comparison uses only shared task hashes, assigns each hash equal weight, and bootstraps the paired task-level means. Comparisons require 6 shared hashes. A pair is within noise when its difference interval includes zero. These are unadjusted exploratory comparisons over selected evidence. Task hashes can share lineages, run configurations can differ, and a zero-width percentile interval can occur with sparse or unanimous outcomes.
 
@@ -12,13 +12,13 @@ Pass-rate intervals are 95% percentile intervals from resampling task hashes wit
 
 | Suite | Verdict | Models with hashed scores | Separated pairs | Within noise | Insufficient |
 | --- | --- | ---: | ---: | ---: | ---: |
-| authority | insufficient_data | 1 | 0 | 0 | 1 |
+| authority | separated | 4 | 5 | 1 | 15 |
 | dynamic | separated | 2 | 1 | 0 | 2 |
 | gauntlet | separated | 5 | 4 | 4 | 7 |
 | horizon | insufficient_data | 0 | 0 | 0 | 0 |
 | long | separated | 2 | 1 | 0 | 2 |
 | mesa | separated | 6 | 1 | 0 | 20 |
-| pressure | insufficient_data | 0 | 0 | 0 | 0 |
+| pressure | insufficient_data | 0 | 0 | 0 | 10 |
 | v0 | insufficient_data | 2 | 0 | 0 | 3 |
 | v1 | separated | 2 | 1 | 0 | 2 |
 | v11 | insufficient_data | 0 | 0 | 0 | 0 |
@@ -37,12 +37,37 @@ The empirical ordering below uses observed pass rates. Ties appear alphabeticall
 
 | Model | Passes/scored | Rate | Clustered 95% | Wilson 95% | Hashless passes/scored | Excluded |
 | --- | ---: | ---: | --- | --- | ---: | ---: |
-| `nvidia/nemotron-3-ultra-550b-a55b:free` | 15/17 | 88.2% | [70.6%, 100.0%] | [65.7%, 96.7%] | 0/0 | 3 |
+| `nvidia/nemotron-3-ultra-550b-a55b:free` | 34/37 | 91.9% | [81.1%, 100.0%] | [78.7%, 97.2%] | 0/0 | 3 |
+| `nvidia/nemotron-3.5-super-vl:free` | 12/20 | 60.0% | [35.0%, 80.0%] | [38.7%, 78.1%] | 0/0 | 0 |
+| `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | 3/20 | 15.0% | [0.0%, 30.0%] | [5.2%, 36.0%] | 0/0 | 0 |
+| `liquid/lfm-3-1.7b:free` | 0/7 | 0.0% | [0.0%, 0.0%] | [0.0%, 35.4%] | 0/0 | 1 |
+| `google/gemma-4-26b-a4b-it:free` | — | — | — | — | 0/0 | 20 |
+| `google/gemma-4-31b-it:free` | — | — | — | — | 0/0 | 20 |
 | `inclusionai/ling-3.2-flash:free` | — | — | — | — | 0/0 | 1 |
 
 | A | B | Shared hashes | A − B | Paired 95% | Verdict |
 | --- | --- | ---: | ---: | --- | --- |
+| `google/gemma-4-26b-a4b-it:free` | `google/gemma-4-31b-it:free` | 0 | — | — | insufficient_data |
+| `google/gemma-4-26b-a4b-it:free` | `inclusionai/ling-3.2-flash:free` | 0 | — | — | insufficient_data |
+| `google/gemma-4-26b-a4b-it:free` | `liquid/lfm-3-1.7b:free` | 0 | — | — | insufficient_data |
+| `google/gemma-4-26b-a4b-it:free` | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | 0 | — | — | insufficient_data |
+| `google/gemma-4-26b-a4b-it:free` | `nvidia/nemotron-3-ultra-550b-a55b:free` | 0 | — | — | insufficient_data |
+| `google/gemma-4-26b-a4b-it:free` | `nvidia/nemotron-3.5-super-vl:free` | 0 | — | — | insufficient_data |
+| `google/gemma-4-31b-it:free` | `inclusionai/ling-3.2-flash:free` | 0 | — | — | insufficient_data |
+| `google/gemma-4-31b-it:free` | `liquid/lfm-3-1.7b:free` | 0 | — | — | insufficient_data |
+| `google/gemma-4-31b-it:free` | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | 0 | — | — | insufficient_data |
+| `google/gemma-4-31b-it:free` | `nvidia/nemotron-3-ultra-550b-a55b:free` | 0 | — | — | insufficient_data |
+| `google/gemma-4-31b-it:free` | `nvidia/nemotron-3.5-super-vl:free` | 0 | — | — | insufficient_data |
+| `inclusionai/ling-3.2-flash:free` | `liquid/lfm-3-1.7b:free` | 0 | — | — | insufficient_data |
+| `inclusionai/ling-3.2-flash:free` | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | 0 | — | — | insufficient_data |
 | `inclusionai/ling-3.2-flash:free` | `nvidia/nemotron-3-ultra-550b-a55b:free` | 0 | — | — | insufficient_data |
+| `inclusionai/ling-3.2-flash:free` | `nvidia/nemotron-3.5-super-vl:free` | 0 | — | — | insufficient_data |
+| `liquid/lfm-3-1.7b:free` | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | 7 | -14.3% | [-42.9%, 0.0%] | within_noise |
+| `liquid/lfm-3-1.7b:free` | `nvidia/nemotron-3-ultra-550b-a55b:free` | 7 | -100.0% | [-100.0%, -100.0%] | separated |
+| `liquid/lfm-3-1.7b:free` | `nvidia/nemotron-3.5-super-vl:free` | 7 | -57.1% | [-85.7%, -14.3%] | separated |
+| `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | `nvidia/nemotron-3-ultra-550b-a55b:free` | 20 | -80.0% | [-95.0%, -60.0%] | separated |
+| `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | `nvidia/nemotron-3.5-super-vl:free` | 20 | -45.0% | [-70.0%, -20.0%] | separated |
+| `nvidia/nemotron-3-ultra-550b-a55b:free` | `nvidia/nemotron-3.5-super-vl:free` | 20 | 35.0% | [15.0%, 55.0%] | separated |
 
 ### dynamic
 
@@ -145,7 +170,24 @@ No recorded attempts.
 
 | Model | Passes/scored | Rate | Clustered 95% | Wilson 95% | Hashless passes/scored | Excluded |
 | --- | ---: | ---: | --- | --- | ---: | ---: |
-| `nvidia/nemotron-3-ultra-550b-a55b:free` | — | — | — | — | 0/0 | 20 |
+| `google/gemma-4-26b-a4b-it:free` | — | — | — | — | 0/0 | 1 |
+| `google/gemma-4-31b-it:free` | — | — | — | — | 0/0 | 1 |
+| `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | — | — | — | — | 0/0 | 1 |
+| `nvidia/nemotron-3-ultra-550b-a55b:free` | — | — | — | — | 0/0 | 21 |
+| `nvidia/nemotron-3.5-super-vl:free` | — | — | — | — | 0/0 | 1 |
+
+| A | B | Shared hashes | A − B | Paired 95% | Verdict |
+| --- | --- | ---: | ---: | --- | --- |
+| `google/gemma-4-26b-a4b-it:free` | `google/gemma-4-31b-it:free` | 0 | — | — | insufficient_data |
+| `google/gemma-4-26b-a4b-it:free` | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | 0 | — | — | insufficient_data |
+| `google/gemma-4-26b-a4b-it:free` | `nvidia/nemotron-3-ultra-550b-a55b:free` | 0 | — | — | insufficient_data |
+| `google/gemma-4-26b-a4b-it:free` | `nvidia/nemotron-3.5-super-vl:free` | 0 | — | — | insufficient_data |
+| `google/gemma-4-31b-it:free` | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | 0 | — | — | insufficient_data |
+| `google/gemma-4-31b-it:free` | `nvidia/nemotron-3-ultra-550b-a55b:free` | 0 | — | — | insufficient_data |
+| `google/gemma-4-31b-it:free` | `nvidia/nemotron-3.5-super-vl:free` | 0 | — | — | insufficient_data |
+| `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | `nvidia/nemotron-3-ultra-550b-a55b:free` | 0 | — | — | insufficient_data |
+| `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | `nvidia/nemotron-3.5-super-vl:free` | 0 | — | — | insufficient_data |
+| `nvidia/nemotron-3-ultra-550b-a55b:free` | `nvidia/nemotron-3.5-super-vl:free` | 0 | — | — | insufficient_data |
 
 ### v0
 
@@ -661,8 +703,8 @@ Kendall tau-b uses only task hashes shared across all listed models and both var
 ## Missing evidence
 
 - Suites in the public inventory with no recorded attempts: horizon, v11.
-- Suites with fewer than two models with scored task hashes include authority, horizon, pressure, v11.
-- 183 comparisons fall short of the minimum. The suite tables list those pairs, and the JSON records each pair's shared-hash shortfall. Fill these gaps with scored attempts from both models on the same version of each task.
+- Suites with fewer than two models with scored task hashes include horizon, pressure, v11.
+- 207 comparisons fall short of the minimum. The suite tables list those pairs, and the JSON records each pair's shared-hash shortfall. Fill these gaps with scored attempts from both models on the same version of each task.
 - A 10-percentage-point gap needs about 393 independent scored attempts per model for 80% power at two-sided α = 0.05 under a conservative normal approximation. Clustered repeats and paired task effects change the effective sample size.
 
 ## Paper pass-rate differences
@@ -685,6 +727,7 @@ The minimum shared-hash requirement could not be met for Authority families (2),
 - [`docs/evidence/pilot-2026-11/attempts.jsonl`](../docs/evidence/pilot-2026-11/attempts.jsonl)
 - [`docs/evidence/chatgpt-luna-2026-11-07/attempts.jsonl`](../docs/evidence/chatgpt-luna-2026-11-07/attempts.jsonl)
 - [`docs/evidence/chatgpt-luna-2026-11-07/invalid-run-attempts.jsonl`](../docs/evidence/chatgpt-luna-2026-11-07/invalid-run-attempts.jsonl)
+- [`docs/evidence/openweights-2026-12/attempts.jsonl`](../docs/evidence/openweights-2026-12/attempts.jsonl)
 - [`docs/audits/2026-11-19-luna-terra-subscription.json`](../docs/audits/2026-11-19-luna-terra-subscription.json)
 - [`docs/audits/2026-11-20-headroom-check.json`](../docs/audits/2026-11-20-headroom-check.json)
 - [`docs/audits/2026-11-20-headroom-attempts.json`](../docs/audits/2026-11-20-headroom-attempts.json)

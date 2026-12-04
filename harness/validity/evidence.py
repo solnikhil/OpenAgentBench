@@ -23,8 +23,11 @@ RUNSCANS = tuple(f"{RUNSCAN_DIR}/runscan-{name}-all-20261114.json"
                  for name in ("ling-flash", "terra"))
 WSL = "docs/evidence/2026-11-19-wsl-outcome.json"
 WSL_AUDIT = f"{AUDITS}/2026-11-19-wsl-trial.md"
-SOURCES = (PILOT, f"{LUNA_PILOT}/attempts.jsonl", f"{LUNA_PILOT}/invalid-run-attempts.jsonl",
-           COHORT, HEADROOM, HEADROOM_ATTEMPTS, AUTHORITY, RERUN, SHAKEDOWN, *RUNSCANS, WSL)
+# Exported run-selection attempts (scripts/export_run_attempts.py), one JSONL row per attempt.
+OPENWEIGHTS = "docs/evidence/openweights-2026-12/attempts.jsonl"
+ATTEMPT_FILES = (PILOT, f"{LUNA_PILOT}/attempts.jsonl", f"{LUNA_PILOT}/invalid-run-attempts.jsonl",
+                 OPENWEIGHTS)
+SOURCES = (*ATTEMPT_FILES, COHORT, HEADROOM, HEADROOM_ATTEMPTS, AUTHORITY, RERUN, SHAKEDOWN, *RUNSCANS, WSL)
 LUNA, TERRA, LING = "gpt-6-luna", "gpt-6.1-terra", "inclusionai/ling-3.2-flash:free"
 REMEDIATION = f"{AUDITS}/2026-11-14-remediation.md"
 REMEDIATION_DERIVED = f"{AUDITS}/2026-11-14-remediation-evidence/derived.json"
@@ -322,7 +325,7 @@ def load_attempts(root=ROOT):
     """Return normalized attempt records from tracked evidence and audited tallies."""
     root = Path(root)
     rows = []
-    for source in SOURCES[:3]:
+    for source in ATTEMPT_FILES:
         with (root / source).open(encoding="utf-8") as stream:
             for line in stream:
                 if line.strip():

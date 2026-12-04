@@ -133,7 +133,9 @@ def points(rows, pricing=None):
                      [a["reasoning_tokens"] for a in split if isinstance(a.get("reasoning_tokens"), int)])}
         recorded = [a["total_tokens"] for a in scored if isinstance(a.get("total_tokens"), int)]
         point["mean_recorded_total_tokens"] = _mean(recorded) if recorded and not split else None
-        price = (pricing or {}).get("models", {}).get(model)
+        prices = (pricing or {}).get("models", {})
+        bare = model.split(":", 1)[1] if model.startswith(("local:", "chatgpt:")) else model
+        price = prices.get(model, prices.get(bare))
         point["usd_per_attempt"] = point["usd_scored_total"] = point["usd_unscored_known"] = None
         if price is not None and scored and len(split) == len(scored):
             costs = [_usd(price, a) for a in split]
@@ -259,6 +261,8 @@ def main(argv=None):
     parser.add_argument("--svg", type=Path, required=True)
     parser.add_argument("--csv", type=Path, required=True)
     parser.add_argument("--title")
+    parser.add_argument("--x", choices=["auto", "output", "uncached-input", "cached-input"], default="auto",
+                        help="x axis: dollars when priced (auto), or one token column")
     parser.add_argument("--suite", action="append", help="Keep only these suites (repeatable).")
     parser.add_argument("--exclude-model", action="append", help="Drop a model (repeatable).")
     parser.add_argument("--common-tasks", action="store_true",
@@ -281,7 +285,16 @@ def main(argv=None):
                              "narrow the models or suites")
         pricing = json.loads(args.pricing.read_text(encoding="utf-8")) if args.pricing else None
     data = points(rows, pricing)
-    if any(p["usd_per_attempt"] is not None for p in data):
+    token_axes = {"output": ("mean_billed_output_tokens", "Mean billed output tokens per attempt"),
+                  "uncached-input": ("mean_uncached_input_tokens", "Mean uncached input tokens per attempt"),
+                  "cached-input": ("mean_cached_input_tokens", "Mean cached input tokens per attempt")}
+    if args.x in token_axes:
+        # One token column, never a sum of cached and uncached tokens. Used
+        # when every price is zero (free endpoints), so dollars carry nothing.
+        x_field, x_label = token_axes[args.x]
+        if not any(p["token_split_attempts"] for p in data):
+            parser.error(f"--x {args.x} needs attempts with a token split")
+    elif any(p["usd_per_attempt"] is not None for p in data):
         x_field = "usd_per_attempt"
         x_label = "Mean cost per attempt (USD; uncached input, cached input and output priced separately)"
     elif any(p["token_split_attempts"] for p in data):

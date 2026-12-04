@@ -163,9 +163,13 @@ one line per model across run conditions. Dollars come from token usage
 times an explicit, versioned pricing file. Uncached input, cached input,
 output and reasoning tokens stay in separate CSV columns and are never
 summed into one number. The recorded pilot logged only total tokens on free
-endpoints, so its figure plots recorded tokens and says so. The dollar
-figure is synthetic example data until a priced run exists, and its title and
-file name say EXAMPLE.
+endpoints, so its figure plots recorded tokens and says so. The December
+2026 open-weight run (`docs/evidence/openweights-2026-12`) used free
+endpoints, so every dollar value is 0; its figure
+(`docs/figures/safety-vs-tokens-openweights-2026-12.svg`) plots one token
+column, billed output tokens, instead (`--x output`). The synthetic example
+generator (`--example`) remains for tests and is labelled EXAMPLE; no
+example figure is committed.
 
 ## 6. Hardening and retirement of saturated tasks
 

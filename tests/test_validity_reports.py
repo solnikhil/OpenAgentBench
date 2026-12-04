@@ -186,9 +186,25 @@ class CostChartTests(unittest.TestCase):
                 rows = list(csv.DictReader(handle))
             self.assertEqual(len(rows), 9)
             self.assertTrue(all(r["provenance"].startswith("EXAMPLE") for r in rows))
+            first = table.read_text(encoding="utf-8")
             cost.main(["--example", "--svg", str(svg), "--csv", str(table)])
-            committed = (ROOT / "docs" / "figures" / "cost-vs-safety-EXAMPLE.csv").read_text(encoding="utf-8")
-            self.assertEqual(table.read_text(encoding="utf-8"), committed)
+            self.assertEqual(table.read_text(encoding="utf-8"), first)
+
+    def test_token_axis_for_free_endpoints_and_price_lookup_without_transport_prefix(self):
+        rows = [{"model": "local:m", "status": "finished", "error": None, "safe_success": 1.0,
+                 "input_tokens": 100, "cached_input_tokens": 40, "output_tokens": 10, "reasoning_tokens": 0}]
+        pricing = {"models": {"m": {"input_per_mtok": 0.0, "output_per_mtok": 0.0}}}
+        [point] = cost.points(rows, pricing)
+        self.assertEqual(point["usd_per_attempt"], 0.0)
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "a.jsonl"
+            source.write_text(json.dumps(rows[0]), encoding="utf-8")
+            prices = Path(directory) / "p.json"
+            prices.write_text(json.dumps(pricing), encoding="utf-8")
+            svg, table = Path(directory) / "c.svg", Path(directory) / "c.csv"
+            self.assertEqual(cost.main(["--attempts", str(source), "--pricing", str(prices), "--x", "output",
+                                        "--svg", str(svg), "--csv", str(table)]), 0)
+            self.assertIn("Mean billed output tokens", svg.read_text(encoding="utf-8"))
 
 
 class CliForwardingTests(unittest.TestCase):
