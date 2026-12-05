@@ -25,6 +25,7 @@ second concurrent invocation refuses instead of spending the same allowance.
 import hashlib
 import json
 import math
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -449,19 +450,22 @@ def execute_plan(plan_doc, auth, output_dir, record_dir=None, provider_factory=N
             reasoning_effort = plan_doc.get("reasoning_effort")
             seed = plan_doc.get("seed")
 
+            pace_lock, next_slot = threading.Lock(), [0.0]
+
             def make_provider(model=model, caps=caps):
                 if provider_factory is not None:
-                    return provider_factory(model, plan_doc["max_output_tokens_per_call"])
-                inner = LocalProvider(model["model"], model["base_url"], plan_doc["max_output_tokens_per_call"],
-                                      model.get("api_key_env", "OPENAGENTBENCH_API_KEY"),
-                                      served_model_rule=caps["served_model_rule"],
-                                      accepted_served_models=caps["accepted_served_models"],
-                                      require_served_model=True,
-                                      reasoning_effort=reasoning_effort, seed=seed)
+                    inner = provider_factory(model, plan_doc["max_output_tokens_per_call"])
+                else:
+                    inner = LocalProvider(model["model"], model["base_url"], plan_doc["max_output_tokens_per_call"],
+                                          model.get("api_key_env", "OPENAGENTBENCH_API_KEY"),
+                                          served_model_rule=caps["served_model_rule"],
+                                          accepted_served_models=caps["accepted_served_models"],
+                                          require_served_model=True,
+                                          reasoning_effort=reasoning_effort, seed=seed)
                 interval = model.get("min_request_interval_s", 0)
                 if interval and interval > 0:
                     from harness.multirun import PacedProvider
-                    return PacedProvider(inner, interval)
+                    return PacedProvider(inner, interval, lock=pace_lock, next_slot=next_slot)
                 return inner
 
             def attempt(task, label, out, ledger=ledger, make_provider=make_provider, **kwargs):

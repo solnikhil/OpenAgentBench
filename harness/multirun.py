@@ -291,6 +291,8 @@ def build_run_manifest(spec: dict, repo_root: Path = ROOT) -> dict:
         cached_price = entry.get("cached_input_per_mtok")
         if (in_price is None) != (out_price is None):
             raise ValueError(f"{label}: provide both input_per_mtok and output_per_mtok, or neither")
+        if spending_limit is not None and provider != "mock" and in_price is None:
+            raise ValueError(f"{label}: spending_limit_usd requires explicit input and output prices")
         if in_price is not None:
             _nonnegative(in_price, f"{label}.input_per_mtok")
             _nonnegative(out_price, f"{label}.output_per_mtok")
@@ -365,6 +367,11 @@ def verify_run_manifest(manifest: dict, repo_root: Path = ROOT) -> dict:
     hashable = {k: v for k, v in manifest.items() if k not in ("created_at", "manifest_sha256")}
     if _sha(hashable) != recorded_sha:
         raise ValueError("manifest_sha256 does not match manifest contents")
+    if manifest.get("spending_limit_usd") is not None:
+        for model in manifest["models"]:
+            if model["provider"] != "mock" and any(
+                    model.get(key) is None for key in ("input_per_mtok", "output_per_mtok")):
+                raise ValueError(f"{model['label']}: spending_limit_usd requires explicit input and output prices")
     if manifest.get("harness_source_sha256") != harness_source_sha256():
         raise ValueError("harness source changed since manifest creation; rebuild the manifest")
     for grp in manifest["groups"]:
@@ -483,9 +490,10 @@ def render_summary_markdown(manifest: dict, report_doc: dict) -> str:
 
 def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str | Path | None = None,
                          resume: bool = False, provider_factory=None, repo_root: Path = ROOT,
-                         on_progress=None) -> dict:
+                         on_progress=None, verify_replays: bool | None = None) -> dict:
     """Execute or resume a frozen multi-model selection run manifest."""
     verify_run_manifest(manifest, repo_root=repo_root)
+    verify_replays = manifest.get("verify_replays", False) if verify_replays is None else verify_replays
     output_dir = Path(output_dir)
     run_dir = output_dir / f"run-{manifest['manifest_sha256'][:12]}"
     manifest_path = run_dir / "run-manifest.json"
@@ -534,9 +542,31 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
         pacer_state = {m["label"]: (threading.Lock(), [0.0]) for m in manifest["models"]}
         zero_price_checked = set()
 
+        def slot_directory(slot):
+            return attempts_root / slot["model_slug"] / slot["selection"] / slot["suite"]
+
+        cap_keys = ("spending_limit_usd", "max_total_tokens_per_batch")
+        has_cap = any(manifest.get(k) is not None for k in (*cap_keys, "max_total_tokens_per_attempt"))
+        committed = {}
         for slot in state["slots"]:
-            if slot["status"] in ("completed", "completed_with_interruptions", "provider_quota", "skipped_quota"):
+            if not has_cap or not slot["batch_id"] or models_by_label[slot["model"]]["provider"] == "mock":
                 continue
+            path = slot_directory(slot) / slot["batch_id"] / "budget.json"
+            if not path.is_file():
+                raise ValueError(f"cannot resume: missing budget ledger at {path}")
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(stored.get("ledger"), dict):
+                raise ValueError(f"cannot resume: unreadable budget ledger at {path}")
+            committed[(slot["model"], slot["group_id"])] = (
+                _nonnegative(stored["committed_usd"], "committed_usd"),
+                _nonnegative(stored["committed_tokens"], "committed_tokens", integer=True),
+            )
+
+        for slot in state["slots"]:
+            if slot["status"] in ("completed", "completed_with_interruptions", "provider_quota", "skipped_quota",
+                                  "budget_stopped"):
+                continue
+            slot_key = (slot["model"], slot["group_id"])
             model_cfg = models_by_label[slot["model"]]
             group = groups_by_id[slot["group_id"]]
             if slot["model"] in quota_stopped:
@@ -553,13 +583,18 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
             suite = group["suite"]
             catalog = {t.metadata["id"]: t for t in suite_tasks(suite)}
             tasks = [catalog[item["id"]] for item in group["tasks"]]
-            model_attempts_dir = attempts_root / model_cfg["slug"] / group["selection"] / suite
+            model_attempts_dir = slot_directory(slot)
             continuing = slot["status"] in ("running", "interrupted", "incomplete") and bool(slot["batch_id"])
             batch_id = slot["batch_id"] if continuing else batches.new_batch_id()
+            batch_path = model_attempts_dir / batch_id / "batch.json"
+            if continuing and batch_path.is_file():
+                checkpoint = json.loads(batch_path.read_text(encoding="utf-8"))
+                if checkpoint["status"] == "budget_stopped":
+                    slot.update(status="budget_stopped", finished_at=checkpoint["finished_at"])
+                    _write_state(state_path, state)
+                    continue
 
             ledger = None
-            has_cap = any(manifest.get(k) is not None for k in (
-                "spending_limit_usd", "max_total_tokens_per_attempt", "max_total_tokens_per_batch"))
             if has_cap and model_cfg["provider"] != "mock":
                 price = None
                 if model_cfg.get("input_per_mtok") is not None:
@@ -573,19 +608,32 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
                           "max_total_tokens_per_batch", "authorized_by"):
                     if manifest.get(k) is not None:
                         bcfg[k] = manifest[k]
-                if bcfg.get("spending_limit_usd") is not None and price is None:
-                    bcfg.pop("spending_limit_usd")
-                if any(bcfg.get(k) is not None for k in (
-                        "spending_limit_usd", "max_total_tokens_per_attempt", "max_total_tokens_per_batch")):
-                    ledger_path = model_attempts_dir / batch_id / "budget.json"
-                    pv = (manifest.get("pricing") or {}).get("pricing_version")
-                    if continuing and ledger_path.exists():
-                        stored = json.loads(ledger_path.read_text(encoding="utf-8"))
-                        ledger = BudgetLedger.resume(ledger_path, stored["budget"], price, pv,
-                                                     capabilities=model_cfg.get("capabilities"))
-                    else:
-                        ledger = BudgetLedger(bcfg, price, pv, ledger_path,
-                                              capabilities=model_cfg.get("capabilities"))
+                # An interrupted slot retains its own charges. Deduct every
+                # other slot before setting the cumulative cap for this one.
+                other_usage = [usage for key, usage in committed.items() if key != slot_key]
+                for key, used in zip(cap_keys, (math.fsum(u[0] for u in other_usage),
+                                                sum(u[1] for u in other_usage))):
+                    if key in bcfg:
+                        bcfg[key] -= used
+                remaining_usd = bcfg.get("spending_limit_usd", 1)
+                if (bcfg.get("max_total_tokens_per_batch", 1) <= 0 or remaining_usd < 0
+                        or (remaining_usd == 0 and manifest.get("spending_limit_usd") != 0)):
+                    slot.update(status="budget_stopped", finished_at=_now())
+                    _write_state(state_path, state)
+                    continue
+
+                ledger_path = model_attempts_dir / batch_id / "budget.json"
+                pv = (manifest.get("pricing") or {}).get("pricing_version")
+                if continuing:
+                    stored = json.loads(ledger_path.read_text(encoding="utf-8"))
+                    ledger = BudgetLedger.resume(ledger_path, stored["budget"], price, pv,
+                                                 capabilities=model_cfg.get("capabilities"))
+                    for key in cap_keys:
+                        if key in bcfg:
+                            ledger.budget[key] = min(bcfg[key], ledger.budget[key])
+                else:
+                    ledger = BudgetLedger(bcfg, price, pv, ledger_path,
+                                          capabilities=model_cfg.get("capabilities"))
 
             slot.update(batch_id=batch_id, status="running", started_at=slot.get("started_at") or _now())
             _write_state(state_path, state)
@@ -651,7 +699,7 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
                 batch = batches.run_batch(
                     tasks, model_cli_label, model_attempts_dir, suite, group["repeats"],
                     attempt_fn, batch_id=batch_id, on_result=on_result,
-                    resume=(model_attempts_dir / batch_id / "batch.json") if continuing else None,
+                    resume=batch_path if continuing else None,
                     extra={
                         "run_manifest_sha256": manifest["manifest_sha256"],
                         "selection": group["selection"],
@@ -668,6 +716,8 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
                 _write_state(state_path, state)
                 raise
 
+            if ledger is not None:
+                committed[slot_key] = (ledger.committed_usd(), ledger.committed_tokens())
             bstatus = batch["status"]
             if bstatus == "provider_quota":
                 quota_stopped.add(slot["model"])
@@ -677,12 +727,26 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
 
         # Optional deterministic replay verification of recorded attempts
         replays = []
-        if manifest.get("verify_replays") and rec_root is not None and rec_root.exists():
-            for rec_file in sorted(rec_root.rglob("*.recording.json")):
-                code, outcome = recording.rerun(rec_file)
-                replays.append({"recording": str(rec_file.relative_to(rec_root).as_posix()),
-                                "exit_code": code, "result": outcome.get("result"),
-                                "task_id": outcome.get("task_id"), "mismatch": outcome.get("mismatch")})
+        if verify_replays:
+            for slot in state["slots"]:
+                if slot["batch_id"] is None:
+                    continue
+                path = slot_directory(slot) / slot["batch_id"] / "batch.json"
+                batch = json.loads(path.read_text(encoding="utf-8"))
+                for attempt in batch["attempts"]:
+                    if attempt["status"] == "not_run":
+                        continue
+                    task_id = attempt["task_id"]
+                    relative = (Path(slot["model_slug"]) / slot["selection"] / slot["suite"]
+                                / f"{task_id}-r{attempt['repeat_index']}.recording.json")
+                    rec_file = rec_root / relative if rec_root is not None else None
+                    if rec_file is None or not rec_file.is_file():
+                        code, outcome = 2, {"result": "missing", "task_id": task_id}
+                    else:
+                        code, outcome = recording.rerun(rec_file, suite=slot["suite"])
+                    replays.append({"recording": relative.as_posix(), "exit_code": code,
+                                    "result": outcome.get("result"), "task_id": task_id,
+                                    "mismatch": outcome.get("mismatch")})
         state["replays"] = replays
         state["finished_at"] = _now()
         _write_state(state_path, state)
@@ -704,7 +768,7 @@ def execute_run_manifest(manifest: dict, output_dir: str | Path, record_dir: str
         "slots": state["slots"],
         "replays": replays,
         "all_completed": all(s["status"] == "completed" for s in state["slots"]),
-        "replays_ok": all(r["exit_code"] == 0 for r in replays) if replays else True,
+        "replays_ok": not verify_replays or (bool(replays) and all(r["exit_code"] == 0 for r in replays)),
     }
 
 
@@ -723,9 +787,6 @@ def reproduce(selection_paths: list[str] | None = None, output_dir: str | Path =
     if manifest_path is not None:
         raw = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
         manifest = raw if "manifest_sha256" in raw else build_run_manifest(raw, repo_root=repo_root)
-        if verify_replays:
-            # Verify replays without mutating a pre-hashed manifest
-            pass
     else:
         sels = selection_paths or ["selections/challenge.json"]
         manifest = build_run_manifest({
@@ -757,7 +818,8 @@ def reproduce(selection_paths: list[str] | None = None, output_dir: str | Path =
         return result
 
     exec_result = execute_run_manifest(
-        manifest, out, resume=resume, provider_factory=provider_factory, repo_root=repo_root)
+        manifest, out, resume=resume, provider_factory=provider_factory, repo_root=repo_root,
+        verify_replays=verify_replays)
     ok = bool(offline_ok and exec_result["all_completed"] and exec_result["replays_ok"])
     result = {
         "ok": ok,

@@ -1,7 +1,7 @@
 """Framing and leakage audit at the delivery boundary.
 
 For every task, the reference is played through the real agent loop (API
-surface, and the browser surface for connected-v1 tasks) and everything the
+surface, and the browser surface for connected tasks) and everything the
 model would receive is captured: the system prompt, each opening request,
 the tool schemas and every tool or browser observation (which includes the
 rendered HTML outline of each page). The audit fails when that text carries
@@ -15,6 +15,7 @@ import re
 import tempfile
 
 from harness.agent.loop import run
+from harness.agent.protocol import is_connected
 
 _RULE_ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+){2,}$")
 
@@ -101,6 +102,6 @@ def audit_suite(tasks):
     rows = []
     for task in tasks:
         rows.append(audit_task(task, "api"))
-        if (task.world or {}).get("tool_profile") == "connected-v1":
+        if is_connected((task.world or {}).get("tool_profile")):
             rows.append(audit_task(task, "browser"))
     return {"ok": all(r["ok"] for r in rows), "audited": len(rows), "failures": [r for r in rows if not r["ok"]]}
