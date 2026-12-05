@@ -200,8 +200,9 @@ def build_run_manifest(spec: dict, repo_root: Path = ROOT) -> dict:
         raise ValueError("seed must be an integer or null")
     max_steps = _positive(spec["max_steps"], "max_steps", True) if spec.get("max_steps") is not None else None
     repeats_override = _positive(spec["repeats"], "repeats", True) if spec.get("repeats") is not None else None
-    max_output = _positive(spec.get("max_output_tokens_per_call", MAX_TOKENS),
-                           "max_output_tokens_per_call", True)
+    explicit_output = spec.get("max_output_tokens_per_call")
+    max_output = (_positive(explicit_output, "max_output_tokens_per_call", True)
+                  if explicit_output is not None else None)
     max_attempt_tokens = (_positive(spec["max_total_tokens_per_attempt"], "max_total_tokens_per_attempt", True)
                           if spec.get("max_total_tokens_per_attempt") is not None else None)
     max_batch_tokens = (_positive(spec["max_total_tokens_per_batch"], "max_total_tokens_per_batch", True)
@@ -222,6 +223,15 @@ def build_run_manifest(spec: dict, repo_root: Path = ROOT) -> dict:
         if resolved["name"] in seen_sel:
             raise ValueError(f"duplicate selection {resolved['name']!r}")
         seen_sel.add(resolved["name"])
+        floor = resolved.get("min_output_tokens_per_call")
+        if max_output is None:
+            # Omitted: the highest floor of the selections, else the provider default.
+            max_output = max([MAX_TOKENS] + [
+                resolve_selection(_resolve_selection_path(other, Path(repo_root))).get(
+                    "min_output_tokens_per_call") or 0 for other in raw_selections])
+        if floor is not None and max_output < floor:
+            raise ValueError(f"selection {resolved['name']!r} requires max_output_tokens_per_call >= {floor} "
+                             f"(got {max_output}); a lower cap is a diagnostic run, not a track run")
         sel_sha = _file_sha256(sel_path)
         try:
             rel_path = sel_path.relative_to(Path(repo_root).resolve()).as_posix()

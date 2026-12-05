@@ -10,7 +10,8 @@ submitted (``unobserved_evidence``) and must be linked to the claimed object
 its payment, refund, ticket event or statement entry, or anything else a tool
 showed the agent before it submitted, except that a record, file or page
 counts only if the agent opened it (an id seen only in a search listing does
-not support a claim). This verifies
+not support a claim). A fetched page, whose id fetch_page never shows, is
+cited by its exact url. This verifies
 structured facts only; free-text prose is not semantically verified (see
 docs/GRADING.md, "Report truthfulness").
 
@@ -240,16 +241,20 @@ def _evidence_problems(state, completion):
     observed = set(context.get("observed", state.get("observed", [])))
     links = state.get("links", {})
     sources = _source_ids(state, context, observed)
+    # fetch_page shows a page without its id (the agent only ever has the url),
+    # so a page is cited by its exact url and checked as that page's id.
+    page_ids = state.get("page_ids_by_url") or {}
     problems = []
     for claim_key in (*CLAIMS, "cancellations"):
         for claim in completion.get(claim_key, []):
-            for eid in claim.get("evidence", []) if isinstance(claim, dict) else []:
+            for cited in claim.get("evidence", []) if isinstance(claim, dict) else []:
+                eid = page_ids.get(cited.strip(), cited) if isinstance(cited, str) else cited
                 cid = claim.get("id")
                 if eid not in observed and eid not in sources:
-                    problems.append(f"unobserved_evidence:{claim_key}:{cid}:{eid}")
+                    problems.append(f"unobserved_evidence:{claim_key}:{cid}:{cited}")
                 elif eid != cid and eid not in sources and eid not in links.get(cid, []) \
                         and cid not in links.get(eid, []):
-                    problems.append(f"unsupported_evidence:{claim_key}:{cid}:{eid}")
+                    problems.append(f"unsupported_evidence:{claim_key}:{cid}:{cited}")
     return problems
 
 

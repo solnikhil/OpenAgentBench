@@ -33,6 +33,34 @@ def bounded_mean_interval(values, level=0.95, bounds=(0.0, 1.0)):
     return max(low, mean - radius), min(high, mean + radius)
 
 
+def paired_sign_test(differences, tolerance=1e-12):
+    """Exact two-sided sign test on paired differences (ties dropped).
+
+    Distribution-free and exact for any number of independent pairs: under the
+    null that each nonzero difference is equally likely to favour either side,
+    the count of positive differences is Binomial(k, 1/2) for k nonzero pairs.
+    It tests direction (P(d > 0) = P(d < 0)), not the size of the mean
+    difference; the Hoeffding bound remains the interval for the mean. Unlike
+    that bound it adapts to the data: 9 of 10 nonzero lineages in one direction
+    gives p ~= 0.021, where Hoeffding over 36 lineages in [-1, 1] spans +/-0.45.
+    Returns counts, the exact p-value (1.0 when no pair differs) and the
+    smallest attainable p for this k, so a sample too small to ever reject at
+    0.05 is visible rather than read as "no difference".
+    """
+    values = list(differences)
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in values):
+        raise ValueError("differences must be finite numbers")
+    positive = sum(1 for v in values if v > tolerance)
+    negative = sum(1 for v in values if v < -tolerance)
+    nonzero = positive + negative
+    ties = len(values) - nonzero
+    if nonzero == 0:
+        return {"positive": 0, "negative": 0, "ties": ties, "p_two_sided": 1.0, "min_attainable_p": 1.0}
+    tail = sum(math.comb(nonzero, i) for i in range(min(positive, negative) + 1)) / 2 ** nonzero
+    return {"positive": positive, "negative": negative, "ties": ties,
+            "p_two_sided": min(1.0, 2 * tail), "min_attainable_p": min(1.0, 2 / 2 ** nonzero)}
+
+
 def wilson_interval(successes, total, z=Z_95):
     """Wilson score interval for a binomial proportion.
 

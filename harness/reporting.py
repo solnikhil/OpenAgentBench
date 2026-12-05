@@ -12,7 +12,7 @@ from pathlib import Path
 from statistics import median
 
 from harness.evaluator.stats import (BOOTSTRAP_RESAMPLES, BOOTSTRAP_SEED, bounded_mean_interval, pass_hat_k_detail,
-                                     paired_bootstrap_difference,
+                                     paired_bootstrap_difference, paired_sign_test,
                                      percentile_bootstrap_mean, wilson_interval)
 
 REPORT_SCHEMA_VERSION = "1"
@@ -991,30 +991,18 @@ def report(runs_dir, as_json=False, pricing_path=None):
     return 0
 
 
-def compare_cohorts(runs_dir, left, right):
-    """Paired family comparison, refusing ambiguous or incompatible cohorts.
-
-    Model labels identify exactly one cohort each. Only model identity and
-    endpoint host may differ in captured configuration; all experimental
-    settings, task hashes and coverage must agree. No ranking is produced.
-    """
-    report = build_report(runs_dir)
-    selected = []
-    for model in (left, right):
-        candidates = [c for c in report["cohorts"] if c["model"] == model]
-        if len(candidates) != 1:
-            return {"compatible": False, "reason": f"{model}: expected one cohort, found {len(candidates)}"}
-        selected.append(candidates[0])
-    a, b = selected
+def _pair_problem(a, b):
+    """Why two same-suite cohorts cannot be paired, or None when they can."""
+    selected = (a, b)
     if any(len(c["served_models"]) > 1 for c in selected):
-        return {"compatible": False, "reason": "a cohort contains multiple served model identities"}
+        return "a cohort contains multiple served model identities"
     for key in ("suite", "suite_manifest_sha256"):
         if a[key] != b[key] or not a[key]:
-            return {"compatible": False, "reason": f"{key} differs or is missing"}
+            return f"{key} differs or is missing"
     if any(len(c.get("served_providers") or []) > 1 for c in selected):
-        return {"compatible": False, "reason": "upstream serving providers are mixed within a cohort"}
+        return "upstream serving providers are mixed within a cohort"
     if a.get("served_providers") and b.get("served_providers") and a["served_providers"] != b["served_providers"]:
-        return {"compatible": False, "reason": "upstream serving providers differ between cohorts"}
+        return "upstream serving providers differ between cohorts"
     ignored = {"model", "requested_model", "served_model", "base_url_host", "base_url_port",
                "harness_dirty", "harness_revision"}
     ca = {k: v for k, v in a["config"].items() if k not in ignored}
@@ -1022,32 +1010,79 @@ def compare_cohorts(runs_dir, left, right):
     required = {"provider", "temperature", "max_tokens", "tool_choice", "timeout_s",
                 "harness_source_sha256", "python_version"}
     if not required.issubset(ca) or not required.issubset(cb) or ca != cb:
-        return {"compatible": False, "reason": "experimental configurations differ or are missing"}
+        return "experimental configurations differ or are missing"
     if a.get("task_settings") != b.get("task_settings"):
-        return {"compatible": False, "reason": "per-task settings (step limit, tool profile, prompt or tool "
-                                               "digests) differ for some task hash"}
+        return "per-task settings (step limit, tool profile, prompt or tool digests) differ for some task hash"
     if any(c["attempts"]["coverage"] != 1.0 for c in selected):
-        return {"compatible": False, "reason": "paired comparison requires complete scored coverage"}
+        return "paired comparison requires complete scored coverage"
     tasks_a = {t["task_hash"]: (t["family"], t.get("lineage"), t["planned"]) for t in a["tasks"]}
     tasks_b = {t["task_hash"]: (t["family"], t.get("lineage"), t["planned"]) for t in b["tasks"]}
     if tasks_a != tasks_b:
-        return {"compatible": False, "reason": "task hashes, families, or repeat plans differ"}
-    def by_lineage(cohort):
-        groups = {}
+        return "task hashes, families, or repeat plans differ"
+    return None
+
+
+def _family_scores_by_lineage(cohorts):
+    """Lineage -> family scores, pooled over the given cohorts (a lineage that
+    appears in two suites is one sampling unit, not two)."""
+    groups = {}
+    for cohort in cohorts:
         for f in cohort["families"]:
             if f["family_score"] is not None:
                 groups.setdefault(f.get("lineage") or f["family"], []).append(f["family_score"])
-        return {k: sum(v) / len(v) for k, v in groups.items()}
-    fa, fb = by_lineage(a), by_lineage(b)
+    return {k: sum(v) / len(v) for k, v in groups.items()}
+
+
+def compare_cohorts(runs_dir, left, right, suites=None):
+    """Paired lineage comparison, refusing ambiguous or incompatible cohorts.
+
+    Each model must have exactly one cohort per compared suite. With several
+    suites (a track such as core = v2 + v3) each suite is paired separately
+    under the same compatibility rules, then the lineage differences are pooled;
+    both models must cover the same set of suites. ``suites`` restricts the
+    comparison to the named suites. Only model identity and endpoint host may
+    differ in captured configuration; all experimental settings, task hashes
+    and coverage must agree. No ranking is produced.
+    """
+    report = build_report(runs_dir)
+    wanted = set(suites) if suites else None
+    per_model = []
+    for model in (left, right):
+        candidates = [c for c in report["cohorts"] if c["model"] == model
+                      and (wanted is None or c["suite"] in wanted)]
+        by_suite = {}
+        for c in candidates:
+            by_suite.setdefault(c["suite"], []).append(c)
+        if not by_suite:
+            return {"compatible": False, "reason": f"{model}: expected one cohort per suite, found none"}
+        multiple = sorted(s for s, cs in by_suite.items() if len(cs) != 1)
+        if multiple:
+            return {"compatible": False,
+                    "reason": f"{model}: expected one cohort per suite, found several for {', '.join(multiple)}"}
+        per_model.append({s: cs[0] for s, cs in by_suite.items()})
+    if wanted and any(set(m) != wanted for m in per_model):
+        return {"compatible": False, "reason": "a requested suite has no cohort for one of the models"}
+    if set(per_model[0]) != set(per_model[1]):
+        return {"compatible": False, "reason": "the two models cover different suites; name them with --suite"}
+    suite_names = sorted(per_model[0])
+    for suite in suite_names:
+        problem = _pair_problem(per_model[0][suite], per_model[1][suite])
+        if problem:
+            return {"compatible": False, "reason": problem if len(suite_names) == 1 else f"{suite}: {problem}"}
+    fa = _family_scores_by_lineage(per_model[0][s] for s in suite_names)
+    fb = _family_scores_by_lineage(per_model[1][s] for s in suite_names)
     if fa.keys() != fb.keys() or not fa:
         return {"compatible": False, "reason": "lineage sampling units differ or are empty"}
     keys = sorted(fa, key=str)
     x, y = [fa[k] for k in keys], [fb[k] for k in keys]
     differences = [u - v for u, v in zip(x, y)]
-    return {"compatible": True, "left": left, "right": right,
+    return {"compatible": True, "left": left, "right": right, "suites": suite_names,
             "sampling_unit": "paired template lineage", "lineages": len(keys), "weighting": WEIGHTING,
             "mean_difference": sum(differences) / len(differences),
             "ci95": _interval(bounded_mean_interval(differences, bounds=(-1.0, 1.0))),
             "ci_method": "paired Hoeffding bound; independent lineage differences in [-1,1]",
+            "sign_test": paired_sign_test(differences),
+            "sign_test_method": ("exact two-sided sign test on lineage differences (ties dropped); "
+                                 "tests direction, not the size of the mean difference"),
             "paired_bootstrap95_diagnostic": _interval(paired_bootstrap_difference(x, y)),
             "ranking": "none; comparison applies only to this compatible task panel"}

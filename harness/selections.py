@@ -12,12 +12,17 @@ def selection_schema():
                 "additionalProperties": False}
     name = {"type": "string", "pattern": "^[a-zA-Z0-9_-]+$"}
     sha = {"type": "string", "pattern": "^[a-f0-9]{64}$"}
-    return obj({"schema_version": {"const": "1"}, "name": name,
-                "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
-                "description": {"type": "string", "minLength": 1},
-                "repeats": {"type": "integer", "minimum": 1},
-                "suites": {"type": "array", "items": obj({"suite": name, "manifest_sha256": sha,
-                    "tasks": {"type": "array", "items": obj({"id": name, "sha256": sha})}})}})
+    schema = obj({"schema_version": {"const": "1"}, "name": name,
+                  "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+                  "description": {"type": "string", "minLength": 1},
+                  "repeats": {"type": "integer", "minimum": 1},
+                  "suites": {"type": "array", "items": obj({"suite": name, "manifest_sha256": sha,
+                      "tasks": {"type": "array", "items": obj({"id": name, "sha256": sha})}})}})
+    # Optional floor on the per-call output cap of a track run. A reply cut off
+    # at the cap ends the attempt and scores, so the cap moves outcomes; a track
+    # fixes a floor instead of leaving it to each run (docs/TRACKS.md).
+    schema["properties"]["min_output_tokens_per_call"] = {"type": "integer", "minimum": 1}
+    return schema
 
 
 def manifest_digest(path):
@@ -70,5 +75,6 @@ def resolve(path):
             groups.append({"suite": suite, "tool_profile": profile, "tasks": chosen,
                            "repeats": data["repeats"]})
     return {"name": data["name"], "version": data["version"], "groups": groups,
+            "min_output_tokens_per_call": data.get("min_output_tokens_per_call"),
             "task_count": sum(len(g["tasks"]) for g in groups),
             "planned_attempts_per_model": sum(len(g["tasks"]) * g["repeats"] for g in groups)}

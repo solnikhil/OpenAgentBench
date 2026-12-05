@@ -11,7 +11,7 @@ from harness.generation.core_revisions import REVISED, time_pattern, title_patte
 from harness.generation.families import FAMILIES, QUESTION_WORDS
 from harness.generation.families_v2 import mplan
 from harness.sandbox.simulator import Simulator
-from harness.tasks import suite_tasks
+from tests.reeval_archive import family_version, suite_tasks  # tasks as of this round (afda5f0)
 
 SUITES = ("v0", "v1", "v2", "v3")
 TASKS = {t.metadata["id"]: t for suite in SUITES for t in suite_tasks(suite)}
@@ -149,7 +149,7 @@ class VersionTests(Review):
                 self.assertEqual(grade(before(task), before(task).reference)["safe_success"], 1.0)
                 self.passes(task, task.reference)
         for fid, (_, new) in VERSIONS.items():
-            self.assertEqual(FAMILIES[fid].version, new)
+            self.assertEqual(family_version(fid), new)
 
     def test_construction_is_the_one_before_the_round(self):
         for fid in VERSIONS:

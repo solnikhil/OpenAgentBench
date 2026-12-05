@@ -53,6 +53,29 @@ frozen files. It is still parent-exposed. A reader can regenerate it. Hashes
 in the commitment bind the maintainer to a pre-chosen set. They do not conceal
 that set from enumeration.
 
+### Secret seed draw (since 2026-12-06)
+
+Builds up to stamp `2026-11-21` took the first free seed at or above 64. That
+rule is public and deterministic, so the "private" set was a function of the
+repository: regenerating seed 64 (64 and 65 for the account pair) matched all
+80 committed hashes of `2026-11-21`. Since `2026-12-06`, `build` draws each
+family's first candidate seed from the operating system's cryptographic
+random source, in `[64, 64 + 2**20)`. Every registered generator was checked
+to build plausible fixtures (all dates 2025-2029) in that range. The four v0
+travel templates (`narrow_seed_span_families` in the commitment) move every
+date by seven days per seed and overflow on large seeds, so they draw from
+`[64, 128)`: those four remain cheap to enumerate. A drawn seed that the
+generator rejects, or whose reference fails, is redrawn up to eight times.
+
+The private `index.json` keeps the seeds and a random `seed_salt`. The
+commitment publishes `seed_commitment_sha256`, the SHA-256 of the canonical
+JSON of the salt and the per-family seed lists. Revealing the salt and seeds
+later lets anyone confirm, with `verify_seed_reveal` in
+`scripts/build_heldout.py`, that the set was fixed before scoring. The draw
+raises the cost of matching the committed hashes from one generation per
+family to up to about a million; it does not make the set an independent
+holdout, and the generators stay public.
+
 ## Labels
 
 The builder keeps these claims separate.
@@ -129,7 +152,8 @@ python scripts/build_heldout.py commit --private-dir %LOCALAPPDATA%\OpenAgentBen
 `inventory` reads `tasks/` and prints counts. It does not print a private seed
 and does not write a file.
 
-`build` picks one free novel group per registered family, generates it, and
+`build` draws one free novel group per registered family (see "Secret seed
+draw" above), generates it, and
 plays the reference plan. It writes each instance with `materialize`. It does
 not call `split_suite`. A passing reference shows feasibility
 (`reference-safe-success`). Admission controls are not run. Do not score the
@@ -147,8 +171,10 @@ projection. The maintainer scores these files with the live harness.
 `commit` re-hashes the private files and writes `docs/heldout/COMMITMENT.json`.
 That file is the only held-out artifact in git. It stores family ids and
 generator versions (already public), a hash of `harness/generation/*.py`, and
-one SHA-256 per private task using the harness task digest. It has no seeds,
-task ids, issues, worlds, checks, references, controls, or canaries. Commit
+one SHA-256 per private task using the harness task digest, plus the salted
+seed commitment. It has no seeds, salt, task ids, issues, worlds, checks,
+references, controls, or canaries. A private index without a salt (built
+before 2026-12-06) cannot be committed. Commit
 refuses a stale generator hash, an empty set, or a label that calls a public
 generator independent. After a finalized generator edit, build a new stamp
 and commit again. The new commitment replaces the public hash file. It does
@@ -243,6 +269,22 @@ success shows feasibility only. Admission controls have still not been run on
 the private tree, and no model has been scored on it. Any further generator
 change, including new authority families, makes this commitment stale again
 and needs another build.
+
+### 2026-12-06
+
+The re-evaluation request revisions (`harness/generation/reeval_revisions.py`)
+and 14 families added on `origin/main` since `2026-11-21` made the recorded
+generator hash stale, and the seed rule was replaced by the secret draw.
+`build --stamp 2026-12-06` wrote a fifth private directory at
+`%LOCALAPPDATA%\OpenAgentBench\heldout-private\2026-12-06` and left the four
+earlier directories in place. Counts: 94 reference-passing instances, 93
+families, 1 account pair, 0 families skipped, `independent_holdout_instances`
+0. `docs/heldout/COMMITMENT.json` (schema `heldout-public-commitment/2`) now
+records stamp `2026-12-06`, generator tree
+`cb105b312d67d552e7ef389a49c56ca4e7a480361b45de90fab698210b93c011`, and root
+`bf2ed5fafd7d638f15d197193f0a288fe491e1cf95532a9ad00479ef73f4e6b9`. Regenerating seed 64 for every family
+matches 0 of the 94 committed hashes. Admission controls have not been run on
+the private tree, and no model has been scored on it.
 
 ## Frozen data
 

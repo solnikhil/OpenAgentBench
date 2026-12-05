@@ -749,3 +749,7 @@ _contract_revisions.apply(FAMILIES)
 # Round four of the 2026-11-21 suite review, suites v2 and v3.
 from harness.generation import core_revisions as _core_revisions  # noqa: E402
 _core_revisions.apply(FAMILIES)
+# 2026-12-06 technical re-evaluation: request wording for rules the grader
+# already applied (passport echo, pre-existing payments).
+from harness.generation import reeval_revisions as _reeval_revisions  # noqa: E402
+_reeval_revisions.apply(FAMILIES)

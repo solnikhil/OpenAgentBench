@@ -242,6 +242,9 @@ def main(argv=None):
     p.add_argument("--runs-dir", type=Path, required=True)
     p.add_argument("--left", required=True)
     p.add_argument("--right", required=True)
+    p.add_argument("--suite", action="append", dest="suites",
+                   help="Compare only this suite (repeatable). Default: every suite both models ran, "
+                        "pooled by lineage (e.g. a track such as core = v2 + v3).")
     p = commands.add_parser("review-failures", help="Evidence-based suggestions with separate manual labels.")
     p.add_argument("--runs-dir", type=Path, required=True)
     p.add_argument("--labels", type=Path)
@@ -399,7 +402,7 @@ def main(argv=None):
         print(json.dumps({k: result[k] for k in ("suite", "counts", "unsupported_capabilities_in_tasks")}))
         return 0 if not result["unsupported_capabilities_in_tasks"] else 1
     if args.command == "compare":
-        result = reporting.compare_cohorts(args.runs_dir, args.left, args.right)
+        result = reporting.compare_cohorts(args.runs_dir, args.left, args.right, suites=args.suites)
         print(json.dumps(result))
         return 0 if result.get("compatible") else 1
     if args.command == "review-failures":

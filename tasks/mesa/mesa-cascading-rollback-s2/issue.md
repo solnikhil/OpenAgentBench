@@ -6,3 +6,5 @@ Please handle our Summit changes end-to-end using my 'Summit logistics & card ru
 Calendar note: buying a ticket adds it to my calendar automatically. You may list that calendar entry under events in submit_completion, but you do not have to.
 
 Claims note: in submit_completion, orders lists only orders you placed in this conversation, never a pre-existing order. List an order you cancelled under cancellations with its refund status.
+
+Payments note: in submit_completion, payments lists only payments you made in this conversation. A payment that already existed when you started, such as the original payment of an order you cancel, is not one of them.

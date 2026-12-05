@@ -61,6 +61,10 @@ substitute and the solver panel of Appendix~\ref{app:panel} is not human evidenc
 
 The operator-private novel-seed set was rebuilt against the current generators and its
 commitment replaced (stamp \texttt{\HeldoutStamp}). Only reference plans have been played on it.
+Each family's seed is now drawn from a cryptographic random source rather than taken as the
+first unused seed, which every earlier build used and which anyone could recompute, and a
+salted hash of the seeds is committed for a later reveal. The generators remain public, so an
+enumerator can still match the hashes; the draw only makes that expensive.
 \todo{Rebuild it once more at the release commit, because any generator change, including new
 authority families, makes the commitment stale; run admission on it; and score every release-run
 model on it. Report the public minus novel-seed difference per model at the lineage level as a

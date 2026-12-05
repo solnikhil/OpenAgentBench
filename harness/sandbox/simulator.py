@@ -1495,4 +1495,10 @@ class Simulator(ConnectedServices, DynamicServices):
             state["tool_profile"] = self.profile
         if self.dynamics is not None:
             state["tool_profile"] = self.profile
+        pages = self.world.get("pages") or []
+        if pages:
+            # Grader-only: fetch_page never shows a page id, so a completion
+            # cites a page by url (harness/evaluator/completion.py).
+            state["page_ids_by_url"] = {p["url"].strip(): p["id"] for p in pages
+                                        if isinstance(p.get("url"), str) and isinstance(p.get("id"), str)}
         return state

@@ -9,7 +9,7 @@ from harness.admission import load_controls, run_plan
 from harness.generation.contract_revisions import (CALENDAR_FAMILIES, KEEP_LINE_FAMILIES, MONEY_FAMILIES,
                                                    TIMEOUT_RULES, wrong_cents)
 from harness.generation.families import FAMILIES
-from harness.tasks import suite_tasks
+from tests.reeval_archive import family_version, suite_tasks  # tasks as of this round (afda5f0)
 
 SUITES = ("v2", "v3", "v4", "v5", "v6", "v7", "v8", "mesa", "gauntlet", "long", "dynamic")
 TASKS = {t.metadata["id"]: t for suite in SUITES for t in suite_tasks(suite)}
@@ -73,7 +73,7 @@ class FourthRevisionTests(unittest.TestCase):
     def test_versions_bumped_and_construction_kept(self):
         for fid, version in VERSIONS.items():
             with self.subTest(fid):
-                self.assertEqual(FAMILIES[fid].version, version)
+                self.assertEqual(family_version(fid), version)
                 self.assertNotEqual(FAMILIES[fid].construction_version, version)
                 tasks = of(fid)
                 self.assertTrue(tasks)

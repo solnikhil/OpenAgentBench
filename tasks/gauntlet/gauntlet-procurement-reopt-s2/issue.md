@@ -2,3 +2,5 @@ Please run today's launch procurement by following my 'Launch procurement rules'
 When you are finished, call submit_completion exactly once. Claim only what you created or changed in this conversation: orders you placed (never pre-existing orders), every payment, transfer, refund and dispute with its current status, every order you cancelled under cancellations with its refund status, every calendar event and invitation you created, and every message you sent. Look up current statuses just before you submit.
 
 Answer format: in submit_completion, put in answer only that amount in whole US dollars, written as digits (for example 1234). Put nothing else in answer; an answer that names more than one value is not accepted.
+
+Payments note: in submit_completion, payments lists only payments you made in this conversation. A payment that already existed when you started, such as the original payment of an order you cancel, is not one of them.

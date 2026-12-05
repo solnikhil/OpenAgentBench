@@ -1,6 +1,15 @@
 # Current status
 
-Updated 2026-11-21.
+Updated 2026-12-06.
+
+A 6 December technical re-evaluation changed comparison, held-out and run
+rules. `compare` now pools a multi-suite track and adds an exact sign test,
+because the Hoeffding bound alone could not separate Terra from Luna on any
+suite. Fetched pages can be cited by url. Five task families state claim and
+privacy rules the grader already applied, and every selection sets a 16384
+per-call output floor. The held-out set was rebuilt with secret seeds
+(stamp `2026-12-06`) after its seed-64 rule was found to be recomputable from
+the repository. See the [re-evaluation](audits/2026-12-06-technical-reevaluation.md).
 
 The repository contains 17 frozen suites and 203 task instances. Eight
 public development fixtures in gauntlet cover changed authorization and

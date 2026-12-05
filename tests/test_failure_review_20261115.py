@@ -8,7 +8,7 @@ import unittest
 
 from harness.evaluator.answers import text_mentions_date
 from harness.evaluator.rules import ChecksDefinitionError, evaluate_rule, validate_rule
-from harness.tasks import suite_tasks
+from tests.reeval_archive import family_version, suite_tasks  # tasks as of this round (afda5f0)
 
 
 def _date_rule(**extra):
@@ -64,7 +64,7 @@ class SecondRevisionTests(unittest.TestCase):
         self.assertEqual(set(expected), {*DATE_MESSAGE_FAMILIES, *ORDER_CLAIM_FAMILIES})
         for fid, (version, construction) in expected.items():
             with self.subTest(fid):
-                self.assertEqual((FAMILIES[fid].version, FAMILIES[fid].construction_version),
+                self.assertEqual((family_version(fid), FAMILIES[fid].construction_version),
                                  (version, construction))
 
     def test_long_date_rules_are_typed_and_reference_passes(self):

@@ -142,7 +142,7 @@ class MultiRunTests(unittest.TestCase):
             "timeout_s": 60,
             "call_timeout_s": 30,
             "provider_retries": 2,
-            "max_output_tokens_per_call": 128,
+            "max_output_tokens_per_call": 16384,  # the selection's output floor (docs/TRACKS.md)
             "max_total_tokens_per_attempt": 500000,
             "record": True,
             "verify_replays": True,

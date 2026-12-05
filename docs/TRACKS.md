@@ -54,6 +54,27 @@ For reliability studies, create a versioned selection with the chosen repeat
 count before running. Do not choose repeats or remove failures after seeing
 results. No combined score across tracks is defined.
 
+## Output cap floor
+
+Every selection sets `min_output_tokens_per_call: 16384` (optional field of
+selection format 1, added 2026-12-06). A reply the provider cuts off at the
+per-call cap ends the attempt and is scored, so the cap moves outcomes: in the
+5 December Nexus Auto run, 10 attempts were cut off at 4096 and 7 of them
+passed when rerun at 16384 (largest reply 14,222 tokens; see
+`docs/audits/2026-12-05-nexus-auto-full-run.md`). `run-selection` refuses a
+spec whose `max_output_tokens_per_call` is below the floor and uses the floor
+when the spec omits it. A model that cannot emit 16384 tokens per call can
+still be run with `run` or `plan-eval` as a diagnostic, but that is not a
+track result. Cohorts with different caps stay separate either way.
+
+## Comparing two models on a track
+
+`compare --runs-dir DIR --left A --right B` pairs every suite both models ran
+and pools the lineage differences, so a track that spans two suites (core,
+challenge) is compared as a whole; `--suite` restricts it. Read the
+`sign_test` for direction and the Hoeffding `ci95` for the size of the mean
+difference (docs/GRADING.md, "Reporting").
+
 Selection changes require a selection version bump and review of branch
 coverage. They do not change task versions or regenerate suite manifests.
 Preserve prior selection versions through Git tags/commits. Use the existing

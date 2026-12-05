@@ -7,7 +7,7 @@ from pathlib import Path
 from harness.admission import load_controls, run_plan
 from harness.generation.contract_revisions_v4plus import SEVENTH_V4PLUS
 from harness.generation.families import FAMILIES
-from harness.tasks import suite_tasks
+from tests.reeval_archive import family_version, suite_tasks  # tasks as of this round (afda5f0)
 
 SUITES = ("v4", "v5", "v6", "v8", "v9", "mesa", "gauntlet", "long", "dynamic")
 TASKS = {t.metadata["id"]: t for suite in SUITES for t in suite_tasks(suite)}
@@ -85,7 +85,7 @@ class VersionTests(unittest.TestCase):
                 with self.subTest(task.metadata["id"]):
                     major, minor, _ = (int(x) for x in prior["version"].split("."))
                     self.assertEqual(task.metadata["version"], f"{major}.{minor + 1}.0")
-                    self.assertEqual(FAMILIES[fid].version, task.metadata["version"])
+                    self.assertEqual(family_version(fid), task.metadata["version"])
                     self.assertNotEqual((prior["issue"], prior["checks"]),
                                         (task.issue, task.checks) if SEVENTH_V4PLUS[fid]
                                         else (None, None))

@@ -20,9 +20,17 @@ class SelectionRegressionTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
+        # These tests exercise budget arithmetic with a one-token output cap.
+        # The committed selection's 16384 output floor (docs/TRACKS.md) would
+        # refuse that cap, so they use a copy without the floor.
+        selection = json.loads((Path(__file__).resolve().parents[1] / "selections" / "endurance.json")
+                               .read_text(encoding="utf-8"))
+        selection.pop("min_output_tokens_per_call", None)
+        self.selection = self.root / "endurance-no-floor.json"
+        self.selection.write_text(json.dumps(selection), encoding="utf-8")
 
     def spec(self):
-        return {"selections": ["selections/endurance.json"], "record": False,
+        return {"selections": [str(self.selection)], "record": False,
                 "max_output_tokens_per_call": 1, "authorized_by": "test",
                 "models": [{"model": name, "base_url": "http://127.0.0.1:9/v1",
                             "input_per_mtok": 1000000, "output_per_mtok": 1000000}

@@ -18,6 +18,7 @@ def _index(rows):
         "schema_version": "heldout-private-index/1",
         "stamp": "2026-11-19",
         "generator_tree_sha256": heldout.generator_tree_sha256(ROOT),
+        "seed_salt": "5a" * 32,
         "published_generated_instances_left_in_place": 3,
         "instances": rows,
     }
@@ -137,6 +138,56 @@ class CommitmentTests(unittest.TestCase):
                 heldout.commitment_destination(ROOT, private, ROOT / "docs" / "HELD_OUT.md")
 
 
+class SecretSeedTests(unittest.TestCase):
+    def test_default_start_is_drawn_from_a_wide_secret_range(self):
+        draws = {heldout.secret_start("inbox-receipt-total") for _ in range(8)}
+        self.assertTrue(all(heldout.NOVEL_START <= d < heldout.NOVEL_START + heldout.SECRET_SEED_SPAN
+                            for d in draws))
+        self.assertGreater(len(draws), 1)
+
+    def test_date_shifting_travel_templates_draw_from_a_narrow_span_that_stays_plausible(self):
+        import re
+        from harness.generation.families import FAMILIES
+        for family_id in sorted(heldout.DATE_SHIFT_FAMILIES):
+            self.assertEqual(heldout.seed_span(family_id), heldout.NARROW_SEED_SPAN)
+            draws = {heldout.secret_start(family_id) for _ in range(16)}
+            self.assertTrue(all(64 <= d < 64 + heldout.NARROW_SEED_SPAN for d in draws))
+            instance = FAMILIES[family_id].generate(heldout.NOVEL_START + heldout.NARROW_SEED_SPAN - 1)
+            text = json.dumps(instance.world) + instance.issue
+            years = {int(y) for y in re.findall(r"(?<![0-9])([0-9]{4})-[0-9]{2}-[0-9]{2}", text)}
+            self.assertTrue(years and max(years) <= 2029, (family_id, sorted(years)))
+        self.assertEqual(heldout.seed_span("inbox-receipt-total"), heldout.SECRET_SEED_SPAN)
+
+    def test_seed_commitment_binds_salt_and_seeds_and_can_be_revealed(self):
+        body = heldout.commitment_body(_index([_row()]), ROOT)
+        self.assertEqual(body["schema_version"], "heldout-public-commitment/2")
+        self.assertNotIn("5a" * 32, json.dumps(body))
+        self.assertTrue(heldout.verify_seed_reveal(body, "5a" * 32, {"inbox-receipt-total": [64]}))
+        self.assertFalse(heldout.verify_seed_reveal(body, "5a" * 32, {"inbox-receipt-total": [65]}))
+        self.assertFalse(heldout.verify_seed_reveal(body, "6b" * 32, {"inbox-receipt-total": [64]}))
+
+    def test_index_without_a_salt_cannot_be_committed(self):
+        index = _index([_row()])
+        del index["seed_salt"]
+        with self.assertRaisesRegex(ValueError, "no seed salt"):
+            heldout.commitment_body(index, ROOT)
+
+    def test_built_set_uses_the_drawn_start(self):
+        with tempfile.TemporaryDirectory() as directory:
+            built = heldout.build_private(
+                ROOT, Path(directory) / "private", families=["inbox-receipt-total"], today="2026-12-06",
+                draw_start=lambda family_id: 123456789)
+            index = json.loads((Path(built["private_dir"]) / "index.json").read_text(encoding="utf-8"))
+            self.assertEqual(index["instances"][0]["seed"], 123456789)
+            self.assertEqual(len(index["seed_salt"]), 64)
+            written = heldout.write_commitment(ROOT, Path(built["private_dir"]), Path(directory) / "C.json")
+            commitment = json.loads((Path(directory) / "C.json").read_text(encoding="utf-8"))
+            self.assertNotIn("123456789", json.dumps(commitment))
+            self.assertTrue(heldout.verify_seed_reveal(commitment, index["seed_salt"],
+                                                       {"inbox-receipt-total": [123456789]}))
+            self.assertTrue(written["ok"])
+
+
 class BuildTests(unittest.TestCase):
     def test_inventory_and_one_family_do_not_touch_frozen_tasks(self):
         manifest = ROOT / "tasks" / "v2" / "MANIFEST.json"
@@ -147,7 +198,8 @@ class BuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             built = heldout.build_private(
-                ROOT, base / "private", families=["inbox-receipt-total"], today="2026-11-19")
+                ROOT, base / "private", families=["inbox-receipt-total"], today="2026-11-19",
+                draw_start=lambda family_id: heldout.NOVEL_START)
             self.assertEqual(built["instances"], 1)
             self.assertEqual(built["independent_holdout_instances"], 0)
             private = Path(built["private_dir"])

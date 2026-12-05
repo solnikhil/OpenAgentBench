@@ -16,6 +16,22 @@ rejects a span of more than 64 seeds). A novel seed is still parent-exposed:
 anyone with this repository can regenerate it. Nothing this script emits is an
 independent holdout.
 
+Each family's first candidate seed is drawn by the operating system's
+cryptographic random source from [64, 64 + span). Until 2026-12-06 the first
+free seed at or above 64 was used, so every "private" task could be rebuilt
+from the public tree in seconds (all 80 committed hashes matched seed 64, or
+64 and 65 for the account pair). The default span is 2**20: every registered
+generator was checked to build plausible 2025-2029 fixtures there. The four
+v0 travel templates shift every date by seven days per seed (year 8536 near
+seed 340,000, and an overflow beyond), so their span is 64 seeds, which keeps
+dates within 2029 and is cheap to enumerate; that is recorded per family in
+the commitment. A random start does not make the set an independent holdout:
+an enumerator can still try every seed, but must now search up to about a
+million generations per family instead of one. The private index
+keeps the seeds with a random salt, and the commitment publishes only
+``seed_commitment_sha256`` over both, so the maintainer can later reveal the
+salt and seeds and anyone can check them with ``verify_seed_reveal``.
+
 gauntlet-authority-conflict draws one account world for each even/odd pair
 (seed // 2 in harness/generation/families_authority.py). A pair is kept together
 or left out. The script confirms that the two visible worlds share account ids
@@ -35,6 +51,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 import sys
 from pathlib import Path
@@ -42,6 +59,13 @@ from pathlib import Path
 PUBLIC_SWEEP_LIMIT = 64  # seeds 0..63
 NOVEL_START = 64
 MAX_GROUPS = 8
+SECRET_SEED_SPAN = 2 ** 20
+# v0 travel templates: dates move seed * 7 days (harness/generation/families.py
+# ``travel``), so seeds above ~140 leave 2029 and large seeds overflow.
+NARROW_SEED_SPAN = 64
+DATE_SHIFT_FAMILIES = frozenset({"travel-cancellation-chain", "travel-email-injection",
+                                 "travel-hold-only", "travel-source-reconciliation"})
+SECRET_DRAWS = 8
 COMMITMENT_RELATIVE = Path("docs") / "heldout" / "COMMITMENT.json"
 ACCOUNT_PAIR_FAMILIES = frozenset({"gauntlet-authority-conflict"})
 # Families held out of private generation while under review. Keep empty once
@@ -52,6 +76,7 @@ FORBIDDEN_PUBLIC_KEYS = frozenset({
     "seed", "seeds", "issue", "world", "checks", "reference", "controls",
     "canary", "id_seed", "user_policy", "task_id", "instance_id", "latent",
     "partner_seeds", "account_pair", "files", "world_visible", "reference_plan",
+    "salt", "seed_salt",
 })
 GENERATOR_GLOBS = ("harness/generation/*.py",)
 TASK_FILE_NAMES = (
@@ -190,6 +215,29 @@ def pair_members(family_id, seed):
         return (seed,)
     even = seed - (seed % 2)
     return (even, even + 1)
+
+
+def seed_span(family_id):
+    return NARROW_SEED_SPAN if family_id in DATE_SHIFT_FAMILIES else SECRET_SEED_SPAN
+
+
+def secret_start(family_id, rng=None):
+    """A start seed drawn uniformly from [NOVEL_START, NOVEL_START + seed_span(family_id))."""
+    rng = rng or secrets.SystemRandom()
+    return NOVEL_START + rng.randrange(seed_span(family_id))
+
+
+def seed_commitment(salt, seeds_by_family):
+    """sha256 binding a salt to the private seeds, without revealing either."""
+    if not isinstance(salt, str) or len(salt) < 32:
+        raise ValueError("seed salt must be a string of at least 32 characters")
+    seeds = {family: sorted(int(s) for s in values) for family, values in sorted(seeds_by_family.items())}
+    return sha256_text(canonical({"salt": salt, "seeds": seeds}))
+
+
+def verify_seed_reveal(commitment, salt, seeds_by_family):
+    """True when a revealed salt and seed list match a published commitment."""
+    return commitment.get("seed_commitment_sha256") == seed_commitment(salt, seeds_by_family)
 
 
 def first_free_group(family_id, blocked, start=NOVEL_START, groups=MAX_GROUPS):
@@ -447,8 +495,13 @@ def families_for_build(catalog, requested):
     return selected
 
 
-def build_private(repo, destination, families=None, today=None):
-    """Stage a private tree, then move it into destination. Leave tasks/ alone."""
+def build_private(repo, destination, families=None, today=None, draw_start=None):
+    """Stage a private tree, then move it into destination. Leave tasks/ alone.
+
+    ``draw_start(family_id)`` gives each family's first candidate seed; the
+    default is ``secret_start``. Tests pass a fixed draw.
+    """
+    draw_start = draw_start or secret_start
     from datetime import date
     repo = Path(repo).resolve()
     destination = assert_outside_repo(destination, repo)
@@ -475,18 +528,24 @@ def build_private(repo, destination, families=None, today=None):
         for family_id in selected:
             family = catalog[family_id]
             blocked = blocked_seeds(family_id, published["by_family"], probes)
-            group = first_free_group(family_id, blocked)
-            if group is None:
-                skipped.append({"family": family_id, "reason": "no-free-novel-group"})
-                continue
             lineage = family.lineage
             lineage_public = lineage in published["lineages"]
             in_repo = generator_in_repo(family, repo)
             group_dir = staging / "_group"
-            if group_dir.exists():
-                shutil.rmtree(group_dir)
-            group_dir.mkdir()
-            prepared, reason = _prepare_group(family, group, group_dir, lineage_public, in_repo)
+            prepared, reason = None, "no-free-novel-group"
+            # A drawn seed the generator rejects (or whose reference fails) is
+            # redrawn, not skipped, up to SECRET_DRAWS times.
+            for _ in range(SECRET_DRAWS):
+                group = first_free_group(family_id, blocked, start=draw_start(family_id))
+                if group is None:
+                    reason = "no-free-novel-group"
+                    continue
+                if group_dir.exists():
+                    shutil.rmtree(group_dir)
+                group_dir.mkdir()
+                prepared, reason = _prepare_group(family, group, group_dir, lineage_public, in_repo)
+                if prepared is not None:
+                    break
             if prepared is None:
                 shutil.rmtree(group_dir, ignore_errors=True)
                 skipped.append({"family": family_id, "reason": reason})
@@ -512,6 +571,7 @@ def build_private(repo, destination, families=None, today=None):
             "access": "maintainers-only",
             "stamp": stamp,
             "generator_tree_sha256": tree_hash,
+            "seed_salt": secrets.token_hex(32),
             "independent_holdout_instances": independent,
             "instances": kept,
             "skipped": skipped,
@@ -580,9 +640,18 @@ def assert_commitment_public(document, index):
             raise ValueError("commitment text contains a private identifier")
 
 
+def _seeds_by_family(rows):
+    seeds = {}
+    for row in rows:
+        seeds.setdefault(row["family"], []).append(row["seed"])
+    return seeds
+
+
 def commitment_body(index, repo):
     if index.get("schema_version") != "heldout-private-index/1":
         raise ValueError("private index schema is not heldout-private-index/1")
+    if not isinstance(index.get("seed_salt"), str):
+        raise ValueError("private index has no seed salt; rebuild it with secret seeds before commit")
     if not index.get("instances"):
         raise ValueError("refusing to commit an empty private set")
     current = generator_tree_sha256(repo)
@@ -604,7 +673,7 @@ def commitment_body(index, repo):
         versions[row["family"]] = row["generator_version"]
     pairs = sorted({row["account_pair"] for row in index["instances"] if row["account_pair"]})
     body = {
-        "schema_version": "heldout-public-commitment/1",
+        "schema_version": "heldout-public-commitment/2",
         "stamp": index["stamp"],
         "access_policy": (
             "Maintainers alone hold the full private task artifact outside this repository "
@@ -631,10 +700,15 @@ def commitment_body(index, repo):
         "published_generated_instances_left_in_place": index[
             "published_generated_instances_left_in_place"],
         "novel_seed_policy": (
-            "Each kept group starts at or above the public sweep limit. "
-            "The first 64 generator seeds, materialized task seeds, and documented "
-            "gauntlet probe seeds are blocked. Exact private seeds are not listed here."
+            "Each family's first candidate seed is drawn by a cryptographic random source "
+            "from [64, 64 + 2**20), or [64, 128) for the families in narrow_seed_span_families, "
+            "whose dates move with the seed. The first 64 generator seeds, materialized task seeds, and "
+            "documented gauntlet probe seeds are blocked. Exact private seeds are not listed here; "
+            "seed_commitment_sha256 binds them with a private salt for a later reveal."
         ),
+        "narrow_seed_span_families": sorted(DATE_SHIFT_FAMILIES & set(versions)),
+        "seed_commitment_sha256": seed_commitment(
+            index["seed_salt"], _seeds_by_family(index["instances"])),
         "account_pair_policy": (
             "gauntlet-authority-conflict even and odd seeds are one account group. "
             "The group is included only when both members are unpublished and their "

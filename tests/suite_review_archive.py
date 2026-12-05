@@ -28,7 +28,9 @@ for _name, _files in _DATA["tasks"].items():
 
 
 def suite_tasks(suite):
-    return [ARCHIVED.get(f"{suite}/{t.metadata['id']}", t) for t in _tasks.suite_tasks(suite)]
+    # Tasks round four left alone come from before the 2026-12-06 re-evaluation.
+    from tests import reeval_archive
+    return [ARCHIVED.get(f"{suite}/{t.metadata['id']}", t) for t in reeval_archive.suite_tasks(suite)]
 
 
 def family_version(family_id, suites):
