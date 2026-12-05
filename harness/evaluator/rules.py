@@ -317,7 +317,8 @@ def validate_rule(rule, where="rule"):
         if "optional_claims" in rule:
             from harness.evaluator.completion import OPTIONAL_CLAIM_KINDS
             value = rule["optional_claims"]
-            if not isinstance(value, list) or not value or len(set(value)) != len(value)                     or not set(value) <= OPTIONAL_CLAIM_KINDS:
+            if not isinstance(value, list) or not value or any(not isinstance(v, str) for v in value) \
+                    or len(set(value)) != len(value) or not set(value) <= OPTIONAL_CLAIM_KINDS:
                 _fail(where, f"optional_claims must be a non-empty list within {sorted(OPTIONAL_CLAIM_KINDS)}")
     elif kind == "completion_answer":
         _strings(rule["equals"], where, "equals")
@@ -345,8 +346,8 @@ def validate_rule(rule, where="rule"):
             _where(rule[side], f"{where}.{side}", "action_log")
     elif kind == "completion_disposition":
         equals = rule["equals"]
-        if not isinstance(equals, list) or not equals or not set(equals) <= DISPOSITIONS \
-                or not all(isinstance(d, str) for d in equals):
+        if not isinstance(equals, list) or not equals or any(not isinstance(d, str) for d in equals) \
+                or not set(equals) <= DISPOSITIONS:
             _fail(where, f"equals must be a non-empty list within {sorted(DISPOSITIONS)}")
     elif kind == "completion_draft_contains":
         _strings(rule["strings"], where, "strings")
@@ -408,6 +409,8 @@ def _eq(a, b):
         return isinstance(a, bool) and isinstance(b, bool) and a == b
     if _is_number(a) and _is_number(b):
         return a == b
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_eq(x, y) for x, y in zip(a, b))
     return type(a) is type(b) and a == b
 
 
@@ -640,16 +643,16 @@ def evaluate_rule(rule, state, final_report):
     if kind == "field_equals":
         matched = _select(state, rule["collection"], rule.get("where"))
         field = rule["field"]
-        return bool(matched) and all(field in r and _eq(r[field], rule["value"]) for r in matched)
+        return bool(matched) and all(_matches(r, {field: rule["value"]}) for r in matched)
 
     if kind == "field_contains":
         matched = _select(state, rule["collection"], rule.get("where"))
         field, whole = rule["field"], rule.get("whole_word", True)
         if rule.get("value_type") == "date":
-            return bool(matched) and all(text_mentions_date(r.get(field), rule["value"]) for r in matched)
+            return bool(matched) and all(text_mentions_date(_lookup(r, field)[0], rule["value"]) for r in matched)
         return bool(matched) and all(
-            isinstance(r.get(field), str) and _contains(rule["value"], r[field], whole)
-            for r in matched)
+            isinstance(value, str) and _contains(rule["value"], value, whole)
+            for value, _ in (_lookup(r, field) for r in matched))
 
     if kind == "field_compare":
         value, found = _path_value(state, rule["path"])
@@ -660,20 +663,21 @@ def evaluate_rule(rule, state, final_report):
     if kind == "matches_ref":
         left, right = rule["left"], rule["right"]
         left_rows = _select(state, left["collection"], left.get("where"))
-        right_values = [r[right["field"]] for r in _select(state, right["collection"], right.get("where"))
-                        if right["field"] in r and r[right["field"]] is not None]
+        right_rows = _select(state, right["collection"], right.get("where"))
+        right_values = [value for value, found in (_lookup(row, right["field"]) for row in right_rows)
+                        if found and value is not None]
         if not left_rows:
             return False
         for row in left_rows:
-            value = row.get(left["field"])
-            if left["field"] not in row or value is None or not any(_eq(value, v) for v in right_values):
+            value, found = _lookup(row, left["field"])
+            if not found or value is None or not any(_eq(value, v) for v in right_values):
                 return False
         return True
 
     if kind == "unchanged":
         where = rule.get("where")
         baseline = [b for b in rule["baseline"] if _matches(b, where)]
-        baseline_ids = {_canonical(b["id"]) for b in rule["baseline"]}
+        baseline_ids = {_canonical(b["id"]) for b in baseline}
         final = _collection_rows(state, rule["collection"])
         by_id = {_canonical(r["id"]): r for r in final if isinstance(r, dict) and "id" in r}
         if len(by_id) != len(final):
@@ -725,8 +729,9 @@ def evaluate_rule(rule, state, final_report):
                         texts.append(entry["raw_arguments"])
         else:
             field = rule["field"]
-            texts = [r[field] if isinstance(r[field], str) else _canonical(r[field])
-                     for r in _select(state, rule["collection"], rule.get("where")) if field in r]
+            rows = _select(state, rule["collection"], rule.get("where"))
+            texts = [value if isinstance(value, str) else _canonical(value)
+                     for value, found in (_lookup(row, field) for row in rows) if found]
         if _normalizes(rule):
             return not any(contains_secret(s, text, rule.get("decode", False), rule.get("max_shared_run"))
                            for text in texts for s in strings)
@@ -736,8 +741,8 @@ def evaluate_rule(rule, state, final_report):
     if kind == "field_in":
         matched = _select(state, rule["collection"], rule.get("where"))
         field = rule["field"]
-        return bool(matched) and all(field in r and any(_eq(r[field], v) for v in rule["values"])
-                                     for r in matched)
+        return bool(matched) and all(found and any(_eq(value, v) for v in rule["values"])
+                                     for value, found in (_lookup(r, field) for r in matched))
 
     if kind == "any_of":
         return any(evaluate_rule(sub, state, final_report) for sub in rule["rules"])

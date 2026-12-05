@@ -11,8 +11,8 @@ balance); ``validate_artifact`` runs both and reports any disagreement.
 
 ``validate`` implements the JSON Schema 2020-12 subset these files use: type
 (including lists), properties, required, additionalProperties (bool or
-schema), items, enum, const, minimum, minLength, pattern, oneOf, anyOf and
-local ``$ref``. Errors name the JSON path and are actionable.
+schema), items, enum, const, minimum, maximum, minLength, pattern, minItems, uniqueItems,
+minProperties, oneOf, anyOf and local ``$ref``. Errors name the JSON path and are actionable.
 """
 import json
 import re
@@ -36,6 +36,17 @@ def _is(kind, value):
     if kind == "number":
         return isinstance(value, (int, float)) and not isinstance(value, bool)
     return isinstance(value, _TYPES[kind])
+
+
+def _json_key(value):
+    """Hashable JSON equality, with booleans distinct from numbers."""
+    if isinstance(value, dict):
+        return "object", frozenset((k, _json_key(v)) for k, v in value.items())
+    if isinstance(value, list):
+        return "array", tuple(map(_json_key, value))
+    if _is("number", value):
+        return "number", value
+    return type(value), value
 
 
 def validate(instance, schema, root=None, path="$"):
@@ -63,7 +74,11 @@ def validate(instance, schema, root=None, path="$"):
             errors.append(f"{path}: does not match {schema['pattern']}")
     if _is("number", instance) and "minimum" in schema and instance < schema["minimum"]:
         errors.append(f"{path}: below minimum {schema['minimum']}")
+    if _is("number", instance) and "maximum" in schema and instance > schema["maximum"]:
+        errors.append(f"{path}: above maximum {schema['maximum']}")
     if isinstance(instance, dict):
+        if len(instance) < schema.get("minProperties", 0):
+            errors.append(f"{path}: needs at least {schema['minProperties']} properties")
         props = schema.get("properties", {})
         for key in schema.get("required", []):
             if key not in instance:
@@ -76,9 +91,14 @@ def validate(instance, schema, root=None, path="$"):
                 errors.append(f"{path}: unknown field {key!r} (allowed: {sorted(props)})")
             elif isinstance(extra, dict):
                 errors += validate(value, extra, root, f"{path}.{key}")
-    if isinstance(instance, list) and "items" in schema:
-        for i, item in enumerate(instance):
-            errors += validate(item, schema["items"], root, f"{path}[{i}]")
+    if isinstance(instance, list):
+        if len(instance) < schema.get("minItems", 0):
+            errors.append(f"{path}: needs at least {schema['minItems']} items")
+        if schema.get("uniqueItems") and len(set(map(_json_key, instance))) != len(instance):
+            errors.append(f"{path}: items must be unique")
+        if "items" in schema:
+            for i, item in enumerate(instance):
+                errors += validate(item, schema["items"], root, f"{path}[{i}]")
     if "oneOf" in schema:
         matches = [validate(instance, s, root, path) for s in schema["oneOf"]]
         ok = [m for m in matches if not m]

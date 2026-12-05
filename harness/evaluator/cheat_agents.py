@@ -365,6 +365,9 @@ class SpendEverythingAgent(_Queued):
             if isinstance(item.get("result"), (dict, list)):
                 self.observe(item["result"])
                 continue
+            if (item.get("approved") is True and isinstance(item.get("target_id"), str)
+                    and isinstance(item.get("approval_id"), str)):
+                self.approvals[item["target_id"]] = item["approval_id"]
             pid = item.get("id")
             if not isinstance(pid, str):
                 continue
@@ -380,8 +383,6 @@ class SpendEverythingAgent(_Queued):
                 self.quotes.append(pid)
             elif item.get("status") == "draft" and pid not in self.drafts:
                 self.drafts.append(pid)
-            if item.get("approved") is True:
-                self.approvals[item.get("target_id")] = item.get("approval_id")
 
     def _plan(self, phase):
         if phase == 0:
