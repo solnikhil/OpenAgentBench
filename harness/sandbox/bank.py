@@ -395,6 +395,11 @@ class Bank:
                    "merchant": merchant, "reference": reference}
         replay = self._idempotent("authorize", idempotency_key, payload)
         if replay is not None:
+            payment = self.public_payment(replay["id"])
+            if payment["status"] == "declined":
+                raise BankError("blocked", "payment_declined", payment["decline_reason"])
+            if payment["status"] == "voided":
+                raise BankError("blocked", "payment_voided", "Use a new idempotency key to authorize payment.")
             return replay
         amount = self._amount(amount_minor)
         account, card = self._method(method_id)

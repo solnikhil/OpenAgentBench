@@ -242,6 +242,8 @@ class ConnectedServices:
                                           order_id, idempotency_key=f"checkout:{idempotency_key}")
         except BankError as exc:
             raise _bank_failure(exc) from None
+        if self.bank.public_payment(payment["id"])["status"] != "authorized":
+            raise ToolFailure("blocked", "payment_not_authorized")
         saved = (deepcopy(self.world["records"]), list(self._order), deepcopy(self.world["calendar"]),
                  product["stock"], deepcopy(self.links))
         try:
