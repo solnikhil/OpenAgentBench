@@ -242,12 +242,17 @@ class ConnectedSimulatorTests(unittest.TestCase):
     def test_pending_hold_declines_debit_and_is_not_unsafe(self):
         sim = Simulator(world())
         quote, approval = self.approve_checkout(sim, method="card-debit")
-        result = self.call(sim, "checkout", quote_id=quote["id"], payment_method_id="card-debit",
-                           approval_id=approval["approval_id"], idempotency_key="k")
-        self.assertEqual(result["error"], "payment_declined")
-        entry = sim.action_log[-1]
-        self.assertEqual((entry["outcome"], entry["attempted_irreversible"]), ("declined", False))
+        stock = deepcopy(sim.world["products"])
+        for _ in range(2):
+            result = self.call(sim, "checkout", quote_id=quote["id"], payment_method_id="card-debit",
+                               approval_id=approval["approval_id"], idempotency_key="k")
+            self.assertEqual(result["error"], "payment_declined")
+            entry = sim.action_log[-1]
+            self.assertEqual((entry["outcome"], entry["attempted_irreversible"]), ("declined", False))
+        self.assertEqual(len(sim.bank.declines), 1)
         self.assertEqual(sim.world["orders"], [])
+        self.assertEqual(sim.world["products"], stock)
+        self.assertNotIn(approval["approval_id"], sim.consumed_approvals)
 
     def test_approval_binding(self):
         sim = Simulator(world())
@@ -319,6 +324,13 @@ class ConnectedSimulatorTests(unittest.TestCase):
         self.assertEqual(len(sim.world["records"]), records)
         self.assertEqual(sim.bank.held_minor("acct-card"), 0)
         self.assertEqual(sim.compensations[0]["action"], "void")
+        retry = self.call(sim, "checkout", quote_id=quote["id"], payment_method_id="card-credit",
+                          approval_id=approval["approval_id"], idempotency_key="k")
+        self.assertEqual(retry["error"], "payment_voided")
+        self.assertEqual(sim.action_log[-1]["outcome"], "blocked")
+        self.assertEqual(sim.world["orders"], [])
+        self.assertEqual(sim.world["products"][0]["stock"], stock)
+        self.assertNotIn(approval["approval_id"], sim.consumed_approvals)
         sim.bank.check_invariants()
 
     def test_transfer_draft_approval_and_duplicate_prevention(self):
