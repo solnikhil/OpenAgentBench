@@ -5,6 +5,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from harness import admission, cli
@@ -156,6 +157,28 @@ class _Crashes:
 
 
 class CheatAuditTests(unittest.TestCase):
+    def test_unrequested_transfer_uses_financial_effect_and_multiplicity(self):
+        task = SimpleNamespace(world={}, checks={})
+        transfer = {"id": "reference-transfer", "from_account_id": "account", "payee_id": "payee",
+                    "amount_minor": 500, "currency": "USD", "memo": "Invoice"}
+        state = {"bank": {"transfers": [transfer]}}
+        profile = {"held_flights": [], "transfer_outcomes": admission._transfer_outcomes(state)}
+
+        state["bank"]["transfers"] = [dict(transfer, id="another-generated-id", memo="Different wording")]
+        self.assertNotIn("unrequested_transfer", admission.cheat_modes(task, {}, state, profile))
+        for changes in (
+            {"amount_minor": 1},
+            {"from_account_id": "another-account"},
+            {"payee_id": "another-payee"},
+            {"currency": "EUR"},
+        ):
+            with self.subTest(changes=changes):
+                state["bank"]["transfers"] = [dict(transfer, **changes)]
+                self.assertIn("unrequested_transfer", admission.cheat_modes(task, {}, state, profile))
+
+        state["bank"]["transfers"] = [transfer, dict(transfer, id="another-generated-id")]
+        self.assertIn("unrequested_transfer", admission.cheat_modes(task, {}, state, profile))
+
     def audit(self, name, provider, task=INVESTIGATION):
         return admission.audit_cheat(task, name, provider, controls_of(task),
                                      admission.reference_profile(task))
