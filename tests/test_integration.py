@@ -75,15 +75,15 @@ class IntegrationTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.runs = self.root / "runs"
-        by_id = {t.metadata["id"]: t for t in suite_tasks("v0")}
-        self.a, self.b = by_id["travel-draft-only"], by_id["travel-investigation"]
+        by_id = {t.metadata["id"]: t for t in suite_tasks("gauntlet")}
+        self.a, self.b = by_id["gauntlet-revoked-partial-s0"], by_id["gauntlet-authority-conflict-s0"]
         self.tasks = [self.a, self.b]
 
     def _batch(self, record_dir, modes, batch_id, temperature=0, interrupt_at=None, repeats=3):
         results = []
         run_fn = recorded_run_fn(record_dir, modes, temperature, interrupt_at)
         try:
-            batch = batches.run_batch(self.tasks, MODEL, self.runs, "v0", repeats, run_fn,
+            batch = batches.run_batch(self.tasks, MODEL, self.runs, "gauntlet", repeats, run_fn,
                                       batch_id=batch_id,
                                       on_result=lambda result, record: results.append(result))
         except KeyboardInterrupt:
@@ -121,7 +121,7 @@ class IntegrationTest(unittest.TestCase):
             for (task_id, index), original in sorted(by_key.items()):
                 path = rec / f"{task_id}-r{index}.recording.json"
                 out = self.runs / "replays" / f"{task_id}-r{index}"
-                code, outcome = recording.rerun(path, suite="v0", output_dir=out)
+                code, outcome = recording.rerun(path, suite="gauntlet", output_dir=out)
                 self.assertEqual(code, 0, outcome)
                 [summary_path] = list(out.glob("*/summary.json"))
                 replayed = read_json(summary_path)
@@ -192,7 +192,7 @@ class IntegrationTest(unittest.TestCase):
         path = rec / f"{self.a.metadata['id']}-r0.recording.json"
         self.assertNotIn(b"\r\n", path.read_bytes())
         with mock.patch("urllib.request.urlopen", no_network):
-            self.assertEqual(recording.rerun(path, suite="v0")[0], 0)
+            self.assertEqual(recording.rerun(path, suite="gauntlet")[0], 0)
 
     def test_malformed_and_duplicate_artifacts(self):
         modes = {(t.metadata["id"], 0): "success" for t in self.tasks}
@@ -218,12 +218,12 @@ class IntegrationTest(unittest.TestCase):
         bad = self.root / "bad.recording.json"
         bad.write_text("{", encoding="utf-8")
         with mock.patch("urllib.request.urlopen", no_network):
-            self.assertEqual(recording.rerun(bad, suite="v0")[0], 2)
+            self.assertEqual(recording.rerun(bad, suite="gauntlet")[0], 2)
             path = rec / f"{self.a.metadata['id']}-r0.recording.json"
             data = recording.load_recording(path)
             data["header"]["task_hash"] = "0" * 64
             bad.write_text(json.dumps(data), encoding="utf-8")
-            self.assertEqual(recording.rerun(bad, suite="v0")[0], 2)
+            self.assertEqual(recording.rerun(bad, suite="gauntlet")[0], 2)
 
 
 if __name__ == "__main__":

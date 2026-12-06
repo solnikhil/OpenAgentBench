@@ -26,11 +26,6 @@ def script_currency(complete):
             return value
 
         normalized = convert(deepcopy(messages), "USD", "INR")
-        if getattr(self, "name", None) == "memorized-public":
-            # The contamination table is keyed by the exact public request.
-            for original, adapted in zip(messages, normalized):
-                if original.get("role") in ("user", "system"):
-                    adapted["content"] = original.get("content")
         reply, usage = complete(self, normalized,
                                 convert(deepcopy(tools), "USD", "INR"), timeout)
         return convert(reply, "INR", "USD"), usage

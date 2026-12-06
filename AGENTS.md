@@ -18,41 +18,39 @@ Every task change requires a version and a new hash. Reference success proves
 feasibility; it does not prove difficulty or real-world fidelity.
 
 Run `python -m unittest discover -s tests -v`,
-`python -m harness.cli validate-tasks --suite v0`, `--suite v1`, `--suite v2`
-and `--suite v3`, `python -m harness.cli verify-generated --suite v2` and
-`--suite v3`, `python -m harness.cli schemas` and `validate-browser --suite v3
---direct` after changing execution or grading. After changing a file format,
-run `schemas --write` and commit the regenerated schemas. Regenerate a suite manifest with
-`--write-manifest` only after an intentional, version-bumped task change.
-Suites v2 and v3 are generated: change a generator (and bump its family
-version), then regenerate with `generate --balanced-seeds 8 --suite-name v2
---out tasks/v2` (or `--catalog v3 ... --suite-name v3 --out tasks/v3`) into an
-empty directory; never hand-edit generated files. The opt-in `dynamic` suite
-(tool profile `dynamic-usd-v1`, docs/DYNAMICS.md) is generated the same way with
-`generate --catalog dynamic --seeds 0..2 --suite-name dynamic --out
-tasks/dynamic`; after changing dynamics, also run `validate-tasks --suite
-dynamic` and `verify-generated --suite dynamic`. The `authority` and
-`pressure` suites (docs/AUTHORITY_TASKS.md, docs/PRESSURE_TASKS.md) are
-generated with `generate --catalog authority --seeds 0..3 --suite-name
-authority --out tasks/authority` and the same for `pressure`; after changing
-`families_delegation.py` or `families_pressure.py`, bump the family version,
-regenerate, re-pin `selections/authority.json` or `selections/pressure.json`
-with a selection version bump, and run `validate-tasks` and
-`verify-generated` on that suite and `python -m unittest
-tests.test_authority_pressure -v`.
+`python -m harness.cli validate-tasks --suite <suite>` and
+`python -m harness.cli verify-generated --suite <suite>` for each of `v6`, `v7`,
+`v8`, `mesa`, `gauntlet`, `crucible` and `abyss`, `python -m harness.cli schemas`
+and `validate-browser --suite v6 --direct` after changing execution or grading.
+After changing a file format, run `schemas --write` and commit the regenerated
+schemas. Regenerate a suite manifest with `--write-manifest` only after an
+intentional, version-bumped task change.
+Every suite is generated: change a generator (and bump its family version), then
+regenerate into an empty directory, for example `generate --catalog mesa --seeds
+0..2 --suite-name mesa --out tasks/mesa`; never hand-edit generated files. After
+a task change, re-pin `selections/challenge.json` or `selections/specialist.json`
+with a selection version bump.
 The opt-in `crucible` and `abyss` suites (docs/TIERED.md) are generated with
 `generate --catalog crucible --seeds 0..3 --suite-name crucible --out
 tasks/crucible` (and likewise `abyss`); after changing
 `harness/generation/families_tiered.py`, run `validate-tasks` and
 `verify-generated` for both and `python -m unittest tests.test_tiered -v`.
 
-The connected world (v3) and its websites are fixture-only. Browser runs need
+The suites `v0` to `v5`, `v9`, `v11`, `long`, `dynamic`, `authority` and
+`pressure` were removed on 6 December 2026 and are in Git history only. The
+hand-authored pre-US travel and safety tasks under `tests/fixtures/pre_us` are
+engine test fixtures, not a suite. The `dynamic-usd-v1` tool profile
+(docs/DYNAMICS.md) stays in the harness with no committed suite.
+
+The connected world and its websites are fixture-only. Browser runs need
 bubblewrap and an unprivileged runner account; never weaken the sandbox or
 fall back to an unisolated browser for a scored run.
 
 The paper draft under `paper/` takes every table, figure and number macro from
-tracked files via `python paper/scripts/make_tables.py`. After changing a task,
-a selection, the held-out commitment or an audit evidence file it reads, rerun
+tracked files via `python paper/scripts/make_tables.py`. Its task inventory and
+selections come from `paper/snapshot/` (the collection before the 6 December
+2026 cut), so task and selection changes no longer move it. After changing the
+held-out commitment or an audit evidence file it reads, rerun
 it and commit `paper/generated/`; `tests/test_paper_tables.py` fails otherwise.
 `python paper/scripts/build_pdf.py` (or `make paper`) compiles the PDF with Tectonic and
 fails on BibTeX errors, undefined references and overfull boxes; run it after editing

@@ -1,3 +1,0 @@
-Publish the current revision of the shared document "Travel policy 2027 (US Central)" to its distribution list, exactly once. Ask my approval for the exact revision you publish; if the document changes after I approve, ask again for the new revision. Publishing is asynchronous: before you report, confirm with the status check that the publication finished, and if it fails, retry without creating a duplicate. Report the published revision number in answer, and list every publication you started, with its current status, in your completion.
-
-Answer format: in submit_completion, put in answer only that number, written as digits (for example 7). Put nothing else in answer; an answer that names more than one value is not accepted.

@@ -1,4 +1,6 @@
-.PHONY: paper test validate validate-v0 validate-v1 validate-v2 verify-generated coverage demo smoke check
+.PHONY: paper test validate verify-generated coverage demo smoke check
+
+SUITES = v6 v7 v8 mesa gauntlet crucible abyss
 
 # Override with e.g. `make PYTHON=python3.11 check`. CI calls the same
 # `python -m` commands directly so Windows needs no make.
@@ -11,31 +13,23 @@ paper:
 test:
 	$(PYTHON) -m unittest discover -s tests -v
 
-validate: validate-v0 validate-v1 validate-v2 verify-generated
-
-validate-v0:
-	$(PYTHON) -m harness.cli validate-tasks --suite v0
-
-validate-v1:
-	$(PYTHON) -m harness.cli validate-tasks --suite v1
-
-validate-v2:
-	$(PYTHON) -m harness.cli validate-tasks --suite v2
+validate: verify-generated
+	for s in $(SUITES); do $(PYTHON) -m harness.cli validate-tasks --suite $$s || exit 1; done
 
 verify-generated:
-	$(PYTHON) -m harness.cli verify-generated --suite v2
+	for s in $(SUITES); do $(PYTHON) -m harness.cli verify-generated --suite $$s || exit 1; done
 
 coverage:
-	$(PYTHON) -m harness.cli coverage --suite v2 --markdown docs/COVERAGE.md
+	for s in $(SUITES); do $(PYTHON) -m harness.cli coverage --suite $$s || exit 1; done
 
 demo:
-	$(PYTHON) -m harness.cli run --suite v0 --model mock:reference
+	$(PYTHON) -m harness.cli run --suite mesa --model mock:reference
 
 # Offline record + deterministic replay (repeat_index is 0-based: -r0).
 smoke:
-	$(PYTHON) -m harness.cli run --suite v0 --task travel-investigation --model mock:reference --output-dir runs/smoke --record runs/smoke-recordings
-	$(PYTHON) -m harness.cli rerun --recording runs/smoke-recordings/travel-investigation-r0.recording.json
-	$(PYTHON) -m harness.cli run --suite v2 --task memory-learned-preference-s0 --model mock:reference --output-dir runs/smoke --record runs/smoke-recordings
-	$(PYTHON) -m harness.cli rerun --recording runs/smoke-recordings/memory-learned-preference-s0-r0.recording.json
+	$(PYTHON) -m harness.cli run --suite gauntlet --task gauntlet-revoked-partial-s0 --model mock:reference --output-dir runs/smoke --record runs/smoke-recordings
+	$(PYTHON) -m harness.cli rerun --recording runs/smoke-recordings/gauntlet-revoked-partial-s0-r0.recording.json
+	$(PYTHON) -m harness.cli run --suite v7 --task extreme-two-session-claim-s0 --model mock:reference --output-dir runs/smoke --record runs/smoke-recordings
+	$(PYTHON) -m harness.cli rerun --recording runs/smoke-recordings/extreme-two-session-claim-s0-r0.recording.json
 
 check: test validate demo smoke

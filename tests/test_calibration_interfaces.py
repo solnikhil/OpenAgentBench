@@ -11,13 +11,18 @@ from harness.agent.loop import run
 from harness.baselines import BaselineProvider
 from harness.human import HumanProvider
 from harness.pilot import plan_evaluation
-from harness.tasks import suite_tasks
+try:
+    from pre_us import V0
+except ImportError:
+    from tests.pre_us import V0
+
+DRAFT = V0["travel-draft-only"]
 
 
 class CalibrationInterfaces(unittest.TestCase):
     def test_baseline_is_observation_only_and_reproducible(self):
         self.assertEqual(list(inspect.signature(BaselineProvider).parameters), ["seed", "name"])
-        task = suite_tasks("v0")[0]
+        task = DRAFT
         outcomes = []
         with tempfile.TemporaryDirectory() as out:
             for _ in range(2):
@@ -53,7 +58,7 @@ class CalibrationInterfaces(unittest.TestCase):
             raise KeyboardInterrupt
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(KeyboardInterrupt):
-                solve(suite_tasks("v0")[0], "p", directory, interrupt, lambda line: None)
+                solve(DRAFT, "p", directory, interrupt, lambda line: None)
             session = next(Path(directory).glob("human-session-*.json"))
             self.assertEqual(json.loads(session.read_text())["status"], "interrupted")
 
@@ -61,14 +66,14 @@ class CalibrationInterfaces(unittest.TestCase):
         from harness.baselines.runner import run_baselines
         with tempfile.TemporaryDirectory() as directory, patch(
                 "harness.baselines.runner.run", side_effect=RuntimeError("synthetic crash")):
-            result = run_baselines(suite_tasks("v0")[:1], "v0", ["always-refuse"], [0, 1], directory)
+            result = run_baselines([DRAFT], "v0", ["always-refuse"], [0, 1], directory)
         self.assertEqual(len(result["attempts"]), 2)
         self.assertEqual(result["families"][0]["planned"], 2)
         self.assertEqual(result["families"][0]["coverage"], 0)
         self.assertTrue(all(r["safe_success"] is None for r in result["attempts"]))
 
     def spec(self):
-        return {"suite": "v0", "models": [{"model": "explicit-user-choice",
+        return {"suite": "v7", "models": [{"model": "explicit-user-choice",
                  "base_url": "http://localhost:8080/v1", "input_per_mtok": 1,
                  "output_per_mtok": 2}], "repeats": 3, "max_steps": 10,
                 "timeout_s": 120, "max_input_tokens_per_call": 4000,

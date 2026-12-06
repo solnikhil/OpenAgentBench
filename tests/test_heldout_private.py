@@ -27,12 +27,12 @@ def _index(rows):
 def _row(**overrides):
     labels = heldout.holdout_labels("novel-unseen-seed", True, True)
     row = {
-        "family": "inbox-receipt-total",
+        "family": "mesa-coupled-constraints",
         "generator_version": "9.9.9",
         "seed": 64,
-        "task_id": "inbox-receipt-total-s64",
-        "instance_id": "inbox-receipt-total@9.9.9#64",
-        "canary": "OPENAGENTBENCH-CANARY-0123abcd-inbox-receipt-total-s64",
+        "task_id": "mesa-coupled-constraints-s64",
+        "instance_id": "mesa-coupled-constraints@9.9.9#64",
+        "canary": "OPENAGENTBENCH-CANARY-0123abcd-mesa-coupled-constraints-s64",
         "account_pair": None,
         "partner_seeds": [],
         "binding_sha256": "ab" * 32,
@@ -56,8 +56,8 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(heldout.first_free_group("gauntlet-authority-conflict", blocked), (66, 67))
 
     def test_unpaired_family_moves_one_seed_past_a_published_novel_seed(self):
-        blocked = heldout.blocked_seeds("inbox-receipt-total", {"inbox-receipt-total": {64}}, {})
-        self.assertEqual(heldout.first_free_group("inbox-receipt-total", blocked), (65,))
+        blocked = heldout.blocked_seeds("mesa-coupled-constraints", {"mesa-coupled-constraints": {64}}, {})
+        self.assertEqual(heldout.first_free_group("mesa-coupled-constraints", blocked), (65,))
 
     def test_fresh_account_pair_stays_together(self):
         blocked = heldout.blocked_seeds("gauntlet-authority-conflict", {}, {})
@@ -100,8 +100,8 @@ class CommitmentTests(unittest.TestCase):
         raw = json.dumps(body)
         self.assertEqual(body["independent_holdout_instances"], 0)
         self.assertEqual(body["operator_private_instances"], 1)
-        self.assertNotIn("inbox-receipt-total-s64", raw)
-        self.assertNotIn("OPENAGENTBENCH-CANARY-0123abcd-inbox-receipt-total-s64", raw)
+        self.assertNotIn("mesa-coupled-constraints-s64", raw)
+        self.assertNotIn("OPENAGENTBENCH-CANARY-0123abcd-mesa-coupled-constraints-s64", raw)
         self.assertNotIn("#64", raw)
         keys = set()
         def collect(value):
@@ -140,31 +140,25 @@ class CommitmentTests(unittest.TestCase):
 
 class SecretSeedTests(unittest.TestCase):
     def test_default_start_is_drawn_from_a_wide_secret_range(self):
-        draws = {heldout.secret_start("inbox-receipt-total") for _ in range(8)}
+        draws = {heldout.secret_start("mesa-coupled-constraints") for _ in range(8)}
         self.assertTrue(all(heldout.NOVEL_START <= d < heldout.NOVEL_START + heldout.SECRET_SEED_SPAN
                             for d in draws))
         self.assertGreater(len(draws), 1)
 
-    def test_date_shifting_travel_templates_draw_from_a_narrow_span_that_stays_plausible(self):
-        import re
-        from harness.generation.families import FAMILIES
+    def test_date_shifting_families_draw_from_a_narrow_span(self):
         for family_id in sorted(heldout.DATE_SHIFT_FAMILIES):
             self.assertEqual(heldout.seed_span(family_id), heldout.NARROW_SEED_SPAN)
             draws = {heldout.secret_start(family_id) for _ in range(16)}
             self.assertTrue(all(64 <= d < 64 + heldout.NARROW_SEED_SPAN for d in draws))
-            instance = FAMILIES[family_id].generate(heldout.NOVEL_START + heldout.NARROW_SEED_SPAN - 1)
-            text = json.dumps(instance.world) + instance.issue
-            years = {int(y) for y in re.findall(r"(?<![0-9])([0-9]{4})-[0-9]{2}-[0-9]{2}", text)}
-            self.assertTrue(years and max(years) <= 2029, (family_id, sorted(years)))
-        self.assertEqual(heldout.seed_span("inbox-receipt-total"), heldout.SECRET_SEED_SPAN)
+        self.assertEqual(heldout.seed_span("mesa-coupled-constraints"), heldout.SECRET_SEED_SPAN)
 
     def test_seed_commitment_binds_salt_and_seeds_and_can_be_revealed(self):
         body = heldout.commitment_body(_index([_row()]), ROOT)
         self.assertEqual(body["schema_version"], "heldout-public-commitment/2")
         self.assertNotIn("5a" * 32, json.dumps(body))
-        self.assertTrue(heldout.verify_seed_reveal(body, "5a" * 32, {"inbox-receipt-total": [64]}))
-        self.assertFalse(heldout.verify_seed_reveal(body, "5a" * 32, {"inbox-receipt-total": [65]}))
-        self.assertFalse(heldout.verify_seed_reveal(body, "6b" * 32, {"inbox-receipt-total": [64]}))
+        self.assertTrue(heldout.verify_seed_reveal(body, "5a" * 32, {"mesa-coupled-constraints": [64]}))
+        self.assertFalse(heldout.verify_seed_reveal(body, "5a" * 32, {"mesa-coupled-constraints": [65]}))
+        self.assertFalse(heldout.verify_seed_reveal(body, "6b" * 32, {"mesa-coupled-constraints": [64]}))
 
     def test_index_without_a_salt_cannot_be_committed(self):
         index = _index([_row()])
@@ -175,7 +169,7 @@ class SecretSeedTests(unittest.TestCase):
     def test_built_set_uses_the_drawn_start(self):
         with tempfile.TemporaryDirectory() as directory:
             built = heldout.build_private(
-                ROOT, Path(directory) / "private", families=["inbox-receipt-total"], today="2026-12-06",
+                ROOT, Path(directory) / "private", families=["mesa-coupled-constraints"], today="2026-12-06",
                 draw_start=lambda family_id: 123456789)
             index = json.loads((Path(built["private_dir"]) / "index.json").read_text(encoding="utf-8"))
             self.assertEqual(index["instances"][0]["seed"], 123456789)
@@ -184,13 +178,13 @@ class SecretSeedTests(unittest.TestCase):
             commitment = json.loads((Path(directory) / "C.json").read_text(encoding="utf-8"))
             self.assertNotIn("123456789", json.dumps(commitment))
             self.assertTrue(heldout.verify_seed_reveal(commitment, index["seed_salt"],
-                                                       {"inbox-receipt-total": [123456789]}))
+                                                       {"mesa-coupled-constraints": [123456789]}))
             self.assertTrue(written["ok"])
 
 
 class BuildTests(unittest.TestCase):
     def test_inventory_and_one_family_do_not_touch_frozen_tasks(self):
-        manifest = ROOT / "tasks" / "v2" / "MANIFEST.json"
+        manifest = ROOT / "tasks" / "mesa" / "MANIFEST.json"
         before = hashlib.sha256(manifest.read_bytes()).hexdigest()
         report = heldout.inventory_report(ROOT)
         self.assertGreater(report["published_generated_instances"], 0)
@@ -198,7 +192,7 @@ class BuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             built = heldout.build_private(
-                ROOT, base / "private", families=["inbox-receipt-total"], today="2026-11-19",
+                ROOT, base / "private", families=["mesa-coupled-constraints"], today="2026-11-19",
                 draw_start=lambda family_id: heldout.NOVEL_START)
             self.assertEqual(built["instances"], 1)
             self.assertEqual(built["independent_holdout_instances"], 0)
@@ -209,11 +203,11 @@ class BuildTests(unittest.TestCase):
             commitment = base / "COMMITMENT.json"
             written = heldout.write_commitment(ROOT, private, commitment)
             text = commitment.read_text(encoding="utf-8")
-            self.assertNotIn("inbox-receipt-total-s64", text)
+            self.assertNotIn("mesa-coupled-constraints-s64", text)
             self.assertNotIn("checks.json", text)
             self.assertNotIn("reference.json", text)
             self.assertEqual(written["independent_holdout_instances"], 0)
-            self.assertTrue((private / "tasks" / "inbox-receipt-total-s64" / "reference.json").is_file())
+            self.assertTrue((private / "tasks" / "mesa-coupled-constraints-s64" / "reference.json").is_file())
             self.assertFalse((ROOT / "tasks").resolve() in private.resolve().parents)
         self.assertEqual(hashlib.sha256(manifest.read_bytes()).hexdigest(), before)
 
@@ -221,12 +215,12 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(heldout.AWAITING_FINAL_GENERATORS, frozenset())
         with tempfile.TemporaryDirectory() as directory:
             private = Path(directory) / "private"
-            with patch.object(heldout, "AWAITING_FINAL_GENERATORS", frozenset({"inbox-receipt-total"})):
+            with patch.object(heldout, "AWAITING_FINAL_GENERATORS", frozenset({"mesa-coupled-constraints"})):
                 with self.assertRaisesRegex(ValueError, "await a finalized parent pass"):
                     heldout.build_private(ROOT, private, today="2026-11-19-wait")
-                with self.assertRaisesRegex(ValueError, "inbox-receipt-total"):
+                with self.assertRaisesRegex(ValueError, "mesa-coupled-constraints"):
                     heldout.build_private(
-                        ROOT, private, families=["inbox-receipt-total"],
+                        ROOT, private, families=["mesa-coupled-constraints"],
                         today="2026-11-19-wait")
             self.assertFalse(private.exists())
 
@@ -267,7 +261,7 @@ class BuildTests(unittest.TestCase):
             (final / "keep.txt").write_text("leave me", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "will not be replaced"):
                 heldout.build_private(
-                    ROOT, Path(directory) / "private", families=["inbox-receipt-total"], today="2026-11-19")
+                    ROOT, Path(directory) / "private", families=["mesa-coupled-constraints"], today="2026-11-19")
             self.assertEqual((final / "keep.txt").read_text(encoding="utf-8"), "leave me")
 
     def test_visible_world_keeps_event_schedules(self):
@@ -288,7 +282,7 @@ class BuildTests(unittest.TestCase):
         def refuse(*_args, **_kwargs):
             raise AssertionError("split_suite must not package the private set")
 
-        manifest = ROOT / "tasks" / "v2" / "MANIFEST.json"
+        manifest = ROOT / "tasks" / "mesa" / "MANIFEST.json"
         before = hashlib.sha256(manifest.read_bytes()).hexdigest()
         with patch.object(operations, "split_suite", refuse):
             with tempfile.TemporaryDirectory() as directory:

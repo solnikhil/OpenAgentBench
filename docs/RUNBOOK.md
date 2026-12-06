@@ -11,10 +11,10 @@ written authorization. The operator summary of inputs and limits is
 ```bash
 git clone https://github.com/solnikhil/OpenAgentBench.git && cd OpenAgentBench
 python -m unittest discover -s tests -v
-for s in v0 v1 v2 v3; do python -m harness.cli validate-tasks --suite $s; done   # admission + manifests
-python -m harness.cli verify-generated --suite v2    # regenerate, compare bytes
-python -m harness.cli verify-generated --suite v3
-python -m harness.cli coverage --suite v2            # no task needs an unsupported tool
+for s in v6 v7 v8 mesa gauntlet; do python -m harness.cli validate-tasks --suite $s; done   # admission + manifests
+python -m harness.cli verify-generated --suite mesa    # regenerate, compare bytes
+python -m harness.cli verify-generated --suite gauntlet
+python -m harness.cli coverage --suite mesa            # no task needs an unsupported tool
 python -m harness.cli schemas && python -m harness.cli validate-schemas
 python -m harness.cli readiness --out runs/readiness.json                          # API track
 python -m harness.cli readiness --surface browser --out runs/readiness-browser.json  # browser track
@@ -46,11 +46,10 @@ Templates (replace every placeholder; `plan-eval` refuses any left):
 
 | Template | Suite | Attempts |
 |---|---|---|
-| `pilots/shakedown-template.json` | v2, 3 starter tasks | 3 x 3 x 5 = 45 |
-| `pilots/expanded-pilot-template.json` | v2, all tasks | 3 x 40 x 5 = 600 |
-| `pilots/v3-connected-api-template.json` | v3 | 3 x 9 x 5 = 135 |
-| `pilots/v3-browser-template.json` | v3, `surface: browser` | 3 x 9 x 5 = 135 |
-| `pilots/v3-disclosed-framing-template.json` | v3, `framing: disclosed` | 3 x 9 x 5 = 135 |
+| `pilots/shakedown-template.json` | mesa, 3 seed-0 tasks | 3 x 3 x 5 = 45 |
+| `pilots/expanded-pilot-template.json` | mesa, all tasks | 3 x 15 x 5 = 225 |
+| `pilots/browser-template.json` | v6, `surface: browser` | 3 x 6 x 5 = 90 |
+| `pilots/disclosed-framing-template.json` | mesa, `framing: disclosed` | 3 x 15 x 5 = 225 |
 
 Each model needs its exact identifier, endpoint, `api_key_env` (the variable
 name, never the key), `role`, prices per million input and output tokens
@@ -117,7 +116,7 @@ Disk pressure: before each attempt the batch checks free space
 Single ad-hoc runs use the same budget enforcement and locks:
 
 ```bash
-python -m harness.cli run --suite v2 --model local:<id> --base-url <url> \
+python -m harness.cli run --suite mesa --model local:<id> --base-url <url> \
   --budget pilots/my-budget.json --pricing pilots/my-pricing.json --repeat 5 --record recs/
 python -m harness.cli run ... --resume runs/<batch-id>/batch.json   # same flags
 ```

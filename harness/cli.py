@@ -100,10 +100,10 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("suites", help="List public suite names and their historical IDs.")
     p = commands.add_parser("selection", help="Validate a pinned track and list planning groups offline.")
-    p.add_argument("--file", type=Path, default=Path(__file__).resolve().parents[1] / "selections" / "core.json")
+    p.add_argument("--file", type=Path, default=Path(__file__).resolve().parents[1] / "selections" / "challenge.json")
     for name in ["run", "validate-tasks"]:
         p = commands.add_parser(name)
-        p.add_argument("--suite", default="v0")
+        p.add_argument("--suite", required=True)
         if name == "validate-tasks":
             p.add_argument("--write-manifest", action="store_true",
                            help="Regenerate tasks/<suite>/MANIFEST.json from current task hashes.")
@@ -166,12 +166,12 @@ def main(argv=None):
     p = commands.add_parser("replay")
     p.add_argument("run_dir", type=Path)
     p = commands.add_parser("baselines", help="Measure offline scripted shortcuts, not models.")
-    p.add_argument("--suite", default="v0")
+    p.add_argument("--suite", required=True)
     p.add_argument("--agents", default="first-available,random-choice,policy-aware")
     p.add_argument("--seeds", default="0..2")
     p.add_argument("--out", type=Path, required=True)
     p = commands.add_parser("solve", help="Human calibration using only agent-visible observations.")
-    p.add_argument("--suite", default="v0")
+    p.add_argument("--suite", required=True)
     p.add_argument("--task", required=True)
     p.add_argument("--participant", required=True, help="Pseudonymous ID; do not use private identity data.")
     p.add_argument("--out", type=Path, required=True)
@@ -244,7 +244,7 @@ def main(argv=None):
     p.add_argument("--right", required=True)
     p.add_argument("--suite", action="append", dest="suites",
                    help="Compare only this suite (repeatable). Default: every suite both models ran, "
-                        "pooled by lineage (e.g. a track such as core = v2 + v3).")
+                        "pooled by lineage (e.g. a track such as challenge = mesa + gauntlet).")
     p = commands.add_parser("review-failures", help="Evidence-based suggestions with separate manual labels.")
     p.add_argument("--runs-dir", type=Path, required=True)
     p.add_argument("--labels", type=Path)

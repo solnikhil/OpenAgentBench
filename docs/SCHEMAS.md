@@ -71,6 +71,6 @@ versions.
 
 `selections/*.json` use the published `selection` schema version 1. They pin
 suite manifests and task hashes, identify a versioned track, and declare
-repeat counts. `python -m harness.cli selection --file selections/core.json`
+repeat counts. `python -m harness.cli selection --file selections/challenge.json`
 checks cross-file consistency offline. See [TRACKS.md](TRACKS.md) for digest
 semantics and planning groups. `validate-schemas` includes these files.

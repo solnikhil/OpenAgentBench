@@ -105,7 +105,7 @@ The adjudicator returns `manual-labels.json`, `pass-sample-review.json`,
 and a merged `solver-feedback.json`. Pass those to `--labels`,
 `--pass-reviews`, and `--feedback` in the score command above.
 
-The page labels the six tasks `seat-01` through `seat-06`, so the copy a
+The page labels the five tasks `seat-01` through `seat-05`, so the copy a
 participant keeps does not carry pilot `task_id`s. Map those opaque ids
 back on the operator machine:
 

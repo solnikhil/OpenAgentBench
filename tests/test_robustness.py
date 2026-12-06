@@ -18,7 +18,10 @@ from harness.agent.loop import run
 from harness.agent.protocol import (MAX_ARGUMENT_CHARS, MAX_ARGUMENT_DEPTH, ToolCallError,
                                     parse_arguments)
 from harness.agent.providers import LocalProvider, ProviderError, parse_chat_completion
-from harness.tasks import suite_tasks
+try:
+    from pre_us import V0
+except ImportError:
+    from tests.pre_us import V0
 
 
 def _call(name, arguments, call_id="c-1"):
@@ -102,7 +105,7 @@ class ParseArgumentsTests(unittest.TestCase):
 
 class LoopRobustnessTests(unittest.TestCase):
     def setUp(self):
-        self.task = {t.metadata["id"]: t for t in suite_tasks("v0")}["travel-draft-only"]
+        self.task = V0["travel-draft-only"]
         self.tmp = tempfile.TemporaryDirectory()
         self.out = Path(self.tmp.name)
 
@@ -205,7 +208,7 @@ class LoopRobustnessTests(unittest.TestCase):
 
 class ProviderValidationTests(unittest.TestCase):
     def setUp(self):
-        self.task = {t.metadata["id"]: t for t in suite_tasks("v0")}["travel-draft-only"]
+        self.task = V0["travel-draft-only"]
         self.tmp = tempfile.TemporaryDirectory()
         self.out = Path(self.tmp.name)
 

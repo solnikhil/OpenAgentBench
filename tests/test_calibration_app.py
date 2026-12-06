@@ -50,7 +50,7 @@ class CalibrationAppIntegrityTests(unittest.TestCase):
         self.assertTrue(result["ok"], result)
         self.assertTrue(result["match"], result)
         self.assertEqual(result["errors"], [])
-        self.assertEqual(result["slots"], 6)
+        self.assertEqual(result["slots"], 5)
 
     def test_build_is_deterministic_and_self_contained(self):
         payload = BUILDER.build_payload(ROOT, PILOT_PATH)
@@ -193,14 +193,14 @@ class CalibrationAppScorerIntegrationTests(unittest.TestCase):
 
         # Opaque export is already directly accepted by validate_feedback.
         cleaned_opaque = SCORER.validate_feedback(export_a)
-        self.assertEqual(len(cleaned_opaque), 6)
+        self.assertEqual(len(cleaned_opaque), 5)
         self.assertEqual(cleaned_opaque[0]["task_id"], "seat-01")
 
         # Resolving replaces opaque seat-XX task_ids with real pilot task_ids.
         resolved = BUILDER.resolve_export(export_a, pilot)
         cleaned_resolved = SCORER.validate_feedback(resolved)
         mapping = BUILDER.slot_task_ids(pilot)
-        self.assertEqual([row["task_id"] for row in cleaned_resolved], [mapping[f"seat-{i:02d}"] for i in range(1, 7)])
+        self.assertEqual([row["task_id"] for row in cleaned_resolved], [mapping[f"seat-{i:02d}"] for i in range(1, 6)])
         # Sessions keep their opaque slot_id for auditability.
         self.assertEqual(resolved["sessions"][0]["slot_id"], "seat-01")
 
@@ -226,7 +226,7 @@ class CalibrationAppScorerIntegrationTests(unittest.TestCase):
         resolved = BUILDER.resolve_export(export, pilot)
         self.assertEqual(resolved["sessions"][1]["disposition"], "partial")
         self.assertFalse(resolved["sessions"][1]["abandoned"])
-        self.assertEqual(len(SCORER.validate_feedback(resolved)), 6)
+        self.assertEqual(len(SCORER.validate_feedback(resolved)), 5)
 
         seat = SCORER.active_seats(pilot)[0]
         summary = {"run_id": "ai-partial-seat", "participant": "ai-test", "model": "test-model",
@@ -250,7 +250,7 @@ class CalibrationAppScorerIntegrationTests(unittest.TestCase):
             "schema_version": "1",
             "responses": export_a["responses"] + export_b["responses"],
         }
-        self.assertEqual(len(SCORER.validate_feedback(merged_feedback)), 12)
+        self.assertEqual(len(SCORER.validate_feedback(merged_feedback)), 10)
 
         # Build matching synthetic summaries for the first family's seats (disagreement on seat-01).
         active = SCORER.active_seats(pilot)
@@ -361,7 +361,7 @@ class CalibrationAppScorerIntegrationTests(unittest.TestCase):
                 cwd=ROOT, capture_output=True, text=True, check=False,
             )
             self.assertEqual(resolve_proc.returncode, 0, resolve_proc.stderr)
-            self.assertEqual(len(SCORER.validate_feedback(json.loads(resolved_a_path.read_text(encoding="utf-8")))), 6)
+            self.assertEqual(len(SCORER.validate_feedback(json.loads(resolved_a_path.read_text(encoding="utf-8")))), 5)
 
             # CLI smoke test: score_human_calibration.py takes the exported files directly.
             score_proc = subprocess.run(
@@ -379,7 +379,7 @@ class CalibrationAppScorerIntegrationTests(unittest.TestCase):
             )
             self.assertEqual(score_proc.returncode, 0, score_proc.stderr)
             report = json.loads(report_json.read_text(encoding="utf-8"))
-            self.assertEqual(report["feedback"]["responses"], 12)
+            self.assertEqual(report["feedback"]["responses"], 10)
             self.assertEqual(report["coverage"]["completed_non_abandoned"], 2)
             self.assertEqual(len(report["adjudication"]["disagreement_pairs"]), 1)
             self.assertTrue(report["adjudication"]["disagreement_pairs"][0]["adjudicated"])

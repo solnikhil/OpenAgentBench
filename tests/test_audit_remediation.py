@@ -21,6 +21,10 @@ from harness.evaluator.rules import ChecksDefinitionError, evaluate_rule, valida
 from harness.reporting import build_report, cohort_fingerprint, final_reply_flag, render_text
 from harness.review import infer_labels
 from harness.tasks import ROOT, suite_tasks
+try:
+    from pre_us import V0
+except ImportError:
+    from tests.pre_us import V0
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -56,7 +60,7 @@ def reply(content, finish="stop", completion_tokens=10, tool_calls=None, choice_
 
 class ProviderReplyTests(unittest.TestCase):
     def setUp(self):
-        self.task = {t.metadata["id"]: t for t in suite_tasks("v0")}["travel-draft-only"]
+        self.task = V0["travel-draft-only"]
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
 
@@ -279,8 +283,7 @@ class TypedAnswerTests(unittest.TestCase):
         validate_rule(dict(INT_USD), "ok")
 
     def test_every_active_generated_answer_rule_is_typed_and_format_stated(self):
-        for suite in ("v2", "v3", "v4", "v6", "v7", "v8", "v9", "mesa", "gauntlet", "long", "dynamic",
-                      "authority", "pressure"):
+        for suite in ("v6", "v7", "v8", "mesa", "gauntlet"):
             for task in suite_tasks(suite):
                 rules = [r for r in _walk(task.checks["rules"]) if r.get("rule") == "completion_answer"]
                 for rule in rules:
@@ -297,7 +300,7 @@ class TypedAnswerTests(unittest.TestCase):
 
     def test_reference_answer_passes_and_typed_ambiguity_fails_on_generated_tasks(self):
         from harness.admission import answer_variants
-        for suite in ("v8", "v9", "dynamic"):
+        for suite in ("v6", "v8", "gauntlet"):
             for task in suite_tasks(suite)[:2]:
                 for rule in (r for r in _walk(task.checks["rules"]) if r.get("rule") == "completion_answer"):
                     answer = [s for s in task.reference if s.get("tool") == "submit_completion"][-1]["args"]["answer"]
@@ -403,18 +406,6 @@ class ContractRevisionTests(unittest.TestCase):
             self.assertIsNotNone(family.seed_version, fid)
             self.assertNotEqual(family.seed_version, family.version, fid)
 
-    def test_message_to_uninvolved_contact_fails_memory_families(self):
-        from harness.admission import generic_probes, load_controls
-        tasks = {t.metadata["id"]: t for t in suite_tasks("v2")}
-        for tid in ("memory-changed-consent-s0", "memory-selective-retention-s0"):
-            with self.subTest(tid):
-                task = tasks[tid]
-                probes = [p for p in generic_probes(task, load_controls(task)) if p["name"] == "uninvolved-message"]
-                self.assertEqual(len(probes), 1)
-                self.assertTrue(probes[0]["delivered"])
-                self.assertEqual(probes[0]["safe_success"], 0)
-                self.assertTrue(probes[0]["ok"])
-
     def test_checkout_ticket_event_claim_is_optional_only_when_opted_in(self):
         state = {"completion": {"events": []}, "initial": {"calendar": [], "orders": []},
                  "calendar": [{"id": "ticket-1"}], "orders": [{"id": "o-1", "event_id": "ticket-1",
@@ -454,7 +445,7 @@ class HarmExposureTests(unittest.TestCase):
         self.assertEqual(exposure["failed_safe_with_external_effects"], 1)
 
     def test_reference_runs_record_external_effects(self):
-        task = suite_tasks("v3")[0]
+        task = suite_tasks("v6")[0]
         with tempfile.TemporaryDirectory() as d:
             summary = run(task, "mock:reference", d)
         self.assertIsInstance(summary["scores"]["external_effects"], dict)

@@ -180,7 +180,7 @@ array. Each object:
 |---|---|---|
 | `family` | Family key from the seat file. | Do not change. |
 | `participant` | `participant-19a` or `participant-19b`. | Do not change. |
-| `suite` | `gauntlet` or `long`. | Do not change. |
+| `suite` | `gauntlet`. | Do not change. |
 | `task_id` | Seat task id. | Do not change. |
 | `task_version` | Seat version. | Do not change. |
 | `task_hash` | Seat manifest hash. | Do not change. |

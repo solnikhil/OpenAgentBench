@@ -8,8 +8,7 @@ from harness.selections import ROOT, resolve
 
 class Selections(unittest.TestCase):
     def test_committed_tracks_and_profile_groups(self):
-        for name, count in {"core": 49, "challenge": 12, "experimental": 15,
-                            "specialist": 15, "endurance": 2, "legacy": 10}.items():
+        for name, count in {"challenge": 12, "specialist": 4}.items():
             with self.subTest(name=name):
                 result = resolve(ROOT / "selections" / f"{name}.json")
                 self.assertEqual(result["task_count"], count)
@@ -22,7 +21,7 @@ class Selections(unittest.TestCase):
                     self.assertIn("gauntlet-procurement-reopt-s1", ids)
 
     def test_reject_invalid_pins_and_structure(self):
-        original = json.loads((ROOT / "selections" / "endurance.json").read_text())
+        original = json.loads((ROOT / "selections" / "specialist.json").read_text())
         def changed(edit):
             data = json.loads(json.dumps(original))
             edit(data)
@@ -30,7 +29,7 @@ class Selections(unittest.TestCase):
         bad = [
             changed(lambda d: d.update(repeats=True)),
             changed(lambda d: d.update(suites=[])),
-            changed(lambda d: d["suites"][0].update(suite="../long")),
+            changed(lambda d: d["suites"][0].update(suite="../v6")),
             changed(lambda d: d["suites"][0].update(manifest_sha256="0" * 64)),
             changed(lambda d: d["suites"][0]["tasks"][0].update(sha256="0" * 64)),
             changed(lambda d: d["suites"][0]["tasks"].append(d["suites"][0]["tasks"][0])),

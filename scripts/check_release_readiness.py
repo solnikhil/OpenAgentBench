@@ -3,8 +3,7 @@
 Runs the non-model, offline checks from docs/RELEASE.md and docs/PAPER_RELEASE_PLAN.md:
 1. Published JSON schemas up-to-date and all artifacts schema-valid.
 2. All frozen suites pass validate-tasks (admission + manifest hash check).
-3. All generated suites pass verify-generated (byte-for-byte reproduction);
-   hand-authored suites (v0, v1) are explicitly marked not applicable.
+3. All generated suites pass verify-generated (byte-for-byte reproduction).
 4. All selections under selections/*.json resolve without drift.
 5. Tracked text files and pilots/ pass secret and personal-path scans.
 6. Held-out commitment hash sync status against harness/generation/*.py
@@ -23,7 +22,6 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HAND_AUTHORED_SUITES = frozenset({"v0", "v1"})
 
 SECRET_PATTERNS = (
     ("aws_access_key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
@@ -230,14 +228,10 @@ def check_suites(repo, include_admit=True):
         if not suite_ok:
             admit_ok = False
 
-        if suite in HAND_AUTHORED_SUITES:
-            gen_results[suite] = {"ok": True, "status": "not_applicable_hand_authored"}
-        else:
-            result = verify_generated(repo / "tasks" / suite)
-            s_gen_ok = bool(result.get("ok"))
-            gen_results[suite] = result
-            if not s_gen_ok:
-                gen_ok = False
+        result = verify_generated(repo / "tasks" / suite)
+        gen_results[suite] = result
+        if not result.get("ok"):
+            gen_ok = False
     return {
         "admit": {"ok": admit_ok, "suites": admit_results},
         "verify_generated": {"ok": gen_ok, "suites": gen_results},

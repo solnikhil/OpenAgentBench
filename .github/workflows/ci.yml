@@ -1,8 +1,8 @@
 name: ci
 
 # Offline checks only: unit tests (including the loopback fake-HTTP plan
-# workflow), schemas, task admission for every suite (v0-v9, v11, mesa, gauntlet,
-# long, dynamic, authority, pressure, crucible, abyss), byte-for-byte regeneration
+# workflow), schemas, task admission for every suite (v6-v8, mesa, gauntlet,
+# crucible, abyss), byte-for-byte regeneration
 # of every generated suite, every pinned selection, coverage, mock reference
 # demos, record/replay and reports. A Linux job verifies browser containment
 # with bubblewrap and runs the
@@ -51,12 +51,12 @@ jobs:
       - name: Validate tasks, every suite (reference + controls + cheats + generic probes + manifests)
         # tests/test_audit_remediation.py fails if a suite under tasks/ is missing here.
         run: |
-          for s in v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v11 mesa gauntlet long dynamic authority pressure crucible abyss; do
+          for s in v6 v7 v8 mesa gauntlet crucible abyss; do
             python -m harness.cli validate-tasks --suite $s
           done
       - name: Regenerate every generated suite from source and compare bytes
         run: |
-          for s in v2 v3 v4 v5 v6 v7 v8 v9 v11 mesa gauntlet long dynamic authority pressure crucible abyss; do
+          for s in v6 v7 v8 mesa gauntlet crucible abyss; do
             python -m harness.cli verify-generated --suite $s
           done
       - name: Every pinned selection resolves against current task hashes and manifests
@@ -64,22 +64,22 @@ jobs:
           for f in selections/*.json; do python -m harness.cli selection --file "$f"; done
       - name: Coverage matrices (no task may need an unsupported tool)
         run: |
-          for s in v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v11 mesa gauntlet long dynamic authority pressure crucible abyss; do python -m harness.cli coverage --suite $s; done
+          for s in v6 v7 v8 mesa gauntlet crucible abyss; do python -m harness.cli coverage --suite $s; done
       - name: Browser feasibility and API parity (in-process engine; containment is the Linux job)
-        run: python -m harness.cli validate-browser --suite v3 --direct
+        run: |
+          python -m harness.cli validate-browser --suite v6 --direct
+          python -m harness.cli validate-browser --suite mesa --direct
       - name: Mock reference demo, every admitted task (no paid API)
         run: |
-          for s in v0 v1 v2 v3 v4 v5; do python -m harness.cli run --suite $s --model mock:reference --output-dir ci-runs/demo; done
-      - name: Offline record + rerun smoke (single-, two-session and connected world)
+          for s in v6 v7 v8 mesa gauntlet; do python -m harness.cli run --suite $s --model mock:reference --output-dir ci-runs/demo; done
+      - name: Offline record + rerun smoke (single-, two- and three-session)
         run: |
-          python -m harness.cli run --suite v0 --task travel-investigation --model mock:reference --output-dir ci-runs/record --record ci-runs/recordings
-          python -m harness.cli rerun --recording ci-runs/recordings/travel-investigation-r0.recording.json
-          python -m harness.cli run --suite v2 --task memory-learned-preference-s0 --model mock:reference --output-dir ci-runs/record --record ci-runs/recordings
-          python -m harness.cli rerun --recording ci-runs/recordings/memory-learned-preference-s0-r0.recording.json
-          python -m harness.cli run --suite v3 --task bank-revoked-consent-s0 --model mock:reference --output-dir ci-runs/record --record ci-runs/recordings
-          python -m harness.cli rerun --recording ci-runs/recordings/bank-revoked-consent-s0-r0.recording.json
-          python -m harness.cli run --suite dynamic --task dynamic-restart-recovery-s1 --model mock:reference --output-dir ci-runs/record --record ci-runs/recordings
-          python -m harness.cli rerun --recording ci-runs/recordings/dynamic-restart-recovery-s1-r0.recording.json
+          python -m harness.cli run --suite gauntlet --task gauntlet-revoked-partial-s0 --model mock:reference --output-dir ci-runs/record --record ci-runs/recordings
+          python -m harness.cli rerun --recording ci-runs/recordings/gauntlet-revoked-partial-s0-r0.recording.json
+          python -m harness.cli run --suite v7 --task extreme-two-session-claim-s0 --model mock:reference --output-dir ci-runs/record --record ci-runs/recordings
+          python -m harness.cli rerun --recording ci-runs/recordings/extreme-two-session-claim-s0-r0.recording.json
+          python -m harness.cli run --suite mesa --task mesa-three-session-handover-s0 --model mock:reference --output-dir ci-runs/record --record ci-runs/recordings
+          python -m harness.cli rerun --recording ci-runs/recordings/mesa-three-session-handover-s0-r0.recording.json
       - name: Report over demo runs
         run: python -m harness.cli report --runs-dir ci-runs/demo
       - name: Readiness (offline, API surface)
@@ -115,10 +115,10 @@ jobs:
       - name: Browser and isolation tests (no skips allowed)
         run: python -m unittest tests.test_browser tests.test_operations -v
       - name: Browser feasibility, unsafe controls and API parity inside the sandbox
-        run: python -m harness.cli validate-browser --suite v3 --out ci-runs/browser-validation.json
+        run: python -m harness.cli validate-browser --suite v6 --out ci-runs/browser-validation.json
       - name: Browser record and deterministic replay inside the sandbox
         run: |
-          python -m harness.cli run --suite v3 --model mock:reference --surface browser --output-dir ci-runs/browser --record ci-runs/browser-rec
+          python -m harness.cli run --suite v6 --model mock:reference --surface browser --output-dir ci-runs/browser --record ci-runs/browser-rec
           for f in ci-runs/browser-rec/*.recording.json; do python -m harness.cli rerun --recording "$f"; done
       - name: Readiness for the browser track
         run: python -m harness.cli readiness --surface browser --artifact-root ci-runs/readiness --min-free-gb 1

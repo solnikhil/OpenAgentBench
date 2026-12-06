@@ -16,13 +16,13 @@ class ReleaseReadinessTests(unittest.TestCase):
     def test_inventory_and_selections_pass_on_repo(self):
         inv = checker.check_inventory(ROOT)
         self.assertTrue(inv["ok"], inv)
-        self.assertEqual(inv["suites"], 19)
-        self.assertEqual(inv["tasks"], 211)
-        self.assertEqual(inv["generated"], 201)
-        self.assertEqual(inv["hand_authored"], 10)
+        self.assertEqual(inv["suites"], 7)
+        self.assertEqual(inv["tasks"], 58)
+        self.assertEqual(inv["generated"], 58)
+        self.assertEqual(inv["hand_authored"], 0)
         sel = checker.check_selections(ROOT)
         self.assertTrue(sel["ok"], sel)
-        self.assertEqual(len(sel["selections"]), 8)
+        self.assertEqual(len(sel["selections"]), 2)
 
     def test_scan_passes_on_repo(self):
         scan = checker.scan_tracked_files(ROOT)

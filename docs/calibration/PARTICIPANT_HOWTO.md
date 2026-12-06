@@ -143,7 +143,7 @@ the file. Leave that task as it stands.
 ## Reviewer
 
 Your seat is `reviewer-19`. You read the two solvers after both have
-finished. You do not solve the six tasks.
+finished. You do not solve the five tasks.
 
 1. Open the page and pick `reviewer-19`, or use the link that already
    selects that seat.

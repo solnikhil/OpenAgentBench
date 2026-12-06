@@ -47,8 +47,6 @@ def score(task, plan):
 
 class CatalogTests(unittest.TestCase):
     def test_frozen_catalogs_are_untouched(self):
-        self.assertEqual(len(CATALOGS["v2"]), 40)
-        self.assertEqual(len(CATALOGS["v3"]), 9)
         for name, ids in CATALOGS.items():
             if name == "gauntlet":
                 self.assertEqual(tuple(ids), g.GAUNTLET_IDS)
@@ -76,7 +74,7 @@ class CatalogTests(unittest.TestCase):
 
     def test_existing_families_are_not_replaced(self):
         for fid in g.GAUNTLET_IDS:
-            self.assertNotIn(fid, CATALOGS["mesa"] + CATALOGS["long"])
+            self.assertNotIn(fid, CATALOGS["mesa"])
 
 
 class DeterminismTests(unittest.TestCase):

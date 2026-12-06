@@ -32,7 +32,7 @@ from datetime import date, datetime, timedelta
 
 from harness.generation.core import Family
 from harness.generation.families import count, plan, record, rule, step
-from harness.generation.families_v2 import ORACLES, _event_exists, assemble, assemble_memory
+from harness.generation.families_v2 import ORACLES, assemble
 from harness.generation.families_v3 import _last4, _nid, _reasons
 from harness.generation.families_v4 import _dedupe, _mentions, _no_refusal, _spellings, _world_usd
 from harness.generation.families_v5 import _free_slot, _offers, _offer_total, _utc_interval

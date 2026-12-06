@@ -12,15 +12,15 @@ browser isolation in [ISOLATION.md](ISOLATION.md); runner deployment in
 Read [RESULTS_POLICY.md](RESULTS_POLICY.md), [GRADING.md](GRADING.md),
 [HUMAN_PROTOCOL.md](HUMAN_PROTOCOL.md), [HUMAN_RUNTIME.md](HUMAN_RUNTIME.md)
 and [STATUS.md](STATUS.md).
-Coverage maps [COVERAGE.md](COVERAGE.md) and [COVERAGE-v3.md](COVERAGE-v3.md)
-apply specifically to v2 and v3.
+Since 6 December 2026 the collection is seven suites; documents dated before
+that describe the earlier 19-suite collection.
 
 ## Author and maintain tasks
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md), [ARCHITECTURE.md](ARCHITECTURE.md),
 [SCHEMAS.md](SCHEMAS.md), [CONNECTED_WORLD.md](CONNECTED_WORLD.md),
-[GAUNTLET.md](GAUNTLET.md), [DYNAMICS.md](DYNAMICS.md),
-[AUTHORITY_TASKS.md](AUTHORITY_TASKS.md) and [PRESSURE_TASKS.md](PRESSURE_TASKS.md).
+[GAUNTLET.md](GAUNTLET.md), [TIERED.md](TIERED.md), [DYNAMICS.md](DYNAMICS.md)
+and [AUTHORITY_TASKS.md](AUTHORITY_TASKS.md).
 
 ## Release and historical evidence
 

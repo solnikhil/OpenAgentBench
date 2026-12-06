@@ -16,8 +16,13 @@ from harness.human_runtime.seats import SeatError, load_pilot, seat_slots, slot_
 from harness.human_runtime.server import FEEDBACK_FILE, PAGE, TOKEN_HEADER, Runtime, RuntimeServer
 from harness.leakage import _hidden_strings, _keys
 from harness.tasks import suite_tasks
+try:
+    from pre_us import V0
+except ImportError:
+    from tests.pre_us import V0
 
 ROOT = Path(__file__).resolve().parents[1]
+INVESTIGATION = V0["travel-investigation"]
 PILOT_PATH = ROOT / "pilots" / "human-calibration-20261119.json"
 EMPTY_COMPLETION = {"bookings": [], "holds": [], "messages": [], "deleted_records": []}
 RATINGS = {"clarity_rating": 4, "perceived_difficulty": 2, "interface_friction": 1, "suspected_ambiguity": False,
@@ -105,8 +110,9 @@ class RuntimeCase(unittest.TestCase):
         self.servers.append(server)
         return Browser(server)
 
-    def serve_task(self, task_id="travel-investigation", suite="v0", **options):
-        return self.serve(task_slot(task_id, suite), participant="participant-t1", **options)
+    def serve_task(self, **options):
+        return self.serve([{"slot": "task-01", "label": "Task 1", "task": INVESTIGATION, "seat": None}],
+                          participant="participant-t1", **options)
 
     def finish(self, browser, slot="task-01", disposition="completed"):
         status, state = browser.act(slot, kind="tool", tool="submit_completion", args=dict(EMPTY_COMPLETION),
@@ -153,7 +159,7 @@ class ServerApi(RuntimeCase):
 
     def test_solver_sees_exactly_the_model_inputs(self):
         browser = self.serve_task()
-        task = task_slot("travel-investigation", "v0")[0]["task"]
+        task = INVESTIGATION
         _, state = browser.start("task-01")
         session = state["session"]
         self.assertEqual(session["messages"], [{"role": "system",
@@ -279,7 +285,7 @@ class ServerApi(RuntimeCase):
         self.assertEqual(again.call("/api/state")[1]["tasks"][0]["status"], "not_started")
 
     def test_second_conversation_shows_only_the_new_request(self):
-        task = next((t for suite in ("v2", "v1", "long", "gauntlet") for t in suite_tasks(suite)
+        task = next((t for suite in ("v7", "mesa", "gauntlet") for t in suite_tasks(suite)
                      if t.sessions and not t.definition_error
                      and not any(s.get("interrupt") for s in t.sessions["sessions"])), None)
         if task is None:
@@ -322,12 +328,12 @@ class Seats(unittest.TestCase):
         with self.assertRaises(SeatError):
             seat_slots(self.pilot, "participant-19a", only="seat-77")
         stale = json.loads(json.dumps(self.pilot))
-        stale["assignments"]["procurement-launch"][0]["task_hash"] = "0" * 64
+        stale["assignments"]["gauntlet-revoked-partial"][0]["task_hash"] = "0" * 64
         with self.assertRaisesRegex(SeatError, "does not match the seat file"):
             seat_slots(stale, "participant-19a")
         with self.assertRaises(SeatError):
             task_slot("no-such-task")
-        self.assertEqual(task_slot("travel-investigation")[0]["task"].metadata["suite"], "v0")
+        self.assertEqual(task_slot("gauntlet-revoked-partial-s0")[0]["task"].metadata["suite"], "gauntlet")
 
     def test_cli_lists_seats_and_rejects_bad_targets(self):
         import contextlib
@@ -337,8 +343,8 @@ class Seats(unittest.TestCase):
         with contextlib.redirect_stdout(stream):
             self.assertEqual(main(["--seat", "participant-19a", "--list"]), 0)
         rows = [json.loads(line) for line in stream.getvalue().splitlines()]
-        self.assertEqual([row["slot"] for row in rows], [f"seat-{n:02d}" for n in range(1, 7)])
-        for argv in (["--seat", "nobody", "--list"], ["--task", "travel-investigation", "--list"],
+        self.assertEqual([row["slot"] for row in rows], [f"seat-{n:02d}" for n in range(1, 6)])
+        for argv in (["--seat", "nobody", "--list"], ["--task", "gauntlet-revoked-partial-s0", "--list"],
                      ["--task", "no-such-task", "--participant", "p", "--list"]):
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 main(argv)
@@ -371,7 +377,7 @@ class ModelParity(RuntimeCase):
     def test_passing_session_matches_the_model_grade_and_feeds_the_scorer(self):
         browser = self.serve(self.slots)
         passed = {}
-        for slot in ("seat-04", "seat-01"):
+        for slot in ("seat-03", "seat-01"):
             item = self.by_slot[slot]
             task = item["task"]
             self.assertEqual(browser.start(slot)[0], 200)
@@ -410,11 +416,11 @@ class ModelParity(RuntimeCase):
 
     def test_live_world_events_reach_the_solver(self):
         browser = self.serve(self.slots)
-        task = self.by_slot["seat-04"]["task"]
-        browser.start("seat-04")
+        task = self.by_slot["seat-03"]["task"]
+        browser.start("seat-03")
         notices = []
         for step in task.reference[:-1]:
-            _, state = browser.act("seat-04", kind="tool", tool=step["tool"], args=step["args"])
+            _, state = browser.act("seat-03", kind="tool", tool=step["tool"], args=step["args"])
             result = json.loads(state["session"]["messages"][-1]["content"])
             if isinstance(result, dict) and result.get("notifications"):
                 notices.append(step["tool"])

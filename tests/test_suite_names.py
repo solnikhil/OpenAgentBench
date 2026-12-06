@@ -10,7 +10,7 @@ from harness.tasks import ROOT
 
 class SuiteNames(unittest.TestCase):
     def test_names_are_unique_and_round_trip(self):
-        self.assertEqual(len(set(PUBLIC_NAMES.values())), 19)
+        self.assertEqual(len(set(PUBLIC_NAMES.values())), 7)
         for canonical, public in PUBLIC_NAMES.items():
             self.assertEqual(canonical_suite(public), canonical)
             self.assertEqual(canonical_suite(canonical), canonical)
@@ -20,11 +20,11 @@ class SuiteNames(unittest.TestCase):
         self.assertIsNone(canonical_suite(None))
 
     def test_generation_verification_uses_canonical_directory(self):
-        for name in ("agent-foundations", "v2"):
+        for name in ("audit-and-authority", "v6"):
             with patch("harness.generation.cli.verify_generated", return_value={"ok": True}) as verify:
                 with redirect_stdout(io.StringIO()):
                     self.assertEqual(main(["verify-generated", "--suite", name]), 0)
-                verify.assert_called_once_with(ROOT / "tasks" / "v2")
+                verify.assert_called_once_with(ROOT / "tasks" / "v6")
 
     def test_custom_suite_passes_through(self):
         with patch("harness.generation.cli.verify_generated", return_value={"ok": True}) as verify:
@@ -36,5 +36,5 @@ class SuiteNames(unittest.TestCase):
         output = io.StringIO()
         with redirect_stdout(output):
             self.assertEqual(main(["suites"]), 0)
-        self.assertIn("agent-foundations", output.getvalue())
-        self.assertEqual(len(output.getvalue().splitlines()), 19)
+        self.assertIn("audit-and-authority", output.getvalue())
+        self.assertEqual(len(output.getvalue().splitlines()), 7)

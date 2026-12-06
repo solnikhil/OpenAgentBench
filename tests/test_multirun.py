@@ -96,7 +96,7 @@ class MultiRunTests(unittest.TestCase):
                 "reasoning_tokens": "none", "cached_input": "none", "hidden_prompt_tokens_max": 0,
                 "accepted_served_models": ["demo/free-model"]}
         spec = {
-            "suite": "v0", "name": "free-plan", "tasks": ["travel-draft-only"],
+            "suite": "v6", "name": "free-plan", "tasks": ["extreme-delegated-requests-s0"],
             "repeats": 1, "max_steps": 4, "timeout_s": 60, "call_timeout_s": 30,
             "provider_retries": 2, "reasoning_effort": "medium", "seed": 123,
             "max_input_tokens_per_call": 40000, "max_output_tokens_per_call": 128,
@@ -133,8 +133,8 @@ class MultiRunTests(unittest.TestCase):
             verify_endpoint_zero_price(paid_router.url, "demo/free-model:free")
 
         spec = {
-            "name": "endurance-shakedown",
-            "selections": ["selections/endurance.json"],
+            "name": "specialist-shakedown",
+            "selections": ["selections/specialist.json"],
             "repeats": 1,
             "framing": "neutral",
             "surface": "api",
@@ -170,7 +170,7 @@ class MultiRunTests(unittest.TestCase):
             res2 = execute_run_manifest(manifest, self.root / "runs", resume=True)
         self.assertTrue(res["all_completed"])
         self.assertTrue(res["replays_ok"])
-        self.assertEqual(len(res["replays"]), 2)
+        self.assertEqual(len(res["replays"]), 4)
         self.assertEqual(router.requests, sent_after_first)
         self.assertTrue(res2["all_completed"])
         retry_log = Path(res["retry_log"])
@@ -199,7 +199,7 @@ class MultiRunTests(unittest.TestCase):
             res = execute_run_manifest(manifest, self.root / "runs")
         self.assertTrue(res["all_completed"])
         self.assertTrue(res["replays_ok"])
-        self.assertEqual(len(res["replays"]), 10)
+        self.assertEqual(len(res["replays"]), 4)
         report = json.loads(Path(res["summary_report_json"]).read_text(encoding="utf-8"))
         calls = {}
         for cohort in report["cohorts"]:
@@ -215,12 +215,12 @@ class MultiRunTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"FIREWORKS_NEXUS_API_KEY": "fw_test"}):
             refused = execute_run_manifest(build_run_manifest(spec), self.root / "runs-closed")
         self.assertEqual(sum(s["scored"] for s in refused["slots"]), 0)
-        self.assertEqual(sum(s["provider_errors"] for s in refused["slots"]), 10)
+        self.assertEqual(sum(s["provider_errors"] for s in refused["slots"]), 4)
 
-    def test_one_command_offline_reproduce_endurance(self):
+    def test_one_command_offline_reproduce_specialist(self):
         buf = io.StringIO()
         with redirect_stdout(buf):
-            code = cli.main(["reproduce", "--selection", "selections/endurance.json",
+            code = cli.main(["reproduce", "--selection", "selections/specialist.json",
                              "--output-dir", str(self.root / "repro")])
         self.assertEqual(code, 0, buf.getvalue())
         out = json.loads(buf.getvalue())
@@ -228,7 +228,7 @@ class MultiRunTests(unittest.TestCase):
         self.assertEqual(out["mode"], "offline_reference")
         self.assertTrue(out["execution"]["all_completed"])
         self.assertTrue(out["execution"]["replays_ok"])
-        self.assertEqual(len(out["execution"]["replays"]), 2)
+        self.assertEqual(len(out["execution"]["replays"]), 4)
 
 
 if __name__ == "__main__":

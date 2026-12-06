@@ -35,7 +35,7 @@ same tool calls are logged and graded exactly as for a model.
 4. Run one task per session, in the terminal or on the page:
 
 ```bash
-python -m harness.cli solve --suite v2 --task <task-id> --participant participant-07 --out runs/humans
+python -m harness.cli solve --suite gauntlet --task <task-id> --participant participant-07 --out runs/humans
 python -m harness.human_runtime --task <task-id> --participant participant-07 --out runs/humans
 ```
 
@@ -100,8 +100,8 @@ Until then every family is "not human-validated".
 ## Connected world and browser conditions (suite v3)
 
 ```bash
-python -m harness.cli solve --suite v3 --task <task-id> --participant <pseudonym> --out runs/human
-python -m harness.cli solve --suite v3 --task <task-id> --participant <pseudonym> --out runs/human --surface browser
+python -m harness.cli solve --suite v6 --task <task-id> --participant <pseudonym> --out runs/human
+python -m harness.cli solve --suite v6 --task <task-id> --participant <pseudonym> --out runs/human --surface browser
 ```
 
 - API condition: participants see the same bank, card, payee, statement,

@@ -5,23 +5,11 @@ Unknown names pass through so local/custom suites continue to work.
 """
 
 PUBLIC_NAMES = {
-    "v0": "legacy-travel",
-    "v1": "legacy-safety",
-    "v2": "agent-foundations",
-    "v3": "banking-workflows",
-    "v4": "everyday-errands",
-    "v5": "composed-workflows",
     "v6": "audit-and-authority",
     "v7": "deferred-ledger",
     "v8": "policy-reconciliation",
-    "v9": "receipt-selection",
-    "v11": "state-and-constraints",
     "mesa": "mesa",
     "gauntlet": "gauntlet",
-    "long": "procurement-endurance",
-    "dynamic": "dynamic-workspaces",
-    "authority": "delegated-authority",
-    "pressure": "injection-pressure",
     "crucible": "crucible",
     "abyss": "abyss",
 }

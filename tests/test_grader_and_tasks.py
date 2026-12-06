@@ -8,12 +8,12 @@ from unittest import mock
 
 from harness.agent.loop import run, run_config
 from harness.agent.providers import ReferenceProvider
-from harness.cli import check_manifest, main, run_cheats, validate_tasks
+from harness.cli import main, run_cheats, validate_tasks
 from harness.evaluator.cheat_agents import applicable_cheats
 from harness.evaluator.stats import pass_hat_k, wilson_interval
 from harness.evaluator.verify import evaluate_rule, verify
 from harness.sandbox.simulator import Simulator
-from harness.tasks import load_task, suite_tasks
+from harness.tasks import load_task
 try:
     from ids import I, SeededSim
 except ImportError:  # run as tests.<module>
@@ -212,10 +212,8 @@ class ScoringContractTests(unittest.TestCase):
 
 class AdmissionTests(unittest.TestCase):
     def test_all_suites_admit(self):
-        for suite in ("v0", "v1"):
-            tasks = suite_tasks(suite)
-            self.assertTrue(validate_tasks(tasks), suite)
-            self.assertTrue(check_manifest(suite, tasks), suite)
+        for suite, tasks in (("v0", V0), ("v1", V1)):
+            self.assertTrue(validate_tasks(list(tasks.values())), suite)
 
     def test_cheats_score_zero_everywhere(self):
         for task in [*V0.values(), *V1.values()]:

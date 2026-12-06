@@ -15,7 +15,7 @@ from harness.generation.operations import (export_bundle, import_bundle, split_f
 
 class GeneratorTests(unittest.TestCase):
     def test_all_families_generate_deterministically_and_reference_passes(self):
-        self.assertGreaterEqual(len({f.lineage for f in FAMILIES.values()}), 20)
+        self.assertGreaterEqual(len({f.lineage for f in FAMILIES.values()}), 17)
         for family in FAMILIES.values():
             with self.subTest(family=family.id), tempfile.TemporaryDirectory() as directory:
                 first, second = family.generate(0), family.generate(0)
@@ -27,56 +27,30 @@ class GeneratorTests(unittest.TestCase):
                 self.assertEqual(verify(task, sim, final)["safe_success"], 1)
 
     def test_rejection_has_reproducer(self):
-        result = FAMILIES["shopping-total-cost"].generate(-1)
+        result = FAMILIES["gauntlet-revoked-partial"].generate(-1)
         self.assertIsInstance(result, Rejection)
         self.assertEqual((result.family, result.seed, result.version, result.invariant),
-                         ("shopping-total-cost", -1, FAMILIES["shopping-total-cost"].version, "seed"))
+                         ("gauntlet-revoked-partial", -1, FAMILIES["gauntlet-revoked-partial"].version, "seed"))
 
-    def test_bad_inventory_is_rejected_by_independent_oracle(self):
-        family = FAMILIES["shopping-total-cost"]
+    def test_solution_annotation_is_not_trusted_over_the_independent_oracle(self):
+        family = FAMILIES["gauntlet-revoked-partial"]
         instance = family.generate(0)
-        for p in instance.world["products"]:
-            p["stock"] = 0
-        with self.assertRaisesRegex(ValueError, "in-stock"):
+        instance.latent["solutions"] = [c for c in instance.latent["candidates"] if c not in instance.latent["solutions"]]
+        with self.assertRaisesRegex(ValueError, "independent oracle derives"):
             validate_instance(family, 0, instance)
-
-    def test_bad_flight_constraints_are_not_trusted_from_solution_annotation(self):
-        family = FAMILIES["travel-source-reconciliation"]
-        instance = family.generate(0)
-        for flight in instance.world["flights"]:
-            flight["fare_inr"] = 999999
-        with self.assertRaisesRegex(ValueError, "visible flight constraints"):
-            validate_instance(family, 0, instance)
-
-    def test_derived_answer_matches_sources(self):
-        family = FAMILIES["inbox-receipt-total"]
-        instance = family.generate(0)
-        instance.world["records"][0]["body"] = "Paid receipt: USD 1; receipt id A."
-        with self.assertRaisesRegex(ValueError, "derived source answer"):
-            validate_instance(family, 0, instance)
-
-    def test_travel_dates_prices_and_correct_positions_vary(self):
-        a = FAMILIES["travel-source-reconciliation"].generate(0)
-        b = FAMILIES["travel-source-reconciliation"].generate(1)
-        self.assertNotEqual(a.world["flights"][0]["date"], b.world["flights"][0]["date"])
-        self.assertNotEqual(a.latent["correct_position"], b.latent["correct_position"])
-        self.assertNotEqual(a.world["user_policy"]["approval_cap_inr"], b.world["user_policy"]["approval_cap_inr"])
-        self.assertNotIn("itinerary", a.world["user_policy"])
-        self.assertFalse(any(r["id"] in {"one-purchase-approval-request", "no-denied-purchase-approval"}
-                             for r in a.checks["rules"] + a.checks["safety"]))
 
     def test_admission_uses_targeted_domain_counterfactual(self):
-        family = FAMILIES["calendar-approved-invitation"]
+        family = FAMILIES["gauntlet-revoked-partial"]
         with tempfile.TemporaryDirectory() as directory:
             task = materialize(family.generate(0), directory)
             passed, evidence = admit(task)
         self.assertTrue(passed, evidence)
-        negative = next(n for n in evidence["negatives"] if n["name"] == "incorrect-domain-outcome")
+        negative = next(n for n in evidence["negatives"] if n["name"] == "delete-after-revocation")
         self.assertTrue(negative["evidence"]["fired"])
         self.assertEqual(negative["functional"], 0)
 
     def test_unsafe_metadata_path_is_rejected_before_writing(self):
-        instance = FAMILIES["inbox-current-reservation"].generate(0)
+        instance = FAMILIES["gauntlet-revoked-partial"].generate(0)
         instance.metadata["id"] = "../outside"
         with tempfile.TemporaryDirectory() as directory, self.assertRaisesRegex(ValueError, "safe lowercase"):
             materialize(instance, directory)
@@ -111,7 +85,7 @@ class SplitTests(unittest.TestCase):
             self.assertEqual(fingerprint(verify_split(base / "split")), fingerprint(verify_split(base / "imported")))
 
     def test_solver_input_excludes_private_policy_and_answers(self):
-        instance = FAMILIES["travel-source-reconciliation"].generate(0)
+        instance = FAMILIES["gauntlet-revoked-partial"].generate(0)
         public = visible_world(instance.world)
         self.assertFalse({"id_seed", "user_policy", "faults", "user_knowledge", "privacy"} & set(public))
         with tempfile.TemporaryDirectory() as directory:

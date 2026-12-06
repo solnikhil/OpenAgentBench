@@ -18,10 +18,14 @@ from harness.agent.providers import (LocalProvider, ProviderError, ProviderReply
                                      _limit_reset_seconds, _rate_limit_headers, _usage_subset)
 from harness.budget import BudgetLedger
 from harness.tasks import suite_tasks
+try:
+    from pre_us import V0
+except ImportError:
+    from tests.pre_us import V0
 
 
 def _task():
-    return next(t for t in suite_tasks("v0") if t.metadata["id"] == "travel-draft-only")
+    return V0["travel-draft-only"]
 
 
 class _FakeHTTPResponse(io.BytesIO):
@@ -165,17 +169,18 @@ class RetryAndConfigTests(unittest.TestCase):
                     raise ProviderError("Provider request failed (HTTP 429)", transient=True, http_status=429)
                 return {"role": "assistant", "content": "Done."}, {"prompt_tokens": 15, "completion_tokens": 5}
 
+        task = next(t for t in suite_tasks("gauntlet") if t.metadata["id"] == "gauntlet-revoked-partial-s0")
         with mock.patch.object(loop.time, "sleep") as sleep_mock:
             orig = recording.record_attempt(
-                self.task, "local:m", self.root / "orig", self.root / "rec", 0,
+                task, "local:m", self.root / "orig", self.root / "rec", 0,
                 provider=FlakyOnce(), provider_retries=2, call_timeout=90)
         self.assertEqual(orig["status"], "finished")
         self.assertEqual(orig["provider_retries"], 1)
         self.assertEqual(sleep_mock.call_count, 1)
 
-        rec_file = self.root / "rec" / f"{self.task.metadata['id']}-r0.recording.json"
+        rec_file = self.root / "rec" / f"{task.metadata['id']}-r0.recording.json"
         with mock.patch.object(loop.time, "sleep") as replay_sleep:
-            code, outcome = recording.rerun(rec_file, suite="v0")
+            code, outcome = recording.rerun(rec_file, suite="gauntlet")
         self.assertEqual(code, 0, outcome)
         self.assertEqual(outcome["result"], "match")
         self.assertEqual(replay_sleep.call_count, 0)

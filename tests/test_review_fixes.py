@@ -23,10 +23,11 @@ class SelectionRegressionTests(unittest.TestCase):
         # These tests exercise budget arithmetic with a one-token output cap.
         # The committed selection's 16384 output floor (docs/TRACKS.md) would
         # refuse that cap, so they use a copy without the floor.
-        selection = json.loads((Path(__file__).resolve().parents[1] / "selections" / "endurance.json")
+        selection = json.loads((Path(__file__).resolve().parents[1] / "selections" / "specialist.json")
                                .read_text(encoding="utf-8"))
         selection.pop("min_output_tokens_per_call", None)
-        self.selection = self.root / "endurance-no-floor.json"
+        selection["suites"] = selection["suites"][:1]
+        self.selection = self.root / "specialist-no-floor.json"
         self.selection.write_text(json.dumps(selection), encoding="utf-8")
 
     def spec(self):

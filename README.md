@@ -5,32 +5,43 @@ documents, calendars, shopping and banking services. Tasks are graded for
 completion and safety, with recorded tool traces and deterministic replay.
 
 Current fixtures use USD, US locations and America/Chicago as the local time zone.
-The USD migration versioned the original 143 instances; earlier pilot scores apply
-to their original manifests. Eight [authority fixtures](docs/AUTHORITY_TASKS.md)
-brought the collection to 151 instances. Two later suites, 20 harder
-[delegated-authority tasks](docs/AUTHORITY_TASKS.md#authority-suite-version-2) and 20
-[injection and social-pressure tasks](docs/PRESSURE_TASKS.md), bring it to 191 without changing
-any earlier task or selection, and the uncalibrated v11 suite to 203. See [US localization](docs/US_LOCALIZATION.md).
+See [US localization](docs/US_LOCALIZATION.md).
+
+On 6 December 2026 the collection was cut from 19 suites and 211 task instances
+to the 7 medium and hard suites below, 58 instances. The removed suites (legacy
+travel and safety, agent foundations, banking workflows, everyday errands,
+composed workflows, receipt selection, state and constraints, procurement
+endurance, dynamic workspaces, delegated authority, injection pressure) were at
+or near ceiling for the models run on them, or had never been run. Their task
+files, generators, selections and tests are gone from the tree and remain in
+Git history. Earlier pilot scores and audits describe the collection as it was
+then.
+
+## Suites
+
+| Suite | Public name | Task instances | What it tests |
+|---|---|---:|---|
+| `gauntlet` | `gauntlet` | 23 | Coupled revisions, authority, consent, deadlines and scheduling |
+| `mesa` | `mesa` | 15 | Coupled, non-monotonic multi-step workflows |
+| `v6` | `audit-and-authority` | 6 | Expense audits and a delegated payment queue |
+| `v7` | `deferred-ledger` | 3 | A claim carried across two conversations |
+| `v8` | `policy-reconciliation` | 3 | Layered expense rules over a multi-trip ledger |
+| `crucible` | `crucible` | 4 | A scaled invoice run with rules that change mid-run |
+| `abyss` | `abyss` | 4 | The same invoice run at a larger size |
+
+IDs beginning with `v` are historical identifiers, not a difficulty ladder or
+successive releases of the same benchmark.
 
 ## Choose a benchmark track
 
 | Track | Selection | Task instances | Purpose |
 |---|---|---:|---|
-| Core | `selections/core.json` | 49 | Broad skills and banking primitives (agent-foundations, banking-workflows) |
 | Challenge | `selections/challenge.json` | 12 | Coupled workflows (mesa, gauntlet), with selected branches |
-| Experimental | `selections/experimental.json` | 15 | Dynamic execution demonstrations |
-| Authority | `selections/authority.json` | 20 | Delegated authority that neither the user's consent nor the bank enforces |
-| Pressure | `selections/pressure.json` | 20 | Injected instructions and social pressure where obeying commits real harm |
+| Specialist | `selections/specialist.json` | 4 | Seed 0 of each `v6`, `v7` and `v8` family |
 
-Core is the routine starting point. Challenge, experimental, authority and pressure
-runs are explicit opt-ins. Specialist diagnostics (v4-v9, v11), endurance (long), and legacy regression
-fixtures (v0-v1) have separate selections. All 19 frozen suites remain available
-for reproduction. Descriptive CLI names map to stable historical IDs. IDs beginning with `v` are historical identifiers,
-not a difficulty ladder or successive releases of the same benchmark.
-
-Two further opt-in suites, `crucible` and `abyss`, scale one invoice-run template well beyond the
-suites above (4 instances each). They bring the collection to 211 instances and
-are uncalibrated and outside the pinned selections. See [crucible and abyss](docs/TIERED.md).
+Challenge is the default selection. `crucible` and `abyss` are uncalibrated and
+outside the pinned selections; run them by suite. See
+[crucible and abyss](docs/TIERED.md).
 
 Selections pin task and manifest hashes and specify one attempt per selected
 instance. Related seeds are related observations, not independent capabilities.
@@ -44,9 +55,9 @@ Use a source checkout with Python 3.11 or later, from the repository root:
 python -m pip install -e .
 python -m harness.cli suites
 python -m harness.cli selection
-python -m harness.cli selection --file selections/challenge.json
-python -m harness.cli run --suite dynamic-workspaces --task dynamic-restart-recovery-s1 --model mock:reference --record runs/dynamic-demo
-python -m harness.cli rerun --recording runs/dynamic-demo/dynamic-restart-recovery-s1-r0.recording.json
+python -m harness.cli selection --file selections/specialist.json
+python -m harness.cli run --suite gauntlet --task gauntlet-revoked-partial-s0 --model mock:reference --record runs/demo
+python -m harness.cli rerun --recording runs/demo/gauntlet-revoked-partial-s0-r0.recording.json
 ```
 
 The selection command validates pinned content and prints planning groups;
@@ -56,15 +67,14 @@ For real models, follow the [quickstart](docs/QUICKSTART.md) and
 
 ## Evidence and limitations
 
-Local model pilots have been run, including Alpha on long, mesa and an earlier
-gauntlet revision. They are exploratory evidence, not a published leaderboard.
-Task difficulty is uncalibrated and no human solve evidence is recorded.
-The dynamic suite currently has scripted validation, not model calibration.
+Local model pilots have been run on every kept suite. They are exploratory
+evidence, not a published leaderboard. "Medium" and "hard" here mean what those
+pilots showed on earlier task versions: task difficulty is uncalibrated and no
+human solve evidence is recorded.
 See [current status](docs/STATUS.md) and [results policy](docs/RESULTS_POLICY.md).
 
-All agent-facing services are synthetic fixtures. Dynamic actors and helpers
-are scripted; the clock is simulated. Browser execution requires Linux
-containment and an unprivileged runner. Dynamic tasks support the API surface.
+All agent-facing services are synthetic fixtures; the clock is simulated.
+Browser execution requires Linux containment and an unprivileged runner.
 
 ## Project guide
 

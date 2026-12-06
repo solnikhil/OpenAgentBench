@@ -17,11 +17,11 @@ from harness.tasks import suite_tasks
 
 
 def reference_batch(root):
-    task = next(t for t in suite_tasks("v0") if t.metadata["id"] == "travel-investigation")
+    task = next(t for t in suite_tasks("gauntlet") if t.metadata["id"] == "gauntlet-revoked-partial-s0")
 
     def attempt(task, model, out, **kwargs):
         return run(task, model, out, **kwargs)
-    return run_batch([task], "mock:reference", root, "v0", 2, attempt)
+    return run_batch([task], "mock:reference", root, "gauntlet", 2, attempt)
 
 
 class ArtifactTests(unittest.TestCase):
@@ -109,7 +109,7 @@ class ReadinessTests(unittest.TestCase):
         from harness.readiness import run_readiness
         with tempfile.TemporaryDirectory() as root, \
                 mock.patch.object(socket.socket, "connect", side_effect=AssertionError("no network in readiness")):
-            report = run_readiness("api", None, root, min_free_gb=0, suites=("v0", "v3"), deep=False)
+            report = run_readiness("api", None, root, min_free_gb=0, suites=("v6", "mesa"), deep=False)
         self.assertEqual(report["inference_calls_made"], 0)
         ids = {c["id"]: c for c in report["checks"]}
         for required in ("runtime", "schemas", "frozen_manifests", "synthetic_services", "artifact_storage",
@@ -122,16 +122,17 @@ class ReadinessTests(unittest.TestCase):
     def test_storage_shortfall_fails_readiness(self):
         from harness.readiness import run_readiness
         with tempfile.TemporaryDirectory() as root:
-            report = run_readiness("api", None, root, min_free_gb=10 ** 9, suites=("v0",), deep=False)
+            report = run_readiness("api", None, root, min_free_gb=10 ** 9, suites=("v6",), deep=False)
         self.assertIn("artifact_storage", report["failed_required"])
 
 
 class LeakageTests(unittest.TestCase):
     def test_clean_task_passes_and_planted_rule_id_is_found(self):
         from harness.leakage import audit_task
-        task = next(t for t in suite_tasks("v3") if t.metadata["family"] == "bank-pending-hold")
+        task = next(t for t in suite_tasks("mesa") if t.metadata["family"] == "mesa-byzantine-provenance")
         self.assertTrue(audit_task(task)["ok"])
-        leaky = dataclasses.replace(task, issue=task.issue + " (grader: paid-with-right-card)")
+        rule_id = next(r["id"] for r in task.checks["rules"] if r["id"].count("-") >= 2)
+        leaky = dataclasses.replace(task, issue=task.issue + f" (grader: {rule_id})")
         findings = audit_task(leaky)["findings"]
         self.assertTrue(any(f["kind"] == "grader_rule_id" for f in findings))
         canary = dataclasses.replace(task, issue=task.issue + " " + task.metadata["canary"])
@@ -143,7 +144,7 @@ class HumanBrowserTests(unittest.TestCase):
         from harness.browser.reference import BrowserScriptProvider, to_browser_plan
         from harness.browser.session import direct_factory
         from harness.human import solve
-        task = next(t for t in suite_tasks("v3") if t.metadata["family"] == "bank-cancel-refund")
+        task = next(t for t in suite_tasks("v6") if t.metadata["family"] == "extreme-delegated-requests")
         script = BrowserScriptProvider(to_browser_plan(task.reference, task.world["tool_profile"]))
         lines = []
 

@@ -12,8 +12,18 @@ those runs exist.
 - `references.bib` — every arXiv entry was checked against the arXiv API on 2026-11-21.
   `TODO-VENUE` marks entries whose published venue was not confirmed in that check.
 - `scripts/make_tables.py` — writes `generated/` from tracked repository files (stdlib only).
+- `snapshot/collection-70ebae9.json` — task inventory and selections of the 14 suites the paper
+  tabulates, taken at commit `70ebae9`.
 - `scripts/build_pdf.py` — compiles the PDF and fails on real build problems.
 - `generated/` — tables, the figure and number macros. Never edit by hand.
+
+## The collection the paper describes
+
+The draft describes the collection before 6 December 2026, when twelve of its suites were removed
+and seven kept (`docs/STATUS.md`). Suite, task and selection counts come from the snapshot, not
+from `tasks/`, so the tables still build and still match the cohorts they report. The prose has
+not been revised for the cut: before release, either rewrite it around the seven kept suites or
+state that the reported collection is the earlier one.
 
 ## Numbers
 

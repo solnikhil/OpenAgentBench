@@ -19,6 +19,7 @@ from harness.agent.recording import (IncompatibleRecording, RecordingProvider, R
 from harness.tasks import suite_tasks
 
 SENTINEL = "sk-SENTINEL-do-not-store-4242"
+TASK = next(t for t in suite_tasks("gauntlet") if t.metadata["id"] == "gauntlet-revoked-partial-s0")
 # Tools present in every protocol version.
 SCRIPT = [("list_contacts", {}), ("search_records", {"query": ""}), ("list_calendar", {})]
 
@@ -60,7 +61,7 @@ class RecordingTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        self.task = suite_tasks("v0")[0]
+        self.task = TASK
         self.path = self.root / "rec.recording.json"
         self.inner = ScriptedProvider()
         recorder = RecordingProvider(self.inner, self.path, task_id=self.task.metadata["id"],
@@ -192,7 +193,7 @@ class RecordingTest(unittest.TestCase):
 
 class SecretTest(unittest.TestCase):
     def test_no_api_key_or_url_path_in_recording(self):
-        task = suite_tasks("v0")[0]
+        task = TASK
 
         def fake_urlopen(request, timeout=None):
             body = {"model": "served-x", "usage": {"total_tokens": 5},
@@ -220,9 +221,9 @@ class RerunCliTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        self.task = suite_tasks("v0")[0]
+        self.task = TASK
         tid = self.task.metadata["id"]
-        code = self._main(["run", "--suite", "v0", "--task", tid, "--model", "mock:reference",
+        code = self._main(["run", "--suite", "gauntlet", "--task", tid, "--model", "mock:reference",
                            "--output-dir", str(self.root / "runs"),
                            "--record", str(self.root / "rec"), "--repeat", "2"])
         self.assertEqual(code, 0)
@@ -288,7 +289,7 @@ class RerunCliTest(unittest.TestCase):
 
     def test_explicit_suite_and_output_dir(self):
         with mock.patch("urllib.request.urlopen", no_network):
-            code = self._main(["rerun", "--recording", str(self.file), "--suite", "v0",
+            code = self._main(["rerun", "--recording", str(self.file), "--suite", "gauntlet",
                                "--output-dir", str(self.root / "replays")])
         self.assertEqual(code, 0, self.out)
         self.assertTrue(list((self.root / "replays").glob("*/summary.json")))

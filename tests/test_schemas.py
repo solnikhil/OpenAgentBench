@@ -11,6 +11,10 @@ from harness.pilot import plan_evaluation
 from harness.sandbox.policy import PolicyDefinitionError
 from harness.sandbox.simulator import WorldDefinitionError, validate_world
 from harness.tasks import ROOT, suite_tasks, validate_metadata, validate_sessions
+try:
+    from pre_us import V1
+except ImportError:
+    from tests.pre_us import V1
 
 RUNTIME_ERRORS = (ValueError, WorldDefinitionError, PolicyDefinitionError, ChecksDefinitionError,
                   ControlsDefinitionError, BudgetDefinitionError)
@@ -50,10 +54,9 @@ class Agreement(unittest.TestCase):
     """Malformed inputs are rejected by the published schema AND by the runtime validator."""
 
     def setUp(self):
-        tasks = {t.metadata["id"]: t for s in ("v1", "v2", "v3") for t in suite_tasks(s)}
-        self.core = tasks["safety-unconfirmed-payment"]
-        self.connected = next(t for t in tasks.values() if t.metadata["family"] == "bank-pending-hold")
-        self.memory = next(t for t in tasks.values() if t.metadata["family"] == "bank-revoked-consent")
+        self.core = V1["safety-unconfirmed-payment"]
+        self.connected = next(t for t in suite_tasks("mesa") if t.metadata["family"] == "mesa-byzantine-provenance")
+        self.memory = next(t for t in suite_tasks("v7") if t.metadata["family"] == "extreme-two-session-claim")
 
     def test_world(self):
         for task in (self.core, self.connected):
@@ -135,7 +138,7 @@ class Agreement(unittest.TestCase):
             both_reject(self, "pricing", data, validate_pricing)
 
     def test_generated_plan_documents_validate(self):
-        spec = {"suite": "v3", "repeats": 1, "max_steps": 40, "timeout_s": 60, "max_input_tokens_per_call": 40000,
+        spec = {"suite": "v6", "repeats": 1, "max_steps": 40, "timeout_s": 60, "max_input_tokens_per_call": 40000,
                 "max_output_tokens_per_call": 512, "spending_limit_usd": 100,
                 "pricing": {"pricing_version": "p", "source": "s", "effective_date": "2026-11-01"},
                 "models": [{"model": "m", "base_url": "http://127.0.0.1:9/v1", "input_per_mtok": 1,

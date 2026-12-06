@@ -82,7 +82,7 @@ model path:
   a scripted provider standing in for a model, on pilot seats. Scores,
   status, final response, the full action log and the final world state are
   equal, for a passing sequence and for a failing one.
-- `test_live_world_events_reach_the_solver` plays seat-04 and finds the
+- `test_live_world_events_reach_the_solver` plays seat-03 and finds the
   notice that only exists at run time in the HTTP response to the call that
   triggers it.
 - `test_solver_sees_exactly_the_model_inputs` compares what the browser

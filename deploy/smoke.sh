@@ -22,9 +22,9 @@ if ! "$PY" -m harness.cli isolation-probe > "$WORK/probe.json"; then
     echo "containment probes failed: $(cat "$WORK/probe.json")" >&2; exit 1
   fi
 fi
-"$PY" -m harness.cli validate-browser --suite v3 --out "$WORK/browser.json" > /dev/null
-"$PY" -m harness.cli run --suite v3 --model mock:reference --output-dir "$WORK/runs" --record "$WORK/rec" > /dev/null
-"$PY" -m harness.cli run --suite v3 --task bank-cancel-refund-s0 --model mock:reference --surface browser \
+"$PY" -m harness.cli validate-browser --suite v6 --out "$WORK/browser.json" > /dev/null
+"$PY" -m harness.cli run --suite v6 --model mock:reference --output-dir "$WORK/runs" --record "$WORK/rec" > /dev/null
+"$PY" -m harness.cli run --suite v6 --task extreme-delegated-requests-s0 --model mock:reference --surface browser \
   --output-dir "$WORK/runs" --record "$WORK/rec-browser" > /dev/null
 for f in "$WORK"/rec/*.recording.json "$WORK"/rec-browser/*.recording.json; do
   "$PY" -m harness.cli rerun --recording "$f" > /dev/null

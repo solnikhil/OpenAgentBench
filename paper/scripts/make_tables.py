@@ -5,6 +5,8 @@ Run from anywhere:
     python paper/scripts/make_tables.py --check    exit 1 if paper/generated/ is stale
 
 Sources are tracked files only. Nothing here reads runs/, calls a model or regrades an attempt.
+The task inventory and the selections come from paper/snapshot/: the paper describes the
+collection as it stood at that commit, before it was cut to seven suites on 2026-12-06.
 The check proves the generated files match their sources. It does not prove the sources are right.
 """
 from __future__ import annotations
@@ -31,10 +33,10 @@ COMMITMENT = "docs/heldout/COMMITMENT.json"
 RERUN = "docs/audits/2026-11-21-deadline-rerun.json"
 DERIVED = "docs/audits/2026-11-14-remediation-evidence/derived.json"
 SLACK = "docs/audits/2026-11-14-remediation-evidence/deadline-liquidity-slack.json"
+SNAPSHOT = "paper/snapshot/collection-70ebae9.json"
 
 SUITE_ORDER = ["v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9",
                "mesa", "gauntlet", "long", "dynamic"]
-SELECTION_ORDER = ["core", "challenge", "specialist", "endurance", "experimental", "legacy"]
 LUNA, TERRA = "gpt-6-luna", "gpt-6.1-terra"
 AUTHORITY_FAMILIES = ["gauntlet-revoked-partial", "gauntlet-authority-conflict"]
 COHORTS = [
@@ -107,31 +109,7 @@ def table(spec, head, rows):
 
 
 def read_tasks():
-    tasks = []
-    for suite in SUITE_ORDER:
-        manifest = load(f"tasks/{suite}/MANIFEST.json")
-        found = {}
-        for meta_path in sorted((ROOT / "tasks" / suite).rglob("metadata.json")):
-            meta = json.loads(meta_path.read_text(encoding="utf-8"))
-            found[meta["id"]] = (meta, meta_path.parent)
-        if set(found) != set(manifest["task_hashes"]):
-            raise SystemExit(f"{suite}: task directories do not match MANIFEST.json")
-        for task_id in sorted(found):
-            meta, folder = found[task_id]
-            reference = json.loads((folder / "reference.json").read_text(encoding="utf-8"))
-            controls = json.loads((folder / "controls.json").read_text(encoding="utf-8"))
-            plan = reference if isinstance(reference, list) else reference.get("plan")
-            tasks.append({
-                "suite": suite,
-                "id": task_id,
-                "hash": manifest["task_hashes"][task_id],
-                "family": meta["family"],
-                "lineage": meta.get("lineage") or meta["family"],
-                "generated": meta.get("provenance") == "synthetic-generator",
-                "max_steps": meta.get("max_steps"),
-                "positive_equals_reference": any(p.get("plan") == plan for p in controls.get("positives", [])),
-            })
-    return tasks
+    return load(SNAPSHOT)["tasks"]
 
 
 def suite_table(tasks):
@@ -151,12 +129,11 @@ def suite_table(tasks):
 def selection_table():
     rows = []
     sizes = {}
-    for name in SELECTION_ORDER:
-        sel = load(f"selections/{name}.json")
-        count = sum(len(s["tasks"]) for s in sel["suites"])
-        sizes[name] = count
+    for sel in load(SNAPSHOT)["selections"]:
+        count = sum(s["tasks"] for s in sel["suites"])
+        sizes[sel["name"]] = count
         suites = ", ".join(tt(s["suite"]) for s in sel["suites"])
-        rows.append([tt(name), sel["version"], count, sel["repeats"], suites])
+        rows.append([tt(sel["name"]), sel["version"], count, sel["repeats"], suites])
     return table("llrrl", ["Selection", "Version", "Tasks", "Repeats", "Suites"], rows), sizes
 
 

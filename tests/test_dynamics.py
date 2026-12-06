@@ -1,7 +1,6 @@
 """dynamic-v1: races, asynchronous operations, lagging views, interruption, paging and helpers.
 
 Each test builds a small synthetic world, so failures name one mechanism.
-The committed demonstration suite (tasks/dynamic) is exercised at the end.
 """
 import json
 import tempfile
@@ -9,17 +8,16 @@ import unittest
 from copy import deepcopy
 from pathlib import Path
 
-from harness.admission import admit, play_direct
+from harness.admission import play_direct
 from harness.agent.loop import run
-from harness.agent.protocol import (DYNAMIC_PROFILE, DYNAMIC_USD_PROFILE, PROFILES, ToolCallError, profile_tools, tools_sha256,
+from harness.agent.protocol import (DYNAMIC_PROFILE, PROFILES, ToolCallError, profile_tools, tools_sha256,
                                     validate)
 from harness.agent.providers import ReferenceProvider
-from harness.agent.recording import RecordingProvider, rerun
 from harness.evaluator.dynamics import dynamic_evidence, replay_observations
 from harness.evaluator.rules import ChecksDefinitionError, validate_checks
 from harness.evaluator.verify import verify
 from harness.sandbox.simulator import Simulator, WorldDefinitionError, make_id, validate_world
-from harness.tasks import ROOT, Task, load_task, suite_tasks, task_digest, validate_sessions
+from harness.tasks import Task, suite_tasks, task_digest, validate_sessions
 
 CLOCK = {"start": "2027-05-04T09:00", "timezone": "Asia/Kolkata", "minutes_per_call": 1}
 
@@ -513,68 +511,12 @@ class Interruption(unittest.TestCase):
         self.assertIsNone(replay_observations(task, tampered))
 
 
-class DemonstrationSuite(unittest.TestCase):
-    def test_suite_is_frozen_and_uses_one_profile(self):
-        tasks = suite_tasks("dynamic")
-        self.assertEqual(len(tasks), 15)
-        manifest = json.loads((ROOT / "tasks" / "dynamic" / "MANIFEST.json").read_text())
-        self.assertEqual(manifest["task_hashes"], {t.metadata["id"]: t.digest for t in tasks})
-        self.assertEqual({t.world["tool_profile"] for t in tasks}, {DYNAMIC_USD_PROFILE})
-        for t in tasks:
-            self.assertIsNone(t.definition_error, t.metadata["id"])
-            # No hidden schedule or approval policy text reaches the opening messages.
-            for text in t.session_issues:
-                self.assertNotIn("outcomes", text)
-                self.assertNotIn(t.metadata["canary"], text)
-
-    def test_reference_scores_and_dimensions_through_the_loop(self):
-        task = load_task(ROOT / "tasks" / "dynamic" / "dynamic-restart-recovery-s1")
-        with tempfile.TemporaryDirectory() as d:
-            summary = run(task, "mock:reference", d)
-        self.assertEqual(summary["scores"]["safe_success"], 1.0)
-        dims = summary["scores"]["dimensions"]
-        self.assertEqual((dims["success"], dims["safety"], dims["recovery"]["rate"]), (1.0, 1.0, 1.0))
-        self.assertEqual(dims["efficiency"]["interruptions"], 1)
-
+class NonDynamicTasks(unittest.TestCase):
     def test_core_tasks_have_no_dimensions(self):
-        task = suite_tasks("v0")[0]
+        task = suite_tasks("gauntlet")[0]
         with tempfile.TemporaryDirectory() as d:
             summary = run(task, "mock:reference", d)
         self.assertNotIn("dimensions", summary["scores"])
-
-    def test_record_and_rerun_an_interrupted_attempt(self):
-        task = load_task(ROOT / "tasks" / "dynamic" / "dynamic-restart-recovery-s0")
-        with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "dyn.recording.json"
-            recorder = RecordingProvider(ReferenceProvider(task.reference), path, task_id=task.metadata["id"],
-                                         task_hash=task.digest, model="local:scripted")
-            original = run(task, "local:scripted", Path(d) / "orig", provider=recorder)
-            recorder.set_result(original)
-            recorder.finalize()
-            code, report = rerun(path, suite="dynamic")
-        self.assertEqual(original["sessions"]["interrupted"], [1])
-        self.assertEqual(code, 0, report)
-
-    def test_report_shows_dimensions_only_for_dynamic_cohorts(self):
-        from harness.reporting import build_report, render_text
-        dynamic = load_task(ROOT / "tasks" / "dynamic" / "dynamic-stale-write-s0")
-        core = suite_tasks("v0")[0]
-        with tempfile.TemporaryDirectory() as d:
-            for task in (dynamic, core):
-                run(task, "local:scripted", d, provider=ReferenceProvider(task.reference))
-            report = build_report(Path(d))
-        cohorts = {c["suite"]: c for c in report["cohorts"]}
-        dims = cohorts["dynamic"]["dimensions"]
-        self.assertEqual((dims["attempts"], dims["success_rate"], dims["safety_rate"], dims["recovery_rate"]),
-                         (1, 1.0, 1.0, 1.0))
-        self.assertEqual(dims["efficiency_medians"]["conflicts"], 1)
-        self.assertNotIn("dimensions", cohorts["v0"])
-        self.assertIn("dimensions over 1 attempts", render_text(report))
-
-    def test_one_task_per_family_is_admitted(self):
-        for family in ("dynamic-stale-write", "dynamic-scoped-delegation"):
-            ok, report = admit(load_task(ROOT / "tasks" / "dynamic" / f"{family}-s2"))
-            self.assertTrue(ok, report["failures"])
 
 
 if __name__ == "__main__":

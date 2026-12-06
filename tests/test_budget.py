@@ -17,12 +17,21 @@ from harness.budget import (BudgetDefinitionError, BudgetLedger, upper_bound_inp
 from harness.pilot import execute_plan, plan_evaluation
 from harness.reporting import build_report, load_pricing
 from harness.tasks import suite_tasks
+try:
+    from pre_us import V0
+except ImportError:
+    from tests.pre_us import V0
 
 PRICE = {"input_per_mtok": 1.0, "output_per_mtok": 2.0}
+PLANNED = "mesa-byzantine-provenance-s0"
 
 
-def task(task_id="travel-investigation", suite="v0"):
-    return next(t for t in suite_tasks(suite) if t.metadata["id"] == task_id)
+def task():
+    return V0["travel-investigation"]
+
+
+def planned_task():
+    return next(t for t in suite_tasks("mesa") if t.metadata["id"] == PLANNED)
 
 
 class UsageProvider(PlanProvider):
@@ -276,20 +285,20 @@ class PlanExecution(unittest.TestCase):
 
     def spec(self, models=3):
         roles = ["strong", "cheaper", "weaker"]
-        return {"suite": "v0", "name": "test", "tasks": ["travel-investigation"],
+        return {"suite": "mesa", "name": "test", "tasks": [PLANNED],
                 "pricing": {"pricing_version": "test-2026-11", "source": "test fixture",
                             "effective_date": "2026-11-01"},
                 "models": [{"model": f"model-{i}", "base_url": "http://127.0.0.1:9/v1", "role": roles[i],
                             "input_per_mtok": 1, "output_per_mtok": 2, "capabilities": CAPABILITIES}
                            for i in range(models)],
-                "repeats": 2, "max_steps": 12, "timeout_s": 60, "max_input_tokens_per_call": 20000,
+                "repeats": 2, "max_steps": 20, "timeout_s": 60, "max_input_tokens_per_call": 36000,
                 "max_output_tokens_per_call": 64, "spending_limit_usd": 5}
 
     def test_authorized_plan_runs_within_the_authorization(self):
         plan = plan_evaluation(self.spec())
         auth = {"schema_version": "1", "plan_sha256": plan["plan_sha256"], "authorized_by": "operator",
                 "spending_limit_usd": 1.0}
-        reference = task().reference
+        reference = planned_task().reference
         with tempfile.TemporaryDirectory() as directory, \
                 patch("socket.socket", side_effect=AssertionError("network forbidden")):
             result = execute_plan(plan, auth, directory,
@@ -308,7 +317,7 @@ class PlanExecution(unittest.TestCase):
         plan = plan_evaluation(self.spec())
         auth = {"schema_version": "1", "plan_sha256": plan["plan_sha256"], "authorized_by": "operator",
                 "spending_limit_usd": 0.05}
-        reference = task().reference
+        reference = planned_task().reference
         with tempfile.TemporaryDirectory() as directory:
             result = execute_plan(plan, auth, directory, provider_factory=lambda model, max_tokens: UsageProvider(
                 reference, usage=lambda n: {"prompt_tokens": 5000, "completion_tokens": 50}))
@@ -366,8 +375,8 @@ class PilotTemplates(unittest.TestCase):
         return spec
 
     def test_templates_are_refused_until_every_choice_is_explicit(self):
-        for name in ("shakedown-template.json", "expanded-pilot-template.json", "v3-connected-api-template.json",
-                     "v3-browser-template.json", "v3-disclosed-framing-template.json"):
+        for name in ("shakedown-template.json", "expanded-pilot-template.json", "browser-template.json",
+                     "disclosed-framing-template.json"):
             with self.assertRaises(ValueError):
                 plan_evaluation(json.loads((self.ROOT / name).read_text()))
 
@@ -375,14 +384,13 @@ class PilotTemplates(unittest.TestCase):
         shake = plan_evaluation(self.filled("shakedown-template.json"))
         self.assertEqual(len(shake["task_plan"]) * len(shake["models"]), 45)
         expanded = plan_evaluation(self.filled("expanded-pilot-template.json"))
-        tasks = len(suite_tasks("v2"))
+        tasks = len(suite_tasks("mesa"))
         self.assertEqual(len(expanded["task_plan"]) * len(expanded["models"]), tasks * 5 * 3)
-        self.assertEqual(len(expanded["task_plan"]) * len(expanded["models"]), 600)
-        for name, surface, framing in (("v3-connected-api-template.json", "api", "legacy-v1"),
-                                       ("v3-browser-template.json", "browser", "legacy-v1"),
-                                       ("v3-disclosed-framing-template.json", "api", "disclosed")):
+        self.assertEqual(len(expanded["task_plan"]) * len(expanded["models"]), 225)
+        for name, suite, surface, framing in (("browser-template.json", "v6", "browser", "legacy-v1"),
+                                              ("disclosed-framing-template.json", "mesa", "api", "disclosed")):
             plan = plan_evaluation(self.filled(name))
-            self.assertEqual(len(plan["task_plan"]) * len(plan["models"]), len(suite_tasks("v3")) * 5 * 3)
+            self.assertEqual(len(plan["task_plan"]) * len(plan["models"]), len(suite_tasks(suite)) * 5 * 3)
             self.assertEqual((plan["surface"], plan["framing"]), (surface, framing))
 
 

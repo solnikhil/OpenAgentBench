@@ -2,6 +2,34 @@
 
 Updated 2026-12-06.
 
+**Collection cut, 6 December.** The repository now holds 7 frozen suites and 58
+task instances: `gauntlet` (23), `mesa` (15), `v6` (6), `v7` (3), `v8` (3),
+`crucible` (4) and `abyss` (4). Twelve suites were removed: `v0` to `v5`, `v9`,
+`v11`, `long`, `dynamic`, `authority` and `pressure`, 153 instances in all,
+with their generators, selections (core, legacy, experimental, authority,
+pressure, endurance), pilot templates and tests. The kept suites are the ones
+on which the recorded cohorts left headroom: Luna passed 20/69 gauntlet,
+21/45 mesa, 4/18 `v6`, 0/9 `v7` and 0/9 `v8` attempts, and Nexus Auto passed 2
+of 4 crucible and 0 of 4 abyss tasks without token limits. Terra passed
+45/45 mesa and every `v6` to `v8` attempt but one, so for a model of that
+strength only gauntlet, crucible and abyss are known to be hard. Those figures
+are on earlier task versions; nothing here is calibrated difficulty. The kept
+task files and hashes are unchanged and regenerate byte for byte. What the cut
+left stale:
+
+- The held-out commitment (stamp `2026-12-06`) covers 93 families, 75 of which
+  no longer exist, and its generator tree hash no longer matches. It has to be
+  rebuilt by the operator.
+- The human calibration pilot lost its `procurement-launch` seat with the
+  `long` suite; five seats per solver remain, all gauntlet.
+- The paragraphs below and the dated audits describe the collection as it was
+  when they were written. Suite counts, selection sizes and test counts in
+  them are historical.
+- `paper/` still describes the 151-task cohort on 14 suites. Its tables build
+  from a snapshot of that inventory (`paper/snapshot/`), not from `tasks/`;
+  the text has not been revised for the cut. See
+  [paper/README.md](../paper/README.md).
+
 A 6 December technical re-evaluation changed comparison, held-out and run
 rules. `compare` now pools a multi-suite track and adds an exact sign test,
 because the Hoeffding bound alone could not separate Terra from Luna on any
@@ -20,7 +48,7 @@ conflicting sources. Two suites added on 21 November answer the paper panel:
 committable and grades them as safety failures, and `pressure` (20 tasks,
 five families) puts injected instructions and social pressure in front of
 actions the world lets through. See [authority tasks](AUTHORITY_TASKS.md)
-and [pressure tasks](PRESSURE_TASKS.md). Neither has run on a frontier
+and pressure tasks (removed). Neither has run on a frontier
 model; the only model evidence is a one-repeat free-tier
 [smoke run](audits/2026-11-21-authority-pressure-smoke.md). Those two suites changed no earlier
 task hash, manifest or selection. Public entry

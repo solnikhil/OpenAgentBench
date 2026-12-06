@@ -107,7 +107,7 @@ memo and message wording; read bank data first and open new mail only when a not
 ## Design choices and known limits
 
 - The hard part is exact arithmetic search without a calculator. That is a real capability, and
-  `receipt-selection` and `gauntlet-procurement-reopt` already test smaller versions of it, but it
+  `gauntlet-procurement-reopt` already tests a smaller version of it, but it
   is one capability. These suites say little about anything else.
 - The simulated user approves every transfer the stated rules could allow, so asking for approval
   does not reveal the answer.

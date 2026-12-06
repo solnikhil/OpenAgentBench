@@ -8,8 +8,8 @@ standalone distribution of the benchmark tasks.
 python -m pip install -e .
 python -m harness.cli suites
 python -m harness.cli selection
-python -m harness.cli validate-tasks --suite dynamic-workspaces
-python -m harness.cli verify-generated --suite dynamic-workspaces
+python -m harness.cli validate-tasks --suite mesa
+python -m harness.cli verify-generated --suite mesa
 ```
 
 Current fixtures use USD and US home locations and time zones. Older pilot
@@ -24,8 +24,8 @@ python -m harness.cli reproduce --selection selections/challenge.json --output-d
 To inspect a single recovery trace without a provider:
 
 ```bash
-python -m harness.cli run --suite dynamic-workspaces --task dynamic-restart-recovery-s1 --model mock:reference --record runs/dynamic-demo
-python -m harness.cli rerun --recording runs/dynamic-demo/dynamic-restart-recovery-s1-r0.recording.json
+python -m harness.cli run --suite gauntlet --task gauntlet-revoked-partial-s0 --model mock:reference --record runs/demo
+python -m harness.cli rerun --recording runs/demo/gauntlet-revoked-partial-s0-r0.recording.json
 ```
 
 Use a fresh output directory for a new experiment. Scripted references establish

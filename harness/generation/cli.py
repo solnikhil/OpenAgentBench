@@ -29,8 +29,8 @@ def add_commands(subparsers):
     p = subparsers.add_parser("generate", help="Materialize and admit deterministic synthetic instances")
     p.add_argument("--family", choices=sorted(FAMILIES), action="append",
                    help="Repeat to select several families (default: the --catalog families).")
-    p.add_argument("--catalog", choices=sorted(CATALOGS), default="v2",
-                   help="Default family set when --family is not given (v2: core; v3: connected world; long: procurement; gauntlet: coupled adversarial workflows; dynamic: dynamic-v1 races, async operations, lagging views, interruption, paging and helpers).")
+    p.add_argument("--catalog", choices=sorted(CATALOGS),
+                   help="Family set when --family is not given (one catalog per generated suite).")
     p.add_argument("--seeds", default="0")
     p.add_argument("--balanced-seeds", type=int, metavar="BOUND",
                    help="One seed per family below BOUND, chosen by the declared position-balancing rule")
@@ -42,7 +42,7 @@ def add_commands(subparsers):
     p.add_argument("--suite", required=True)
     p = subparsers.add_parser("validate-generators", help="Bounded deterministic generation and admission sweep")
     p.add_argument("--family", choices=sorted(FAMILIES))
-    p.add_argument("--catalog", choices=sorted(CATALOGS), default="v2")
+    p.add_argument("--catalog", choices=sorted(CATALOGS))
     p.add_argument("--seeds", type=int, default=3)
     p.add_argument("--json", action="store_true")
     p.add_argument("--out", type=Path)
@@ -61,6 +61,8 @@ def dispatch(args):
     if args.command not in COMMANDS:
         return None
     try:
+        if args.command in ("generate", "validate-generators") and not (args.family or args.catalog):
+            raise ValueError("give --family or --catalog")
         if args.command == "generate":
             families = args.family or list(CATALOGS[args.catalog])
             seed_map = None

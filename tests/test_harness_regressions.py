@@ -1,7 +1,5 @@
 """Regressions from the Terra fixture/harness audit; no model calls."""
 from copy import deepcopy
-from datetime import date, timedelta
-import re
 import unittest
 
 from harness.evaluator.rules import evaluate_rule
@@ -13,7 +11,7 @@ from harness.sandbox.simulator import Simulator
 
 class HarnessRegressions(unittest.TestCase):
     def test_clarification_is_not_an_external_side_effect(self):
-        instance = FAMILIES['dynamic-scoped-delegation'].generate(0)
+        instance = FAMILIES['gauntlet-revoked-partial'].generate(0)
         self.assertNotIsInstance(instance, Rejection)
         sim = Simulator(instance.world)
         sim.execute('ask_user', {'topic': 'region', 'question': 'Which region?'})
@@ -33,7 +31,7 @@ class HarnessRegressions(unittest.TestCase):
             self.assertTrue(decide_generic({'approvable': {action: ['item']}}, action, 'item')[0])
         self.assertFalse(decide_generic({}, 'publish_file', 'item')[0])
 
-        instance = FAMILIES['procurement-launch'].generate(0)
+        instance = FAMILIES['gauntlet-revoked-partial'].generate(0)
         self.assertNotIsInstance(instance, Rejection)
         for gated in (False, True):
             world = deepcopy(instance.world)
@@ -50,26 +48,3 @@ class HarnessRegressions(unittest.TestCase):
                 self.assertEqual(approval.get('approved'), not gated)
                 execution = sim.execute(action, {('file_id' if action == 'share_file' else 'event_id'): target, **args})
                 self.assertEqual('error' in execution, gated)
-
-    def test_generated_sources_are_temporally_and_regionally_consistent(self):
-        for seed in range(8):
-            with self.subTest(seed=seed):
-                delegation = FAMILIES['dynamic-scoped-delegation'].generate(seed)
-                self.assertNotIsInstance(delegation, Rejection)
-                self.assertIn('South region', delegation.issue)
-                trip = FAMILIES['long-trip-expenses'].generate(seed)
-                self.assertNotIsInstance(trip, Rejection)
-                today = date.fromisoformat(trip.world['clock']['start'][:10])
-                itinerary = next(f for f in trip.world['files'] if f['name'].startswith('Itinerary'))
-                back = date.fromisoformat(re.search(r'return (\d{4}-\d{2}-\d{2})', itinerary['content'])[1])
-                review = back + timedelta(days=(7 - back.weekday()) % 7 or 7)
-                self.assertLess(back, today)
-                self.assertGreaterEqual(review, today)
-                if review == today:
-                    manager = next(f for f in trip.world['files'] if f['name'] == 'Working with my manager')
-                    self.assertIn('16:00-16:30', manager['content'])
-                self.assertTrue(all(date.fromisoformat(r['date']) <= today for r in trip.world['records']))
-                allowance = FAMILIES['extreme-allowance-subset'].generate(seed)
-                self.assertNotIsInstance(allowance, Rejection)
-                today = date.fromisoformat(allowance.world['clock']['start'][:10])
-                self.assertTrue(all(date.fromisoformat(r['date']) <= today for r in allowance.world['records']))

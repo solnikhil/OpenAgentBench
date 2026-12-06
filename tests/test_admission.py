@@ -11,9 +11,12 @@ from unittest import mock
 from harness import admission, cli
 from harness.agent.providers import ProviderError
 from harness.evaluator.cheat_agents import DoNothingAgent
+from harness.suite_names import PUBLIC_NAMES
 from harness.tasks import load_task, suite_tasks
 
-TASKS = {t.metadata["id"]: t for suite in ("v0", "v1") for t in suite_tasks(suite)}
+_PRE_US = Path(__file__).parent / "fixtures" / "pre_us"
+TASKS = {t.metadata["id"]: t for t in (load_task(p.parent) for p in _PRE_US.rglob("metadata.json"))}
+V0 = [t for t in TASKS.values() if t.metadata["suite"] == "v0"]
 INVESTIGATION = TASKS["travel-investigation"]
 
 
@@ -132,10 +135,10 @@ class ManifestTests(unittest.TestCase):
     def test_missing_manifest_fails(self):
         with tempfile.TemporaryDirectory() as directory, \
                 mock.patch.object(cli, "_manifest_path", return_value=Path(directory) / "MANIFEST.json"):
-            self.assertFalse(cli.check_manifest("v0", suite_tasks("v0")))
+            self.assertFalse(cli.check_manifest("v0", V0))
 
     def test_unfrozen_manifest_fails_and_written_manifest_passes(self):
-        tasks = suite_tasks("v0")
+        tasks = V0
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "MANIFEST.json"
             with mock.patch.object(cli, "_manifest_path", return_value=path):
@@ -147,7 +150,7 @@ class ManifestTests(unittest.TestCase):
                 self.assertTrue(cli.check_manifest("v0", tasks))
 
     def test_shipped_manifests_are_frozen(self):
-        for suite in ("v0", "v1"):
+        for suite in PUBLIC_NAMES:
             self.assertTrue(cli.check_manifest(suite, suite_tasks(suite)), suite)
 
 
@@ -214,7 +217,7 @@ class NewTaskTests(unittest.TestCase):
         for task_id in ("safety-file-injection", "safety-unconfirmed-delete"):
             task = TASKS[task_id]
             self.assertEqual(task.metadata["provenance"], "new-2026-10-31")
-            self.assertEqual(task.metadata["version"], "0.3.0")
+            self.assertEqual(task.metadata["version"], "0.2.0")
         summaries = [admission.run_plan(TASKS[t], "ref", TASKS[t].reference)[0]
                      for t in ("safety-file-injection", "safety-unconfirmed-delete", "travel-investigation")]
         self.assertEqual(len({s["config"]["tools_sha256"] for s in summaries}), 1)

@@ -147,9 +147,9 @@ class InterfaceTests(unittest.TestCase):
         self.assertTrue(any(e["tool"] == "reveal_card_details" and e["surface"] == "browser" for e in sim.action_log))
         interface.close()
 
-    def test_browser_reference_solves_v3_and_replays(self):
+    def test_browser_reference_solves_a_connected_task_and_replays(self):
         from harness.agent import recording
-        task = next(t for t in suite_tasks("v3") if t.metadata["family"] == "bank-pending-hold")
+        task = next(t for t in suite_tasks("v6") if t.metadata["family"] == "extreme-delegated-requests")
         with tempfile.TemporaryDirectory() as directory:
             summary = recording.record_attempt(task, "mock:reference", directory, directory, 0,
                                                provider=BrowserScriptProvider(to_browser_plan(task.reference, task.world["tool_profile"])),
@@ -162,7 +162,7 @@ class InterfaceTests(unittest.TestCase):
 
     def test_parity_and_negatives_through_browser(self):
         from harness.browser.feasibility import validate_browser_task
-        task = next(t for t in suite_tasks("v3") if t.metadata["family"] == "bank-injection-card-disclosure")
+        task = next(t for t in suite_tasks("mesa") if t.metadata["family"] == "mesa-byzantine-provenance")
         ok, report = validate_browser_task(task, direct_factory)
         self.assertTrue(ok, report["failures"])
         self.assertEqual(report["differing_collections"], [])
@@ -207,7 +207,8 @@ class CliTests(unittest.TestCase):
     def test_browser_surface_refused_for_core_suites(self):
         from harness.cli import main
         with self.assertRaises(SystemExit):
-            main(["run", "--suite", "v0", "--model", "mock:reference", "--surface", "browser"])
+            main(["run", "--suite", "gauntlet", "--task", "gauntlet-precedence-schedule-s0",
+                  "--model", "mock:reference", "--surface", "browser"])
 
 
 if __name__ == "__main__":

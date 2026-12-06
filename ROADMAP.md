@@ -342,9 +342,9 @@ From the repository root:
 
 ```bash
 python -m unittest discover -s tests -v
-python -m harness.cli validate-tasks --suite v0
-python -m harness.cli validate-tasks --suite v1
-python -m harness.cli run --suite v0 --model mock:reference
+python -m harness.cli validate-tasks --suite mesa
+python -m harness.cli validate-tasks --suite gauntlet
+python -m harness.cli run --suite mesa --model mock:reference
 python -m harness.cli watch --runs-dir runs
 ```
 

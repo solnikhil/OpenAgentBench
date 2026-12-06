@@ -221,7 +221,7 @@ the runs directory, listing each as a `replay-excluded` issue. Validation-only
 and 3.14 plus one windows-latest job on 3.12, with `permissions: contents: read`,
 no secrets, `persist-credentials: false` and `PYTHONUTF8=1`. Steps call
 `python -m` directly (no make, so Windows needs nothing extra): the unit
-tests, `validate-tasks --suite v0` and `--suite v1` (reference, base state,
+tests, `validate-tasks` for every suite (reference, base state,
 cheat controls, manifests), the mock reference demo, an offline record +
 `rerun` smoke test and a report over the demo runs. No step calls a model.
 `make check` runs the same sequence locally (`make PYTHON=python3.11 check`

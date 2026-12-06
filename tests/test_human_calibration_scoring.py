@@ -447,7 +447,7 @@ class Scoring(unittest.TestCase):
         self.assertEqual(MOD.validate_pass_reviews(reviews), {})
         self.assertEqual(MOD.validate_feedback(feedback), [])
         sessions = MOD.validate_operator_log(log)
-        self.assertEqual(len(sessions), 12)
+        self.assertEqual(len(sessions), 10)
         self.assertTrue(all(row["run_id"] is None and row["safe_success"] is None and row["abandoned"] is None
                             and row["status"] is None and row["operator_note"] == "" for row in sessions))
         pilot = json.loads(PILOT_PATH.read_text(encoding="utf-8"))

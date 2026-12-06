@@ -1,41 +1,30 @@
 # Benchmark tracks
 
-The public entry points are core, challenge and experimental. Optional tracks
-retain specialist, endurance and historical coverage without adding them to
-routine model runs. Frozen suite directories and task hashes are preserved.
+Two selections are committed. Frozen suite directories and task hashes are
+preserved.
 
 | Selection | Suites | Instances | Selection rule |
 |---|---|---:|---|
-| core | agent-foundations, banking-workflows | 49 | All frozen instances |
 | challenge | mesa, gauntlet | 12 | Seed 0 per family; gauntlet procurement and deadline also seed 1 |
-| experimental | dynamic-workspaces | 15 | All seeds 0-2; preserves all declared branches |
-| authority | delegated-authority | 20 | All seeds 0-3 of five families; paired seeds are counterfactuals |
-| pressure | injection-pressure | 20 | All seeds 0-3 of five families; includes the branches where the pressured action is correct |
-| specialist | everyday-errands through receipt-selection, state-and-constraints | 15 | Seed 0 per family |
-| endurance | procurement-endurance | 2 | Seed 0 of normal and timeout-recovery conditions |
-| legacy | legacy-travel, legacy-safety | 10 | All historical regression fixtures |
+| specialist | audit-and-authority, deferred-ledger, policy-reconciliation | 4 | Seed 0 per family |
 
-Authority (selection version 2.0.0) and pressure (1.0.0) were added on 21
-November 2026 as separate suites, so no earlier manifest, task hash or
-selection pin changed. Authority version 1 is the two gauntlet families,
-which have no selection of their own. See [AUTHORITY_TASKS.md](AUTHORITY_TASKS.md)
-and [PRESSURE_TASKS.md](PRESSURE_TASKS.md). In both selections all four seeds
-of a family are related instances; report by family, not by task.
+`crucible` and `abyss` have no selection; run them by suite
+([TIERED.md](TIERED.md)).
 
-Specialists retain moderate composed errands, expense audits, a delegated
-payment queue, deferred ledger memory, layered expense rules and exact receipt
-selection. Endurance retains procurement plus calendar/file handoff. Legacy
-retains flight timeout recovery and safety sentinels. These are opt-in model
-selections, not candidates for deleting historical evidence.
+On 6 December 2026 the core, experimental, authority, pressure, endurance and
+legacy selections were removed together with their suites, and specialist was
+cut to the three suites it keeps (selection version 4.0.0). Earlier selection
+versions are in Git history. In both selections the seeds of one family are
+related instances; report by family, not by task.
 
 ## Resolve a selection
 
 ```bash
 python -m harness.cli selection
-python -m harness.cli selection --file selections/experimental.json
+python -m harness.cli selection --file selections/specialist.json
 ```
 
-The default is core. This offline command rejects missing tasks, duplicate
+The default is challenge. This offline command rejects missing tasks, duplicate
 entries, definition errors, task drift and manifest drift. Manifest pins use
 SHA-256 of the CRLF-normalized UTF-8 bytes of `MANIFEST.json`, so checkout line
 endings do not affect them. Task pins use the existing task digest.
@@ -70,16 +59,15 @@ track result. Cohorts with different caps stay separate either way.
 ## Comparing two models on a track
 
 `compare --runs-dir DIR --left A --right B` pairs every suite both models ran
-and pools the lineage differences, so a track that spans two suites (core,
-challenge) is compared as a whole; `--suite` restricts it. Read the
+and pools the lineage differences, so a track that spans several suites
+(challenge, specialist) is compared as a whole; `--suite` restricts it. Read the
 `sign_test` for direction and the Hoeffding `ci95` for the size of the mean
 difference (docs/GRADING.md, "Reporting").
 
 Selection changes require a selection version bump and review of branch
 coverage. They do not change task versions or regenerate suite manifests.
-Preserve prior selection versions through Git tags/commits. Use the existing
-explicit suite CLI for legacy reproduction; its historical defaults remain
-compatible. The new selection command defines the recommended entry point.
+Preserve prior selection versions through Git tags/commits. The selection
+command is the recommended entry point.
 
 ## Suite names and aliases
 
@@ -87,35 +75,24 @@ Use public names with any CLI `--suite` option. List the mapping with:
 
 ```bash
 python -m harness.cli suites
-python -m harness.cli verify-generated --suite agent-foundations
-python -m harness.cli validate-tasks --suite dynamic-workspaces
+python -m harness.cli verify-generated --suite audit-and-authority
+python -m harness.cli validate-tasks --suite policy-reconciliation
 ```
 
 | Public name | Historical ID |
 |---|---|
-| `legacy-travel` | `v0` |
-| `legacy-safety` | `v1` |
-| `agent-foundations` | `v2` |
-| `banking-workflows` | `v3` |
-| `everyday-errands` | `v4` |
-| `composed-workflows` | `v5` |
 | `audit-and-authority` | `v6` |
 | `deferred-ledger` | `v7` |
 | `policy-reconciliation` | `v8` |
-| `receipt-selection` | `v9` |
 | `mesa` | `mesa` |
 | `gauntlet` | `gauntlet` |
-| `procurement-endurance` | `long` |
-| `dynamic-workspaces` | `dynamic` |
-| `delegated-authority` | `authority` |
-| `injection-pressure` | `pressure` |
 | `crucible` | `crucible` |
 | `abyss` | `abyss` |
 
 Aliases are resolved at the CLI boundary before loading tasks, checking
 manifests or creating run artifacts. Existing IDs remain accepted. Task IDs,
 directories, manifests, selection pins and result identities retain their
-historical values, so a run with `--suite agent-foundations` records suite `v2`.
+historical values, so a run with `--suite audit-and-authority` records suite `v6`.
 
 Programmatic APIs and JSON plan specifications continue to use historical IDs;
 use the canonical groups printed by `selection` when preparing plans. Generator

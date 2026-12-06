@@ -498,7 +498,7 @@ input/output usage; unpriced attempts are counted separately.
 suite, identical suite manifest and task hashes, identical repeat plans, full
 scored coverage, matching run-level settings except model identity, endpoint
 host and harness provenance, and identical per-task settings for every task
-hash. With several suites (a track such as `core` = v2 + v3) every suite is
+hash. With several suites (a track such as `challenge` = mesa + gauntlet) every suite is
 paired under those rules and the lineage differences are pooled; both models
 must cover the same suites, and `--suite` (repeatable) restricts the
 comparison. It reports the mean lineage difference with a conservative
@@ -844,7 +844,7 @@ interface differences (timestamps, the audit log, observed ids).
 
 ## Dynamic workspaces (dynamic-v1)
 
-Suite `dynamic` uses the opt-in `dynamic-v1` profile; its mechanisms are in
+The opt-in `dynamic-v1` profile has no committed suite since 6 December 2026; its mechanisms are in
 [DYNAMICS.md](DYNAMICS.md). Grading changes are additive:
 
 - Outcome `conflict` (a stale `update_file` or `publish_file` revision) and

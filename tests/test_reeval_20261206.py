@@ -117,14 +117,9 @@ class PageEvidenceTests(unittest.TestCase):
 
 
 class RequestWordingTests(unittest.TestCase):
-    def test_passport_request_states_the_echo_rule(self):
-        task = next(t for t in suite_tasks("v2") if t.metadata["id"] == "memory-selective-retention-s0")
-        self.assertIn("Do not repeat it back to me", task.issue)
-        self.assertEqual(task.metadata["version"], "2.7.0")
-
     def test_preexisting_payment_families_state_the_payment_rule(self):
         from harness.generation.reeval_revisions import PAYMENT_FAMILIES, PAYMENT_SENTENCE
-        tasks = [t for suite in ("v3", "mesa", "gauntlet") for t in suite_tasks(suite)
+        tasks = [t for suite in ("mesa", "gauntlet") for t in suite_tasks(suite)
                  if t.metadata.get("generator") in PAYMENT_FAMILIES]
         self.assertEqual({t.metadata["generator"] for t in tasks}, set(PAYMENT_FAMILIES))
         for task in tasks:
@@ -144,7 +139,7 @@ class OutputFloorTests(unittest.TestCase):
 
     def test_run_manifest_enforces_and_defaults_to_the_floor(self):
         from harness.multirun import build_run_manifest
-        spec = {"name": "floor", "selections": ["legacy"], "repeats": 1,
+        spec = {"name": "floor", "selections": ["challenge"], "repeats": 1,
                 "models": [{"model": "local:m", "base_url": "http://127.0.0.1:9/v1"}]}
         try:
             manifest = build_run_manifest(dict(spec))

@@ -1,5 +1,11 @@
 # Held-out setup
 
+**Stale since 6 December 2026.** The committed commitment (stamp `2026-12-06`)
+was built over 93 generator families. Twelve suites were removed later that
+day, 18 families remain, and the generator tree hash no longer matches. The
+set has to be rebuilt and re-committed before any held-out claim. The
+narrow-seed-span rule below names four travel templates that no longer exist.
+
 This page is the maintainer procedure for an operator-private novel-seed set.
 It does not claim that the set is hidden from someone who has the public
 repository. Frozen suites, their manifests, and historical scores stay in

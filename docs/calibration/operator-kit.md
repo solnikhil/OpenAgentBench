@@ -82,7 +82,7 @@ page you hand to a solver or to `reviewer-19`. Nothing executes in it: a
 solver reads a snapshot and writes an answer. Use it for the reviewer and
 for ratings. It does not produce a session.
 
-The workbook shows the packet instructions and six tasks. It never exposes
+The workbook shows the packet instructions and five tasks. It never exposes
 answer keys, and it never computes `safe_success`. Grading stays on the
 operator machine, in `scripts/score_human_calibration.py`, from `solve`
 summaries and from the JSON the page exports. This page is not
@@ -105,7 +105,7 @@ command exits 0.
 Solvers export one JSON file. The reviewer exports `manual-labels.json`,
 `pass-sample-review.json`, and a merged `solver-feedback.json`. Those files
 follow [COLLECTION_FORMAT.md](COLLECTION_FORMAT.md). The page names tasks
-`seat-01` through `seat-06`. Map those ids back to pilot `task_id`s on the
+`seat-01` through `seat-05`. Map those ids back to pilot `task_id`s on the
 operator machine, then score with the command in the turnkey workflow:
 
 ```bash
@@ -187,8 +187,7 @@ until it exits, record the summary, then start the next seat.
 `solve` hardcodes a 400-step cap and a 3600-second timeout
 (`harness/human.py`). There is no CLI flag for either. The summary is written
 with `validation_only: true` and `human_calibration: true`. Task metadata
-ceilings are lower (300 steps on the gauntlet tasks, 160 on the procurement
-task). Record the human caps with the session. Do not tell the solver either
+ceilings are lower (300 steps on the gauntlet tasks). Record the human caps with the session. Do not tell the solver either
 number.
 
 `--surface api` and `--surface browser` are separate conditions. This pilot
@@ -275,20 +274,6 @@ python -m harness.cli solve --suite gauntlet --task gauntlet-deadline-liquidity-
 python -m harness.cli solve --suite gauntlet --task gauntlet-deadline-liquidity-s1 --participant participant-19a --out runs/humans
 python -m harness.cli solve --suite gauntlet --task gauntlet-deadline-liquidity-s0 --participant participant-19b --out runs/humans
 python -m harness.cli solve --suite gauntlet --task gauntlet-deadline-liquidity-s1 --participant participant-19b --out runs/humans
-```
-
-Procurement instance `procurement-launch-s1`, family `procurement-launch`,
-version **1.7.0**, suite `long` (public name `procurement-endurance`),
-lineage `launch-procurement-template`. Both solvers take this instance only.
-Seeds `s0` and `s2`, and `procurement-launch-recovery`, are not seats.
-
-| Task | Manifest hash |
-|---|---|
-| `procurement-launch-s1` | `226140ce6d0e89ee51793750cfc125f01bd36a69f0061fe2837b1659ef020b1b` |
-
-```bash
-python -m harness.cli solve --suite long --task procurement-launch-s1 --participant participant-19a --out runs/humans
-python -m harness.cli solve --suite long --task procurement-launch-s1 --participant participant-19b --out runs/humans
 ```
 
 The issue text the solver sees is whatever `solve` prints. The operator does

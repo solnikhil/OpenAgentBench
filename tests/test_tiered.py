@@ -52,8 +52,6 @@ class CatalogTests(unittest.TestCase):
     def test_catalogs_are_separate_and_earlier_catalogs_are_untouched(self):
         self.assertEqual(CATALOGS["crucible"], t.CRUCIBLE_IDS)
         self.assertEqual(CATALOGS["abyss"], t.ABYSS_IDS)
-        self.assertEqual(len(CATALOGS["v2"]), 40)
-        self.assertEqual(len(CATALOGS["v3"]), 9)
         for name, ids in CATALOGS.items():
             if name not in ("crucible", "abyss"):
                 self.assertFalse(set(ids) & set(t.TIERED_IDS), name)

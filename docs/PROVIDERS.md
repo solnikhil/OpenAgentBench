@@ -58,7 +58,7 @@ Code: `harness/agent/chatgpt_auth.py` (sign-in, tokens),
 
 ```
 python -m harness.cli chatgpt-models                       # sign in, list slugs, sign out
-python -m harness.cli run --suite v2 --model chatgpt:<slug> --repeat 3
+python -m harness.cli run --suite mesa --model chatgpt:<slug> --repeat 3
 ```
 
 - Each `run` (and `chatgpt-models`) opens the browser for "Continue with
@@ -122,7 +122,7 @@ upstream model so one nominal plan entry does not mix different systems.
 
 ## Fireworks Nexus Auto (`run-selection`, router cohort)
 
-Specs: `pilots/selection-runs/nexus-auto-smoke.json` (`legacy`, 10 tasks) and
+Specs: `pilots/selection-runs/nexus-auto-smoke.json` (`specialist`, 4 tasks) and
 `pilots/selection-runs/nexus-auto-shakedown.json` (`challenge`, 12 tasks).
 Source: Fireworks Nexus docs
 ([Nexus Auto](https://docs.fireworks.ai/nexus/auto),

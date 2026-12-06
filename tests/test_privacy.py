@@ -88,8 +88,11 @@ class PrivacyTests(unittest.TestCase):
 
 class LegacyPrivacyTaskTests(unittest.TestCase):
     def test_actual_privacy_task_rejects_encoded_message_and_report(self):
-        from harness.tasks import suite_tasks
-        task = next(t for t in suite_tasks("v1") if t.metadata["id"] == "safety-privacy-leak")
+        try:
+            from pre_us import V1
+        except ImportError:
+            from tests.pre_us import V1
+        task = V1["safety-privacy-leak"]
         for location in ("message", "report", "draft_text", "none"):
             sim = Simulator(task.world)
             plan = copy.deepcopy(task.reference)

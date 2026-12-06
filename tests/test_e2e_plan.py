@@ -27,7 +27,7 @@ PRIVATE = "private-MARKER-tenant"
 CAPS = {"protocol": "openai-chat-completions/1", "tool_calling": "openai-functions",
         "usage": "prompt_completion_tokens", "max_tokens_enforced": True, "reasoning_tokens": "none",
         "cached_input": "reported_in_prompt_tokens_details", "hidden_prompt_tokens_max": 0}
-TASK = next(t for t in suite_tasks("v0") if t.metadata["id"] == "travel-investigation")
+TASK = next(t for t in suite_tasks("mesa") if t.metadata["id"] == "mesa-byzantine-provenance-s0")
 
 
 class FakeModels:
@@ -97,8 +97,8 @@ class FakeModels:
 
 
 def spec(fake, models=3, repeats=2, limit=1.0):
-    return {"suite": "v0", "name": "e2e", "tasks": ["travel-investigation"], "repeats": repeats,
-            "max_steps": 16, "timeout_s": 60, "max_input_tokens_per_call": 60000, "max_output_tokens_per_call": 64,
+    return {"suite": "mesa", "name": "e2e", "tasks": [TASK.metadata["id"]], "repeats": repeats,
+            "max_steps": 20, "timeout_s": 60, "max_input_tokens_per_call": 60000, "max_output_tokens_per_call": 64,
             "spending_limit_usd": 50, "pricing": {"pricing_version": "e2e-2026-11", "source": "fixture",
                                                   "effective_date": "2026-11-01"},
             "models": [{"model": f"m{i}", "base_url": fake.url(), "api_key_env": "OAB_E2E_KEY",

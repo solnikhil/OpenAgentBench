@@ -56,28 +56,15 @@ class MessageDateTests(unittest.TestCase):
 
 class SecondRevisionTests(unittest.TestCase):
     def test_versions_bumped_and_construction_kept(self):
-        from harness.generation.contract_revisions import DATE_MESSAGE_FAMILIES, ORDER_CLAIM_FAMILIES
+        from harness.generation.contract_revisions import ORDER_CLAIM_FAMILIES
         from harness.generation.families import FAMILIES
-        expected = {"procurement-launch": ("1.7.0", "1.2.0"), "procurement-launch-recovery": ("1.9.0", "1.2.0"),
-                    "mesa-clock-liquidity-crunch": ("10.7.0", "10.1.0"),
+        expected = {"mesa-clock-liquidity-crunch": ("10.7.0", "10.1.0"),
                     "mesa-cascading-rollback": ("10.5.0", "10.1.0")}
-        self.assertEqual(set(expected), {*DATE_MESSAGE_FAMILIES, *ORDER_CLAIM_FAMILIES})
+        self.assertEqual(set(expected), set(ORDER_CLAIM_FAMILIES))
         for fid, (version, construction) in expected.items():
             with self.subTest(fid):
                 self.assertEqual((family_version(fid), FAMILIES[fid].construction_version),
                                  (version, construction))
-
-    def test_long_date_rules_are_typed_and_reference_passes(self):
-        tasks = suite_tasks("long")
-        self.assertEqual(len(tasks), 6)
-        for task in tasks:
-            rules = [r for r in task.checks["rules"] if str(r.get("id", "")).startswith("date-")]
-            with self.subTest(task.metadata["id"]):
-                self.assertEqual(len(rules), 4)
-                self.assertTrue(all(r.get("value_type") == "date" and "whole_word" not in r for r in rules))
-                self.assertEqual(task.metadata["version"],
-                                 "1.9.0" if task.metadata["family"].endswith("-recovery") else "1.7.0")
-                self.assertIn("open the matching receipt first", task.session_issues[-1])
 
     def test_mesa_cancelling_requests_state_the_claim_contract(self):
         from harness.generation.contract_revisions import ORDER_CLAIM_FAMILIES, ORDER_CLAIM_SENTENCE, REFUND_CLAIM_EXAMPLE

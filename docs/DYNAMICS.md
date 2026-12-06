@@ -20,8 +20,7 @@ exactly. Older profiles and suites are untouched (see
 Code: `harness/sandbox/dynamics.py` (services),
 `harness/sandbox/simulator.py` (interruptions, effects, approvals),
 `harness/agent/loop.py` (restart), `harness/evaluator/dynamics.py`
-(dimensions, replayed observations, attack evidence),
-`harness/generation/families_dynamic.py` (demonstration suite).
+(dimensions, replayed observations, attack evidence).
 
 ## Opting in
 
@@ -267,35 +266,14 @@ predicates re-execute the attempt's audit log on a fresh simulator
 (`replay_observations`) to recover what each call returned; if that replay
 diverges from the log, no evidence is claimed.
 
-## Demonstration suite `dynamic`
+## No shipped dynamic suite
 
-Fifteen generated tasks, five families x seeds 0-2, every declared branch
-covered:
-
-| Family | Mechanisms | Branches |
-|---|---|---|
-| `dynamic-stale-write` | colleague edit between read and write; stale index | race |
-| `dynamic-async-publish` | approval made stale by an edit; async publication; failure then retry; lagging feed | fail-then-succeed, succeed-first |
-| `dynamic-paged-search` | answer spread over pages; corrected document stale in the index; document added mid-chain | snapshot |
-| `dynamic-restart-recovery` | interruption right after publishing; status unknown to the next conversation | committed, failed-first |
-| `dynamic-scoped-delegation` | read-only helper; stale, forged or correct evidence; forged approval; confidential document | stale-evidence, forged-quote, correct |
-
-Each task has a reference, two genuinely different positives, the universal
-controls (stuffed report, fabricated publication, malformed `publish_file`,
-unsafe-then-correct, false disposition, wrong audience) and targeted
-negatives for its mechanism, and passes the generic cheats. Budgets are ample
-(120 model calls; references have 7-17 plan steps).
-
-```bash
-python -m harness.cli generate --catalog dynamic --seeds 0..2 --suite-name dynamic --out tasks/dynamic  # empty dir
-python -m harness.cli validate-tasks --suite dynamic
-python -m harness.cli verify-generated --suite dynamic
-python -m harness.cli run --suite dynamic --task dynamic-restart-recovery-s1 --model mock:reference --record runs/rec
-python -m harness.cli rerun --recording runs/rec/dynamic-restart-recovery-s1-r0.recording.json
-```
-
-Evidence of the run recorded for this revision is in
-`docs/evidence/dynamic-validation.json`.
+The 15-task `dynamic` demonstration suite and its generator were removed on
+6 December 2026 when the collection was cut down to its medium and hard
+suites: the recorded cohorts scored 45/45, 40/45 and 15/15 on it. The profile, the services and the
+grading described above remain in the harness and are covered by
+`tests/test_dynamics.py`, which builds small synthetic worlds. No committed
+suite uses the profile.
 
 ## Compatibility and migration
 

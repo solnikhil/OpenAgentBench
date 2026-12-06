@@ -237,11 +237,11 @@ def load_task(path: Path) -> Task:
                 task_digest(raw), error, sessions if isinstance(sessions, dict) else None)
 
 
-def suite_tasks(suite="v0"):
+def suite_tasks(suite):
     base = ROOT / "tasks" / suite
     if not base.exists():
         return []
     # A task is any directory that holds a metadata.json, so suites may group
-    # tasks into sub-folders (e.g. tasks/v1/safety/<task>).
+    # tasks into sub-folders.
     paths = sorted(p.parent for p in base.rglob("metadata.json"))
     return [load_task(path) for path in paths]

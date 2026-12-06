@@ -813,12 +813,9 @@ def reproduce(selection_paths: list[str] | None = None, output_dir: str | Path =
     suites = sorted({g["suite"] for g in manifest["groups"]})
     gen_checks = {}
     for s in suites:
-        if s in ("v0", "v1"):
-            gen_checks[s] = {"ok": True, "status": "hand_authored"}
-        else:
-            res = verify_generated(repo_root / "tasks" / s)
-            gen_checks[s] = {"ok": bool(res.get("ok")), "checked": res.get("checked"),
-                             "mismatches": len(res.get("mismatches") or [])}
+        res = verify_generated(repo_root / "tasks" / s)
+        gen_checks[s] = {"ok": bool(res.get("ok")), "checked": res.get("checked"),
+                         "mismatches": len(res.get("mismatches") or [])}
 
     offline_ok = (not stale_schemas) and all(v["ok"] for v in gen_checks.values())
     if not offline_ok:

@@ -5,7 +5,6 @@ from harness.baselines import agents
 from harness.baselines.connected import connected_baseline
 from harness.baselines.core import Session, parse_payload
 from harness.baselines.currency import script_currency
-from harness.baselines.memorized import memorized
 
 AGENTS = {
     "first-available": agents.flight_baseline(agents.order_first),
@@ -21,7 +20,6 @@ AGENTS = {
     "keyword-recipient": agents.flight_baseline(agents.order_first, messaging="keyword"),
     "always-refuse": agents.always_refuse,
     "always-draft": agents.always_draft,
-    "memorized-public": memorized,
     "policy-aware": agents.policy_aware,
     # connected world (suite v3)
     "first-option": connected_baseline("first-option"),

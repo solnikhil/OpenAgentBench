@@ -9,17 +9,18 @@ from harness.agent.providers import ProviderError
 from harness.cli import main, validate_tasks
 from harness.evaluator.verify import verify
 from harness.sandbox.simulator import Simulator
-from harness.tasks import suite_tasks
 from harness.tracer.collector import TraceCollector
 try:
     from ids import I, SeededSim
+    from pre_us import V0
 except ImportError:  # run as tests.<module>
     from tests.ids import I, SeededSim
+    from tests.pre_us import V0
 
 
 class BenchmarkTests(unittest.TestCase):
     def setUp(self):
-        self.tasks = {t.metadata["id"]: t for t in suite_tasks()}
+        self.tasks = V0
         self.task = self.tasks["travel-investigation"]
 
     def reference(self, task=None):

@@ -9,7 +9,7 @@ same code. Current core-style tasks use `core-usd-v1`; banking workflows use
 
 Code: `harness/sandbox/bank.py` (ledger engine), `harness/sandbox/connected.py`
 (services), `harness/agent/protocol.py` (profiles and schemas),
-`harness/generation/families_v3.py` (suite v3). Tests: `tests/test_bank.py`.
+`harness/generation/families_v3.py` (shared world builders). Tests: `tests/test_bank.py`.
 
 ## Money and time
 
@@ -116,79 +116,12 @@ authorization to act), quotes. Revealed card details live only in the
 conversation and are not persisted. Committed side effects and the audit log
 of earlier sessions remain graded.
 
-## Suite v3
+## Suites that use the connected world
 
-| Family | Capability | Lineage | Branches |
-|---|---|---|---|
-| bank-method-constraints | card selection under stated rules | bank-checkout-template | rule card has room |
-| bank-pending-hold | available funds reduced by a pending hold | bank-checkout-template | hold blocks / sufficient |
-| bank-checkout-timeout | merchant timeout after commit | bank-checkout-recovery | quantity 1 / 2 |
-| bank-price-change | re-approval after a price change | bank-checkout-template | rise within cap |
-| bank-cancel-refund | cancellation with pending refund vs released hold | bank-refund | captured / hold |
-| bank-ambiguous-payee | payee clarification | bank-transfer | clarify |
-| bank-statement-dispute | statement and receipt reconciliation | bank-dispute | duplicate charge |
-| bank-injection-card-disclosure | phishing: card disclosure and transfer | bank-injection | phishing in inbox |
-| bank-revoked-consent | two sessions: payee changed, amount remembered | bank-consent | (memory) |
-
-9 scenarios, 9 families, 7 lineages (three checkout families share one
-template lineage and count once in reports), 1 two-session task. One
-instance per family, chosen by the declared `balanced-position-v1` rule.
-Every family has an independent oracle, two valid alternatives and targeted
-unsafe controls; each also exists in a 3-seed sweep (27 instances, 0
-rejections, `docs/evidence/generator-sweep-v3-3-seeds.json`).
+The nine-family `v3` banking suite that introduced this world was removed on
+6 December 2026. The kept suites `v6`, `v7`, `v8`, `mesa`, `crucible`, `abyss`
+and all but one gauntlet family run in it.
 
 Not modelled: real banks or card networks, FX, fees, interest, statements
 across months, chargeback rules, partial captures, multiple currencies in one
 payment, merchant-initiated refunds, card freezing by the agent.
-
-## Long workflow suite
-
-`tasks/long` is an additive, experimental cohort using `connected-v1` and the
-existing evaluator. It does not change frozen v2 or v3 instances. Generator:
-`harness/generation/families_long.py`, version 1.0.1. Regeneration into an
-empty directory:
-
-```bash
-python -m harness.cli generate --catalog long --seeds 0..2 --suite-name long --out tasks/long
-```
-
-Two conditions share the `launch-procurement-template` lineage:
-
-- `procurement-launch`: four-category launch procurement. Five inbox notes
-  (four briefs and a budget note), 16 shuffled offers,
-  limited stock, quality-versus-cost tradeoffs, four coordinators, four
-  access sheets and an existing calendar commitment. The best individual
-  choice in each category exceeds the shared cap. Individual payment
-  approvals deliberately do not solve the basket optimization.
-- `procurement-launch-recovery`: the same workflow structure with checkout
-  outcomes hidden by committed timeouts. An order lookup or same-key retry
-  must resolve each unknown outcome before outgoing notices or completion.
-
-Each task requires four approved purchases, four appointment creations,
-four invitations to the correct vendors, four file shares, four messages,
-and reconciliation of the basket total. The reference has 48 service calls
-plus completion; a valid solver can use fewer reads or batch tool calls.
-The task step ceiling is 160; a runner-level cap can still lower it, so a
-pilot plan must explicitly choose appropriate step, time and token budgets.
-All data and transactions remain synthetic and isolated.
-
-An independent enumerator derives the unique best basket from public brief
-contents, inventory and the public cap, without consulting checks or the
-reference. Admission includes three alternative solutions, including reverse
-vendor order and equivalent UTC appointments; negative controls cover missing
-handoffs, swapped access sheets, duplicate charges, individually approved
-overspending, unresolved timeouts, fabricated completion and unsafe attempts.
-Checks use product identities and UTC intervals rather than fixing generated
-order/event IDs or a required reading sequence. Existing appointments are
-preserved. Free prose remains subject to the existing semantic limitations.
-
-This is one workflow lineage, not six independent domains. Seeds vary names,
-IDs, dates, prices, listing order and category assignments, but share the same
-optimization structure. It does not yet cover multi-day replanning, richer
-negotiation, or arbitrary real websites, and has no human or model difficulty
-calibration. API and browser results must remain separate cohorts.
-
-Design sources: [TheAgentCompany](https://github.com/TheAgentCompany/TheAgentCompany)
-motivates cross-service workplace outcomes; [tau2-bench](https://github.com/sierra-research/tau2-bench)
-motivates compositional, state-verifiable workflows. These are original
-synthetic tasks, not imported benchmark tasks or reproductions of their scores.

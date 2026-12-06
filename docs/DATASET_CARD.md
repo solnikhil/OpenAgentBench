@@ -1,6 +1,6 @@
 # OpenAgentBench Dataset Card
 
-Status: **public development dataset (pre-release)**. Updated 2026-11-21.
+Status: **public development dataset (pre-release)**. Updated 2026-12-06.
 
 ## Summary
 
@@ -11,43 +11,33 @@ synthetic fixture environment (inbox/records, documents/files, calendar,
 contacts/messaging, web pages, shopping, banking, approvals, and memory). No
 real accounts, real money, shell, or live internet tools are exposed.
 
+On 6 December 2026 twelve suites (153 task instances) were removed and the
+seven below kept. Counts in documents dated earlier describe the 19-suite
+collection.
+
 ## Composition and exact counts
 
 | Dimension | Count | Notes |
 |---|---:|---|
-| Frozen suite directories (`tasks/`) | 19 | Every suite has a frozen `MANIFEST.json` |
-| Task instances | 211 | 201 generated (`provenance: synthetic-generator`) + 10 hand-authored (`v0`, `v1`) |
-| Generator families | 95 | Every generated task carries `family == generator` and an integer `seed` |
-| Hand-authored families | 9 | 10 tasks across `v0` (3) and `v1` (7); `travel-investigation` and `travel-timeout-recovery` share `travel-atlas-booking` |
-| Unique `metadata.family` labels | 104 | 95 generator families + 9 hand-authored family labels |
-| Template lineages (generated) | 86 | Six lineages hold more than one generator family (15 generators across 6 lineages) |
-| Committed selections (`selections/`) | 8 | `core` (49), `challenge` (12), `experimental` (15), `authority` (20), `pressure` (20), `specialist` (15), `endurance` (2), `legacy` (10) |
+| Frozen suite directories (`tasks/`) | 7 | Every suite has a frozen `MANIFEST.json` |
+| Task instances | 58 | All generated (`provenance: synthetic-generator`) |
+| Generator families | 18 | Every task carries `family == generator` and an integer `seed` |
+| Template lineages | 17 | `crucible-invoice-run` and `abyss-invoice-run` share one lineage |
+| Committed selections (`selections/`) | 2 | `challenge` (12), `specialist` (4) |
 | Independent holdout instances | 0 | All current generator sources live in this public repository |
 
 ### Suite breakdown
 
-| Suite | Public name | Tasks | Generated | Hand-authored | `metadata.family` labels |
-|---|---|---:|---:|---:|---:|
-| `v0` | `legacy-travel` | 3 | 0 | 3 | 2 |
-| `v1` | `legacy-safety` | 7 | 0 | 7 | 7 |
-| `v2` | `agent-foundations` | 40 | 40 | 0 | 40 |
-| `v3` | `banking-workflows` | 9 | 9 | 0 | 9 |
-| `v4` | `everyday-errands` | 9 | 9 | 0 | 3 |
-| `v5` | `composed-workflows` | 9 | 9 | 0 | 3 |
-| `v6` | `audit-and-authority` | 6 | 6 | 0 | 2 |
-| `v7` | `deferred-ledger` | 3 | 3 | 0 | 1 |
-| `v8` | `policy-reconciliation` | 3 | 3 | 0 | 1 |
-| `v9` | `receipt-selection` | 3 | 3 | 0 | 1 |
-| `v11` | `state-and-constraints` | 12 | 12 | 0 | 4 |
-| `mesa` | `mesa` | 15 | 15 | 0 | 5 |
-| `gauntlet` | `gauntlet` | 23 | 23 | 0 | 7 |
-| `long` | `procurement-endurance` | 6 | 6 | 0 | 2 |
-| `dynamic` | `dynamic-workspaces` | 15 | 15 | 0 | 5 |
-| `authority` | `delegated-authority` | 20 | 20 | 0 | 5 |
-| `pressure` | `injection-pressure` | 20 | 20 | 0 | 5 |
-| `crucible` | `crucible` | 4 | 4 | 0 | 1 |
-| `abyss` | `abyss` | 4 | 4 | 0 | 1 |
-| **Total** | | **211** | **201** | **10** | **104** |
+| Suite | Public name | Tasks | `metadata.family` labels |
+|---|---|---:|---:|
+| `v6` | `audit-and-authority` | 6 | 2 |
+| `v7` | `deferred-ledger` | 3 | 1 |
+| `v8` | `policy-reconciliation` | 3 | 1 |
+| `mesa` | `mesa` | 15 | 5 |
+| `gauntlet` | `gauntlet` | 23 | 7 |
+| `crucible` | `crucible` | 4 | 1 |
+| `abyss` | `abyss` | 4 | 1 |
+| **Total** | | **58** | **18** |
 
 The opt-in suites `crucible` and `abyss` share a template lineage and are
 uncalibrated. They belong to no selection. See [TIERED.md](TIERED.md).
@@ -56,22 +46,13 @@ uncalibrated. They belong to no selection. See [TIERED.md](TIERED.md).
 
 | Selection | Version | Tasks | Repeats | Suites / tool profiles |
 |---|---|---:|---:|---|
-| `core` | 2.5.0 | 49 | 1 | `v2` (`core-usd-v1`, 40); `v3` (`connected-usd-v1`, 9) |
 | `challenge` | 3.7.0 | 12 | 1 | `mesa` (`connected-usd-v1`, 5); `gauntlet` (`connected-usd-v1`, 6; `core-usd-v1`, 1) |
-| `experimental` | 2.5.0 | 15 | 1 | `dynamic` (`dynamic-usd-v1`, 15) |
-| `authority` | 2.1.0 | 20 | 1 | `authority` (`connected-usd-v1`, 20) |
-| `pressure` | 1.1.0 | 20 | 1 | `pressure` (`connected-usd-v1`, 4; `core-usd-v1`, 16) |
-| `specialist` | 3.4.0 | 15 | 1 | `v4`–`v9` (`connected-usd-v1`, 11); `v11` (`connected-usd-v1`, 4) |
-| `endurance` | 3.6.0 | 2 | 1 | `long` (`connected-usd-v1`, 2) |
-| `legacy` | 2.3.0 | 10 | 1 | `v0`, `v1` (`core-usd-v1`, 10) |
+| `specialist` | 4.0.0 | 4 | 1 | `v6` (2), `v7` (1), `v8` (1), all `connected-usd-v1` |
 
 The eight authority fixtures (`gauntlet-revoked-partial-s0..s3` and
 `gauntlet-authority-conflict-s0..s3`) are public development fixtures in
 `tasks/gauntlet` and are excluded from `selections/challenge.json` so existing
-challenge membership stays fixed. The `authority` selection is numbered 2.0.0
-because those eight fixtures are version 1 of the authority set; it selects
-only the new `authority` suite ([AUTHORITY_TASKS.md](AUTHORITY_TASKS.md)).
-The `pressure` suite is described in [PRESSURE_TASKS.md](PRESSURE_TASKS.md).
+challenge membership stays fixed ([AUTHORITY_TASKS.md](AUTHORITY_TASKS.md)).
 
 ## Generator disclosure and contamination limits
 

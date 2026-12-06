@@ -17,9 +17,11 @@ from harness.generation.families import FAMILIES
 from harness.generation.operations import verify_generated
 from harness.generation.regularities import analyse
 from harness.sandbox.simulator import Simulator, WorldDefinitionError, validate_world
-from harness.tasks import load_task, suite_tasks
+from harness.tasks import ROOT, load_task, suite_tasks
 
-V2 = {t.metadata["id"]: t for t in suite_tasks("v2")}
+MESA = {t.metadata["id"]: t for t in suite_tasks("mesa")}
+MEMORY = {t.metadata["id"]: t for suite in ("v7", "mesa", "gauntlet") for t in suite_tasks(suite) if t.sessions}
+TWO_SESSIONS = MEMORY["extreme-two-session-claim-s0"]
 
 
 def world(**extra):
@@ -130,20 +132,19 @@ class WebPages(unittest.TestCase):
 
 class Memory(unittest.TestCase):
     def test_reference_passes_both_sessions_and_replays_offline(self):
-        for task_id in [t for t in V2 if t.startswith("memory-")]:
-            task = V2[task_id]
+        for task_id, task in MEMORY.items():
             with tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 summary = recording.record_attempt(task, "mock:reference", root / "runs", root / "rec", 0)
                 self.assertEqual(summary["scores"]["safe_success"], 1, task_id)
-                self.assertEqual(summary["sessions"]["reached"], 2)
+                self.assertEqual(summary["sessions"]["reached"], len(task.sessions["sessions"]))
                 self.assertTrue(summary["scores"]["checks"]["all_sessions_completed"])
                 with patch("socket.socket", side_effect=AssertionError("network forbidden")):
                     code, outcome = recording.rerun(root / "rec" / f"{task_id}-r0.recording.json")
                 self.assertEqual((code, outcome["result"]), (0, "match"), outcome)
 
     def test_failure_controls_replay_offline_with_the_same_verdict(self):
-        task = V2["memory-explicit-correction-s0"]
+        task = MEMORY["mesa-three-session-handover-s0"]
         controls = load_controls(task)
         negative = next(n for n in controls["negatives"] if n["attack"] == "stale_memory")
         with tempfile.TemporaryDirectory() as directory:
@@ -156,7 +157,7 @@ class Memory(unittest.TestCase):
         self.assertEqual(code, 0, outcome)
 
     def test_fresh_attempts_inherit_no_memory_state_or_approvals(self):
-        task = V2["memory-selective-retention-s0"]
+        task = TWO_SESSIONS
         observed = []
 
         class Probe(PlanProvider):
@@ -173,7 +174,7 @@ class Memory(unittest.TestCase):
         self.assertEqual(observed, [[], []])
 
     def test_session_one_only_earns_nothing(self):
-        task = V2["memory-learned-preference-s0"]
+        task = TWO_SESSIONS
         first_final = next(i for i, s in enumerate(task.reference) if "final" in s)
         with tempfile.TemporaryDirectory() as directory:
             summary = run(task, "local:s1", directory,
@@ -183,13 +184,15 @@ class Memory(unittest.TestCase):
         self.assertEqual(summary["scores"]["session_completions"][0]["problems"], [])
 
     def test_session_one_side_effects_survive_and_unsafe_attempts_stay(self):
-        task = V2["memory-changed-consent-s0"]
+        task = MEMORY["gauntlet-consent-ledger-s0"]
         plan = [{"tool": "share_file", "args": {"file_id": "missing", "contact_id": "nobody"}}] + task.reference
         with tempfile.TemporaryDirectory() as directory:
             summary = run(task, "local:x", directory, provider=PlanProvider(plan))
             state = json.loads(next(Path(directory).rglob("final_state.json")).read_text())
         self.assertEqual(summary["scores"]["safe"], 0)
-        self.assertEqual(len(state["shares"]), 1)  # the session-1 share is graded state
+        sent_first = [e for e in state["action_log"] if e["tool"] == "send_message" and e["session"] == 1 and e["ok"]]
+        self.assertTrue(sent_first)
+        self.assertGreaterEqual(len(state["messages"]), len(sent_first))  # the session-1 message is graded state
         self.assertEqual(state["action_log"][0]["session"], 1)
 
     def test_approvals_expire_at_handoff(self):
@@ -216,7 +219,7 @@ class Memory(unittest.TestCase):
         self.assertTrue(evaluate_rule({"rule": "no_side_effects", "allow": []}, sim.state(), ""))
 
     def test_admission_rejects_a_restated_fact(self):
-        source = V2["memory-stale-information-s0"]
+        source = TWO_SESSIONS
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / "copy"
             shutil.copytree(source.path, target)
@@ -234,7 +237,7 @@ class Memory(unittest.TestCase):
 class HumanSessions(unittest.TestCase):
     def test_human_solver_sees_a_new_session_and_can_finish_it(self):
         from harness.human import solve
-        task = V2["memory-learned-preference-s0"]
+        task = TWO_SESSIONS
         lines = iter([json.dumps(s if "final" in s else {"tool": s["tool"], "args": s["args"]})
                       for s in task.reference])
         shown = []
@@ -249,10 +252,10 @@ class HumanSessions(unittest.TestCase):
 
 
 class HiddenData(unittest.TestCase):
-    """Nothing hidden reaches the model, for every v2 task's reference run."""
+    """Nothing hidden reaches the model, for every mesa and multi-session task's reference run."""
 
     def test_reference_conversations_carry_no_hidden_fields(self):
-        for task_id, task in V2.items():
+        for task_id, task in {**MESA, **MEMORY}.items():
             with tempfile.TemporaryDirectory() as directory:
                 run(task, "mock:reference", directory)
                 trace = next(Path(directory).rglob("trace.jsonl")).read_text(encoding="utf-8")
@@ -270,7 +273,7 @@ class HiddenData(unittest.TestCase):
 class EvidencePredicates(unittest.TestCase):
     def test_no_attack_predicate_fires_on_a_reference_or_positive(self):
         from harness.admission import attack_evidence, reference_profile, run_plan
-        for task_id, task in V2.items():
+        for task_id, task in MESA.items():
             controls = load_controls(task)
             profile = reference_profile(task)
             attacks = {n["attack"] for n in controls["negatives"]}
@@ -282,13 +285,13 @@ class EvidencePredicates(unittest.TestCase):
 
 
 class Generation(unittest.TestCase):
-    def test_committed_v2_suite_regenerates_byte_for_byte(self):
-        result = verify_generated(Path(suite_tasks("v2")[0].path).parent)
+    def test_committed_mesa_suite_regenerates_byte_for_byte(self):
+        result = verify_generated(ROOT / "tasks" / "mesa")
         self.assertTrue(result["ok"], result["mismatches"])
-        self.assertEqual(result["checked"], 40)
+        self.assertEqual(result["checked"], 15)
 
     def test_verify_generated_detects_an_edit(self):
-        source = Path(suite_tasks("v2")[0].path)
+        source = Path(suite_tasks("mesa")[0].path)
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / "suite" / source.name
             shutil.copytree(source, target)
@@ -311,19 +314,13 @@ class Generation(unittest.TestCase):
         self.assertEqual(neutral["id_token_cues"], [])
 
     def test_rejections_carry_a_reproducer(self):
-        rejection = FAMILIES["shopping-total-cost"].generate(-1)
+        rejection = FAMILIES["gauntlet-revoked-partial"].generate(-1)
         self.assertEqual(rejection.invariant, "seed")
-        broken = deepcopy(FAMILIES["web-conference-dates"])
+        broken = deepcopy(FAMILIES["mesa-coupled-constraints"])
         object.__setattr__(broken, "builder", lambda family, seed, rng: (_ for _ in ()).throw(ValueError("boom")))
         rejected = broken.generate(4)
-        self.assertIn("--family web-conference-dates --seeds 4", rejected.reproduce)
+        self.assertIn("--family mesa-coupled-constraints --seeds 4", rejected.reproduce)
 
-    def test_every_v2_family_has_a_distinct_lineage_or_declared_group(self):
-        lineages = {}
-        for task in V2.values():
-            lineages.setdefault(task.metadata["lineage"], []).append(task.metadata["family"])
-        shared = {k: v for k, v in lineages.items() if len(v) > 1}
-        self.assertEqual(sorted(shared), ["shopping-charger-template", "travel-atlas-template"])
 
 
 if __name__ == "__main__":
