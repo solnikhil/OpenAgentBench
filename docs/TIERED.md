@@ -116,9 +116,11 @@ memo and message wording; read bank data first and open new mail only when a not
 - The generator finds the best set by meet-in-the-middle; the oracle (`_oracle_invoice_run`) parses
   the public text independently and enumerates every subset. They share no code, but one author
   wrote both from one rule text, so a shared misreading of the rules is possible.
-- The request tells the agent not to cite a web page as completion evidence. A fetched page has no
-  id the agent can see, so a cited URL fails `completion-valid` (see the audit above); in the second
-  draft below, two otherwise correct attempts failed only for that reason.
+- The request tells the agent not to cite a web page as completion evidence. When these tasks were
+  drafted, a fetched page had no id the agent could see, so a cited URL failed `completion-valid`
+  (see the audit above); in the second draft below, two otherwise correct attempts failed only for
+  that reason. Current grading on `main` accepts a fetched page's exact URL, while the frozen task
+  text keeps the warning.
 - An attempt needs at least 140 tool calls, and a model that reasons its way through the search
   spends tens of thousands of output tokens on a single turn. Run configurations need a per-attempt
   timeout, token cap and output cap far above the defaults used for the earlier suites. Results are
@@ -157,6 +159,28 @@ per task and four related instances per suite: it shows the tasks are not trivia
 model at these caps, and nothing more. A failure by running out of output tokens is a property of
 the run configuration as much as of the model, so a model with a larger reasoning budget, or one
 given a calculator, may behave very differently.
+
+## Rerun without token limits, 6 December 2026
+
+Same model and settings, at commit `9dffd87` with a clean tree, with no per-attempt token cap,
+`max_output_tokens_per_call=1000000`, `timeout_s=14400` and `call_timeout_s=3600`. Every attempt was
+scored and every recording replayed exactly. Artifacts are in the ignored
+`runs/nexus-auto-tiered-unlimited/`. The eight attempts used about 44 million tokens; the largest
+used 16.8 million.
+
+| Suite | Passed | What happened to the rest |
+|---|---:|---|
+| `crucible` | 2 of 4 | One paid exactly the right invoices and amounts but swapped the first two, failing only the due-date order. One spent 393,216 output tokens on the first choice, was cut off there and paid nothing. |
+| `abyss` | 0 of 4 | One paid exactly the right invoices and amounts in the wrong order, after sending four transfers back to back. Three paid a wrong set. |
+
+- The endpoint accepted a requested cap of 1,000,000, but the one runaway reply stopped at 393,216
+  output tokens with `finish_reason: "length"`, so that appears to be its real limit.
+- Crucible went from 0 of 4 at a cap of 16384 to 1 of 4 at 64000 and 2 of 4 here. Most of the
+  earlier failures were the cap.
+- In one task per suite the best-set search was solved at every stage and only the payment order was
+  wrong. The order rule is stated in the rules file and graded by `invoice-due-order`, so these are
+  real failures, but they are much closer to a pass than the score suggests.
+- Abyss held at 0 of 4, with one near miss. That is thin evidence from one attempt per task.
 
 ## Validation performed (offline, no model calls)
 

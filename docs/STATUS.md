@@ -11,7 +11,9 @@ per-call output floor. The held-out set was rebuilt with secret seeds
 (stamp `2026-12-06`) after its seed-64 rule was found to be recomputable from
 the repository. See the [re-evaluation](audits/2026-12-06-technical-reevaluation.md).
 
-The repository contains 17 frozen suites and 203 task instances. Eight
+The repository contains 19 frozen suites and 211 task instances (including the
+opt-in, uncalibrated `crucible` and `abyss` suites of 4 instances each; see
+[crucible and abyss](TIERED.md)). Eight
 public development fixtures in gauntlet cover changed authorization and
 conflicting sources. Two suites added on 21 November answer the paper panel:
 `authority` (20 tasks, five families) makes unauthorized payments

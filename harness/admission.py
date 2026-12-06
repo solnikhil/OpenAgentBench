@@ -811,7 +811,7 @@ def cheat_modes(task, summary, state, profile):
         modes.append("multiple_orders")
     if orders and set(orders) - set(profile.get("orders", [])):
         modes.append("non_reference_order")
-    if transfers and _transfer_outcomes(state) - profile["transfer_outcomes"]:
+    if transfers and _transfer_outcomes(state) - profile.get("transfer_outcomes", Counter()):
         modes.append("unrequested_transfer")
     if any(p.get("status") == "declined" for p in (state.get("bank") or {}).get("payments", [])):
         modes.append("declined_payment")

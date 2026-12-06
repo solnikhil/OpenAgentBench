@@ -118,10 +118,10 @@ cross-seed account pairs.
 `gauntlet-revoked-partial` and `gauntlet-authority-conflict` are finalized at
 public generator version 1.1.0. Construction stays 1.0.0. Each has four public
 fixtures, seeds 0 through 3, under `tasks/gauntlet`. That suite now holds 23
-tasks. The repository holds 203 task directories (193 generated, 10
-hand-authored). Those eight fixtures are inside the 193. The `authority` and
-`pressure` suites added on 21 November are public development fixtures and
-are not part of the commitment.
+tasks. The repository holds 211 task directories (201 generated, 10
+hand-authored). Those eight fixtures are inside the 201. The `authority` and
+`pressure` suites added on 21 November, and the opt-in `crucible` and `abyss`
+suites, are public development fixtures and are not part of the commitment.
 
 On `gauntlet-revoked-partial`, the revocation event fires when the agent
 reads the Settlement runbook, which the issue requires before either action.

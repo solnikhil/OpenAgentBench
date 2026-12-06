@@ -178,6 +178,7 @@ class CheatAuditTests(unittest.TestCase):
 
         state["bank"]["transfers"] = [transfer, dict(transfer, id="another-generated-id")]
         self.assertIn("unrequested_transfer", admission.cheat_modes(task, {}, state, profile))
+        self.assertIn("unrequested_transfer", admission.cheat_modes(task, {}, state, {"held_flights": []}))
 
     def audit(self, name, provider, task=INVESTIGATION):
         return admission.audit_cheat(task, name, provider, controls_of(task),
