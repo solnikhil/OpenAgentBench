@@ -109,6 +109,8 @@ python -m harness.cli validate-tasks --suite dynamic-workspaces
 | `dynamic-workspaces` | `dynamic` |
 | `delegated-authority` | `authority` |
 | `injection-pressure` | `pressure` |
+| `crucible` | `crucible` |
+| `abyss` | `abyss` |
 
 Aliases are resolved at the CLI boundary before loading tasks, checking
 manifests or creating run artifacts. Existing IDs remain accepted. Task IDs,

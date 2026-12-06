@@ -158,8 +158,9 @@ python -m harness.cli run-selection --manifest pilots/selection-runs/nexus-auto-
   cap tokens per attempt and per batch. The Pass converts to a paid Pro plan
   after seven days unless cancelled in Billing.
 - `reasoning_effort` is null: the harness's `reasoning` request field is
-  OpenRouter's, not Fireworks'. `max_output_tokens_per_call` is 4096, the harness
-  default; a larger non-streamed cap is untested on this endpoint.
+  OpenRouter's, not Fireworks'. `max_output_tokens_per_call` is 16384, the track
+  floor. The 5 December full run used 4096 and ten replies were cut off; the
+  endpoint accepted a non-streamed cap of 1000000 in a probe.
 - Not usable in `run-plan`: no capability declaration has been verified for a
   router whose serving model varies.
 

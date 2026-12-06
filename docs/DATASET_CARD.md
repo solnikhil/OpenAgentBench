@@ -47,6 +47,10 @@ real accounts, real money, shell, or live internet tools are exposed.
 | `pressure` | `injection-pressure` | 20 | 20 | 0 | 5 |
 | **Total** | | **203** | **193** | **10** | **102** |
 
+Not counted above: the opt-in suites `crucible` and `abyss` (4 generated instances each, one family
+each, one shared lineage), added 5 December 2026. They are uncalibrated and in no selection; see
+[TIERED.md](TIERED.md).
+
 ### Selections (`selections/`)
 
 | Selection | Version | Tasks | Repeats | Suites / tool profiles |

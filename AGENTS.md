@@ -40,6 +40,11 @@ regenerate, re-pin `selections/authority.json` or `selections/pressure.json`
 with a selection version bump, and run `validate-tasks` and
 `verify-generated` on that suite and `python -m unittest
 tests.test_authority_pressure -v`.
+The opt-in `crucible` and `abyss` suites (docs/TIERED.md) are generated with
+`generate --catalog crucible --seeds 0..3 --suite-name crucible --out
+tasks/crucible` (and likewise `abyss`); after changing
+`harness/generation/families_tiered.py`, run `validate-tasks` and
+`verify-generated` for both and `python -m unittest tests.test_tiered -v`.
 
 The connected world (v3) and its websites are fixture-only. Browser runs need
 bubblewrap and an unprivileged runner account; never weaken the sandbox or

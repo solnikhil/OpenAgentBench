@@ -28,6 +28,10 @@ fixtures (v0-v1) have separate selections. All 17 frozen suites remain available
 for reproduction. Descriptive CLI names map to stable historical IDs. IDs beginning with `v` are historical identifiers,
 not a difficulty ladder or successive releases of the same benchmark.
 
+Two further opt-in suites, `crucible` and `abyss`, scale one invoice-run template well beyond the
+suites above (4 instances each). They are uncalibrated, belong to no selection and are not counted in
+the 203. See [crucible and abyss](docs/TIERED.md).
+
 Selections pin task and manifest hashes and specify one attempt per selected
 instance. Related seeds are related observations, not independent capabilities.
 See [tracks and selection rules](docs/TRACKS.md).

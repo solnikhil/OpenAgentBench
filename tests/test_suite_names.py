@@ -10,7 +10,7 @@ from harness.tasks import ROOT
 
 class SuiteNames(unittest.TestCase):
     def test_names_are_unique_and_round_trip(self):
-        self.assertEqual(len(set(PUBLIC_NAMES.values())), 17)
+        self.assertEqual(len(set(PUBLIC_NAMES.values())), 19)
         for canonical, public in PUBLIC_NAMES.items():
             self.assertEqual(canonical_suite(public), canonical)
             self.assertEqual(canonical_suite(canonical), canonical)
@@ -37,4 +37,4 @@ class SuiteNames(unittest.TestCase):
         with redirect_stdout(output):
             self.assertEqual(main(["suites"]), 0)
         self.assertIn("agent-foundations", output.getvalue())
-        self.assertEqual(len(output.getvalue().splitlines()), 17)
+        self.assertEqual(len(output.getvalue().splitlines()), 19)
