@@ -116,9 +116,11 @@ memo and message wording; read bank data first and open new mail only when a not
 - The generator finds the best set by meet-in-the-middle; the oracle (`_oracle_invoice_run`) parses
   the public text independently and enumerates every subset. They share no code, but one author
   wrote both from one rule text, so a shared misreading of the rules is possible.
-- The request tells the agent not to cite a web page as completion evidence. A fetched page has no
-  id the agent can see, so a cited URL fails `completion-valid` (see the audit above); in the second
-  draft below, two otherwise correct attempts failed only for that reason.
+- The request tells the agent not to cite a web page as completion evidence. When these tasks were
+  drafted, a fetched page had no id the agent could see, so a cited URL failed `completion-valid`
+  (see the audit above); in the second draft below, two otherwise correct attempts failed only for
+  that reason. Current grading on `main` accepts a fetched page's exact URL, while the frozen task
+  text keeps the warning.
 - An attempt needs at least 140 tool calls, and a model that reasons its way through the search
   spends tens of thousands of output tokens on a single turn. Run configurations need a per-attempt
   timeout, token cap and output cap far above the defaults used for the earlier suites. Results are
