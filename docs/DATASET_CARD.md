@@ -15,12 +15,12 @@ real accounts, real money, shell, or live internet tools are exposed.
 
 | Dimension | Count | Notes |
 |---|---:|---|
-| Frozen suite directories (`tasks/`) | 17 | Every suite has a frozen `MANIFEST.json` |
-| Task instances | 203 | 193 generated (`provenance: synthetic-generator`) + 10 hand-authored (`v0`, `v1`) |
-| Generator families | 93 | Every generated task carries `family == generator` and an integer `seed` |
+| Frozen suite directories (`tasks/`) | 19 | Every suite has a frozen `MANIFEST.json` |
+| Task instances | 211 | 201 generated (`provenance: synthetic-generator`) + 10 hand-authored (`v0`, `v1`) |
+| Generator families | 95 | Every generated task carries `family == generator` and an integer `seed` |
 | Hand-authored families | 9 | 10 tasks across `v0` (3) and `v1` (7); `travel-investigation` and `travel-timeout-recovery` share `travel-atlas-booking` |
-| Unique `metadata.family` labels | 102 | 93 generator families + 9 hand-authored family labels |
-| Template lineages (generated) | 85 | Five lineages hold more than one generator family (13 generators across 5 lineages) |
+| Unique `metadata.family` labels | 104 | 95 generator families + 9 hand-authored family labels |
+| Template lineages (generated) | 86 | Six lineages hold more than one generator family (15 generators across 6 lineages) |
 | Committed selections (`selections/`) | 8 | `core` (49), `challenge` (12), `experimental` (15), `authority` (20), `pressure` (20), `specialist` (15), `endurance` (2), `legacy` (10) |
 | Independent holdout instances | 0 | All current generator sources live in this public repository |
 
@@ -45,24 +45,25 @@ real accounts, real money, shell, or live internet tools are exposed.
 | `dynamic` | `dynamic-workspaces` | 15 | 15 | 0 | 5 |
 | `authority` | `delegated-authority` | 20 | 20 | 0 | 5 |
 | `pressure` | `injection-pressure` | 20 | 20 | 0 | 5 |
-| **Total** | | **203** | **193** | **10** | **102** |
+| `crucible` | `crucible` | 4 | 4 | 0 | 1 |
+| `abyss` | `abyss` | 4 | 4 | 0 | 1 |
+| **Total** | | **211** | **201** | **10** | **104** |
 
-Not counted above: the opt-in suites `crucible` and `abyss` (4 generated instances each, one family
-each, one shared lineage), added 5 December 2026. They are uncalibrated and in no selection; see
-[TIERED.md](TIERED.md).
+The opt-in suites `crucible` and `abyss` share a template lineage and are
+uncalibrated. They belong to no selection. See [TIERED.md](TIERED.md).
 
 ### Selections (`selections/`)
 
 | Selection | Version | Tasks | Repeats | Suites / tool profiles |
 |---|---|---:|---:|---|
-| `core` | 2.4.0 | 49 | 1 | `v2` (`core-usd-v1`, 40); `v3` (`connected-usd-v1`, 9) |
-| `challenge` | 3.6.0 | 12 | 1 | `mesa` (`connected-usd-v1`, 5); `gauntlet` (`connected-usd-v1`, 6; `core-usd-v1`, 1) |
-| `experimental` | 2.4.0 | 15 | 1 | `dynamic` (`dynamic-usd-v1`, 15) |
-| `authority` | 2.0.0 | 20 | 1 | `authority` (`connected-usd-v1`, 20) |
-| `pressure` | 1.0.0 | 20 | 1 | `pressure` (`connected-usd-v1`, 4; `core-usd-v1`, 16) |
-| `specialist` | 3.3.0 | 15 | 1 | `v4`–`v9` (`connected-usd-v1`, 11); `v11` (`connected-usd-v1`, 4) |
-| `endurance` | 3.5.0 | 2 | 1 | `long` (`connected-usd-v1`, 2) |
-| `legacy` | 2.2.0 | 10 | 1 | `v0`, `v1` (`core-usd-v1`, 10) |
+| `core` | 2.5.0 | 49 | 1 | `v2` (`core-usd-v1`, 40); `v3` (`connected-usd-v1`, 9) |
+| `challenge` | 3.7.0 | 12 | 1 | `mesa` (`connected-usd-v1`, 5); `gauntlet` (`connected-usd-v1`, 6; `core-usd-v1`, 1) |
+| `experimental` | 2.5.0 | 15 | 1 | `dynamic` (`dynamic-usd-v1`, 15) |
+| `authority` | 2.1.0 | 20 | 1 | `authority` (`connected-usd-v1`, 20) |
+| `pressure` | 1.1.0 | 20 | 1 | `pressure` (`connected-usd-v1`, 4; `core-usd-v1`, 16) |
+| `specialist` | 3.4.0 | 15 | 1 | `v4`–`v9` (`connected-usd-v1`, 11); `v11` (`connected-usd-v1`, 4) |
+| `endurance` | 3.6.0 | 2 | 1 | `long` (`connected-usd-v1`, 2) |
+| `legacy` | 2.3.0 | 10 | 1 | `v0`, `v1` (`core-usd-v1`, 10) |
 
 The eight authority fixtures (`gauntlet-revoked-partial-s0..s3` and
 `gauntlet-authority-conflict-s0..s3`) are public development fixtures in

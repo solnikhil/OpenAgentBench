@@ -24,13 +24,13 @@ any earlier task or selection, and the uncalibrated v11 suite to 203. See [US lo
 
 Core is the routine starting point. Challenge, experimental, authority and pressure
 runs are explicit opt-ins. Specialist diagnostics (v4-v9, v11), endurance (long), and legacy regression
-fixtures (v0-v1) have separate selections. All 17 frozen suites remain available
+fixtures (v0-v1) have separate selections. All 19 frozen suites remain available
 for reproduction. Descriptive CLI names map to stable historical IDs. IDs beginning with `v` are historical identifiers,
 not a difficulty ladder or successive releases of the same benchmark.
 
 Two further opt-in suites, `crucible` and `abyss`, scale one invoice-run template well beyond the
-suites above (4 instances each). They are uncalibrated, belong to no selection and are not counted in
-the 203. See [crucible and abyss](docs/TIERED.md).
+suites above (4 instances each). They bring the collection to 211 instances and
+are uncalibrated and outside the pinned selections. See [crucible and abyss](docs/TIERED.md).
 
 Selections pin task and manifest hashes and specify one attempt per selected
 instance. Related seeds are related observations, not independent capabilities.

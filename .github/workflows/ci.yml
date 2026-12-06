@@ -2,9 +2,10 @@ name: ci
 
 # Offline checks only: unit tests (including the loopback fake-HTTP plan
 # workflow), schemas, task admission for every suite (v0-v9, v11, mesa, gauntlet,
-# long, dynamic, authority, pressure, crucible, abyss), byte-for-byte regeneration of every generated suite, every
-# pinned selection, coverage, mock reference demos, record/replay and reports, plus a
-# Linux job that verifies browser containment with bubblewrap and runs the
+# long, dynamic, authority, pressure, crucible, abyss), byte-for-byte regeneration
+# of every generated suite, every pinned selection, coverage, mock reference
+# demos, record/replay and reports. A Linux job verifies browser containment
+# with bubblewrap and runs the
 # deployment smoke test as the unprivileged runner account. No API keys, no
 # secrets, no network model calls, no paid providers. Steps call `python -m`
 # directly (no make) so the same commands run on Windows.
@@ -48,7 +49,7 @@ jobs:
           python -m harness.cli schemas
           python -m harness.cli validate-schemas
       - name: Validate tasks, every suite (reference + controls + cheats + generic probes + manifests)
-        # tests/test_ci_coverage.py fails if a suite under tasks/ is missing here.
+        # tests/test_audit_remediation.py fails if a suite under tasks/ is missing here.
         run: |
           for s in v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v11 mesa gauntlet long dynamic authority pressure crucible abyss; do
             python -m harness.cli validate-tasks --suite $s

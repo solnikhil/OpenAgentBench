@@ -127,8 +127,8 @@ Specs: `pilots/selection-runs/nexus-auto-smoke.json` (`legacy`, 10 tasks) and
 Source: Fireworks Nexus docs
 ([Nexus Auto](https://docs.fireworks.ai/nexus/auto),
 [APIs and SDKs](https://docs.fireworks.ai/nexus/apis-and-sdks),
-[Plans](https://docs.fireworks.ai/nexus/plans)), read 2026-12-05. Nothing
-below has been confirmed by a live request yet.
+[Plans](https://docs.fireworks.ai/nexus/plans)), read 2026-12-05. For live run
+evidence, see the [Nexus Auto audit](audits/2026-12-05-nexus-auto-full-run.md).
 
 ```
 $env:FIREWORKS_NEXUS_API_KEY = "<key from nexus.fireworks.ai Settings>"
