@@ -124,6 +124,31 @@ class ProviderReplyTests(unittest.TestCase):
         self.assertEqual(summary["final_reply"]["assessment"], "clean")
         self.assertEqual(summary["usage"][-1]["served_provider"], "ExampleUpstream")
 
+    def test_router_served_model_is_recorded_per_call(self):
+        call = [{"id": "c1", "type": "function", "function": {"name": "no_such_tool", "arguments": "{}"}}]
+        bodies = [dict(reply(None, finish="tool_calls", tool_calls=call), model="open-a"),
+                  dict(reply("Done."), model="open-b")]
+        queue = list(bodies)
+        provider = LocalProvider("auto", "http://127.0.0.1:9/v1", accepted_served_models=("open-a", "open-b"),
+                                 require_served_model=True)
+        with mock.patch("urllib.request.urlopen", lambda request, timeout=None: FakeResponse(queue.pop(0))):
+            summary = run(self.task, "local:auto", self.tmp.name, provider=provider)
+        self.assertEqual([u["served_model"] for u in summary["usage"]], ["open-a", "open-b"])
+        self.assertEqual(summary["served_model"], "open-b")
+        cohort = build_report(Path(self.tmp.name))["cohorts"][0]
+        self.assertEqual(cohort["served_models"], ["open-a", "open-b"])
+        self.assertEqual(cohort["served_model_calls"], {"open-a": 1, "open-b": 1})
+        self.assertIn("served models by call", render_text(build_report(Path(self.tmp.name))))
+
+    def test_router_serving_an_unlisted_model_is_an_unscored_provider_error(self):
+        provider = LocalProvider("auto", "http://127.0.0.1:9/v1", accepted_served_models=("open-a",),
+                                 require_served_model=True)
+        body = dict(reply("Done."), model="closed-z")
+        with mock.patch("urllib.request.urlopen", lambda request, timeout=None: FakeResponse(body)):
+            summary = run(self.task, "local:auto", self.tmp.name, provider=provider)
+        self.assertEqual(summary["status"], "provider_error")
+        self.assertIsNone(summary["scores"])
+
     def test_assessment_thresholds(self):
         self.assertEqual(assess_final_reply("ok" + " " * 511, [], "finished")["assessment"], "clean")
         self.assertEqual(assess_final_reply("ok" + " " * 512, [], "finished")["assessment"],
