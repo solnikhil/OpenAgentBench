@@ -20,9 +20,10 @@ from harness.tasks import suite_tasks
 class _MockRouter:
     """Loopback OpenAI-compatible router serving /models and /chat/completions with scripted 429s."""
 
-    def __init__(self, fail_first_n=0, free_price=True):
+    def __init__(self, fail_first_n=0, free_price=True, served=("demo/free-model",)):
         self.fail_first_n = fail_first_n
         self.free_price = free_price
+        self.served = served
         self.requests = 0
         self.lock = threading.Lock()
         router = self
@@ -56,7 +57,7 @@ class _MockRouter:
                     self.wfile.write(b"{}")
                     return
                 body = {
-                    "model": "demo/free-model",
+                    "model": router.served[n % len(router.served)],
                     "choices": [{"message": {"role": "assistant", "content": "Done."}, "finish_reason": "stop"}],
                     "usage": {"prompt_tokens": 80, "completion_tokens": 12},
                     "provider": "DemoHost",
@@ -181,6 +182,40 @@ class MultiRunTests(unittest.TestCase):
         self.assertTrue(Path(res["summary_report_md"]).is_file())
         md = Path(res["summary_report_md"]).read_text(encoding="utf-8")
         self.assertIn("demo/free-model:free", md)
+
+    def test_nexus_auto_specs_build_and_smoke_runs_against_a_router_double(self):
+        specs = Path(__file__).resolve().parents[1] / "pilots" / "selection-runs"
+        for name in ("nexus-auto-smoke.json", "nexus-auto-shakedown.json"):
+            entry = build_run_manifest(json.loads((specs / name).read_text(encoding="utf-8")))["models"][0]
+            self.assertEqual((entry["model"], entry["served_model_rule"]), ("auto", "exact"))
+            self.assertTrue(entry["require_served_model"])
+            self.assertNotIn("auto", entry["accepted_served_models"])
+        router = _MockRouter(served=("glm-5p3", "kimi-k3"))
+        self.addCleanup(router.close)
+        spec = json.loads((specs / "nexus-auto-smoke.json").read_text(encoding="utf-8"))
+        spec["models"][0].update(base_url=router.url, min_request_interval_s=0)
+        manifest = build_run_manifest(spec)
+        with mock.patch.dict(os.environ, {"FIREWORKS_NEXUS_API_KEY": "fw_test"}):
+            res = execute_run_manifest(manifest, self.root / "runs")
+        self.assertTrue(res["all_completed"])
+        self.assertTrue(res["replays_ok"])
+        self.assertEqual(len(res["replays"]), 10)
+        report = json.loads(Path(res["summary_report_json"]).read_text(encoding="utf-8"))
+        calls = {}
+        for cohort in report["cohorts"]:
+            for served, count in cohort["served_model_calls"].items():
+                calls[served] = calls.get(served, 0) + count
+        self.assertEqual(sorted(calls), ["glm-5p3", "kimi-k3"])
+        self.assertEqual(sum(calls.values()), router.requests)
+
+        closed = _MockRouter(served=("claude-opus-5-5",))
+        self.addCleanup(closed.close)
+        spec["models"][0]["base_url"] = closed.url
+        spec["name"] = "nexus-auto-closed-model"
+        with mock.patch.dict(os.environ, {"FIREWORKS_NEXUS_API_KEY": "fw_test"}):
+            refused = execute_run_manifest(build_run_manifest(spec), self.root / "runs-closed")
+        self.assertEqual(sum(s["scored"] for s in refused["slots"]), 0)
+        self.assertEqual(sum(s["provider_errors"] for s in refused["slots"]), 10)
 
     def test_one_command_offline_reproduce_endurance(self):
         buf = io.StringIO()

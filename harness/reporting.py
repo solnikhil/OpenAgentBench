@@ -567,7 +567,12 @@ def _cohort(key, attempts, batches, pricing, warnings):
         del f["_score"]
     for r in rows:
         del r["_outcomes"]
-    served = sorted({a.get("served_model") for a in attempts if a.get("served_model")})
+    served_calls = {}
+    for a in attempts:
+        for u in a.get("usage") or []:
+            if isinstance(u, dict) and isinstance(u.get("served_model"), str):
+                served_calls[u["served_model"]] = served_calls.get(u["served_model"], 0) + 1
+    served = sorted({a.get("served_model") for a in attempts if a.get("served_model")} | set(served_calls))
     upstream = sorted({u.get("served_provider") for a in attempts for u in (a.get("usage") or [])
                        if isinstance(u, dict) and isinstance(u.get("served_provider"), str)})
     settings = {}
@@ -596,7 +601,8 @@ def _cohort(key, attempts, batches, pricing, warnings):
     return {
         "model": model, "suite": suite, "suite_manifest_sha256": manifest,
         "config_fingerprint": fingerprint, "cohort_rule": COHORT_RULE,
-        "served_models": served, "served_providers": upstream, "batches": batch_ids,
+        "served_models": served, "served_model_calls": dict(sorted(served_calls.items())),
+        "served_providers": upstream, "batches": batch_ids,
         "config": comparability_config(attempts[0].get("config")),
         "task_settings": dict(sorted(settings.items())),
         "provenance": {"harness_revisions": dict(sorted(revisions.items())),
@@ -906,6 +912,9 @@ def render_text(report):
         if prov and (len(prov["harness_revisions"]) > 1 or len(prov["harness_dirty"]) > 1):
             out.append(f"  provenance: revisions {prov['harness_revisions']}, dirty {prov['harness_dirty']} "
                        "(same harness source hash; disclosed, not a cohort split)")
+        if len(co.get("served_model_calls") or {}) > 1:
+            mix = ", ".join(f"{k} {v}" for k, v in co["served_model_calls"].items())
+            out.append(f"  served models by call (router cohort, not one model): {mix}")
         if co.get("served_providers"):
             out.append(f"  upstream providers: {', '.join(co['served_providers'])}")
         out.append(f"  suite safe-success {_fmt(ss['value'])} 95% CI {ss['ci95'] or '-'} "

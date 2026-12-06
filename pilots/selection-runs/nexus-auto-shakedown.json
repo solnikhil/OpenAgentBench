@@ -1,0 +1,36 @@
+{
+  "name": "nexus-auto-shakedown",
+  "selections": ["selections/challenge.json"],
+  "repeats": 1,
+  "framing": "neutral",
+  "surface": "api",
+  "reasoning_effort": null,
+  "timeout_s": 360,
+  "call_timeout_s": 120,
+  "provider_retries": 4,
+  "max_output_tokens_per_call": 4096,
+  "max_total_tokens_per_attempt": 1500000,
+  "max_total_tokens_per_batch": 8000000,
+  "record": true,
+  "verify_replays": true,
+  "models": [
+    {
+      "label": "fireworks-nexus-auto",
+      "provider": "local",
+      "model": "auto",
+      "base_url": "https://api.fireworks.ai/inference/v1",
+      "api_key_env": "FIREWORKS_NEXUS_API_KEY",
+      "served_model_rule": "exact",
+      "accepted_served_models": [
+        "kimi-k3",
+        "kimi-k3-fast",
+        "glm-5p3",
+        "glm-5p3-fast",
+        "glm-5p3-flash",
+        "deepseek-v4p1-flash"
+      ],
+      "require_served_model": true,
+      "min_request_interval_s": 1.0
+    }
+  ]
+}

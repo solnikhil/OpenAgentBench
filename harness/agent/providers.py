@@ -265,6 +265,8 @@ class LocalProvider:
         if tokens is not None and isinstance(finish, str) and len(finish) <= 40:
             # Kept so a reply cut off at max_tokens ("length") is visible, not a silent empty answer.
             tokens["finish_reason"] = finish
+        if tokens is not None and served is not None and len(served) <= 200:
+            tokens["served_model"] = served
         upstream = body.get("provider")
         if tokens is not None and isinstance(upstream, str) and 0 < len(upstream) <= 80:
             # A router's upstream serving provider (OpenRouter "provider"); provenance only.

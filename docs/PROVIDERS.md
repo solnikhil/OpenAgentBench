@@ -37,10 +37,15 @@ Code: `harness/agent/providers.py`, `harness/agent/provider_contract.py`,
   OpenRouter) is recorded per call as `usage[].served_provider`. It is
   provenance, not a pin: use the router's provider-pinning options to fix it,
   and `compare` refuses cohorts whose observed upstream providers differ.
+- The model id each reply names is recorded per call as
+  `usage[].served_model`. A per-turn router can change it inside one attempt;
+  the summary's `served_model` is only the last call. Reports list every id
+  seen (`served_models`) with call counts (`served_model_calls`).
 - Model output (scored): anything inside a well-formed tool call, including
   unknown tools, bad JSON arguments and wrong types.
 
 The only other provider is the ChatGPT plan provider below, for `run` only.
+Fireworks Nexus Auto uses this same protocol; see its section below.
 A provider is usable in a plan only if an operator has checked that it meets
 this contract and can declare the capabilities below.
 
@@ -114,6 +119,49 @@ For a router or free-model alias that may select different underlying models,
 use it only when every served id is explicitly accepted and the resulting
 cohort can be grouped by the actual served model. Otherwise, pin a specific
 upstream model so one nominal plan entry does not mix different systems.
+
+## Fireworks Nexus Auto (`run-selection`, router cohort)
+
+Specs: `pilots/selection-runs/nexus-auto-smoke.json` (`legacy`, 10 tasks) and
+`pilots/selection-runs/nexus-auto-shakedown.json` (`challenge`, 12 tasks).
+Source: Fireworks Nexus docs
+([Nexus Auto](https://docs.fireworks.ai/nexus/auto),
+[APIs and SDKs](https://docs.fireworks.ai/nexus/apis-and-sdks),
+[Plans](https://docs.fireworks.ai/nexus/plans)), read 2026-12-05. Nothing
+below has been confirmed by a live request yet.
+
+```
+$env:FIREWORKS_NEXUS_API_KEY = "<key from nexus.fireworks.ai Settings>"
+python -m harness.cli run-selection --manifest pilots/selection-runs/nexus-auto-smoke.json --dry-run
+python -m harness.cli run-selection --manifest pilots/selection-runs/nexus-auto-smoke.json --output-dir runs/nexus-auto-smoke
+python -m harness.cli run-selection --manifest pilots/selection-runs/nexus-auto-shakedown.json --output-dir runs/nexus-auto-shakedown
+```
+
+- Endpoint `https://api.fireworks.ai/inference/v1`, model id `auto`. A Pro
+  or Pass seat cannot name an open model directly, so `auto` is the only id
+  available; pinning one model needs Enterprise.
+- `auto` picks a model per user turn and the reply's `model` field names it.
+  The specs accept only the Fireworks-hosted ids the docs list (`kimi-k3`,
+  `kimi-k3-fast`, `glm-5p3`, `glm-5p3-fast`, `glm-5p3-flash`,
+  `deepseek-v4p1-flash`) under rule `exact`. Any other id, including a
+  differently spelled one, is an unscored `provider_error`; add it to the
+  spec deliberately, never to the harness.
+- The cohort is the router, not a model. Fireworks changes the models behind
+  `auto` without changing the id, so results are dated and `compare` refuses
+  a cohort with more than one served model. Read `served_model_calls`.
+- The harness sends no `x-anthropic-api-key` or `x-openai-api-key` header, so
+  only open models can serve. Keep account-level Provider Keys disconnected:
+  with one connected, `auto` may route a turn to a closed model that bills the
+  provider account, and the harness rejects the reply only after it is billed.
+- Cost: Fireworks turns draw on the seat's included usage, which pauses when
+  spent. No price is declared, so reports show tokens and no USD. The specs
+  cap tokens per attempt and per batch. The Pass converts to a paid Pro plan
+  after seven days unless cancelled in Billing.
+- `reasoning_effort` is null: the harness's `reasoning` request field is
+  OpenRouter's, not Fireworks'. `max_output_tokens_per_call` is 4096, the harness
+  default; a larger non-streamed cap is untested on this endpoint.
+- Not usable in `run-plan`: no capability declaration has been verified for a
+  router whose serving model varies.
 
 ## Capability declaration (required for every model in an executable plan)
 
