@@ -8,7 +8,7 @@ import hashlib
 import json
 import random
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from harness.tasks import load_task, validate_definition
@@ -94,6 +94,34 @@ class Family:
             return instance
         except (ValueError, KeyError, AssertionError, IndexError, TypeError) as exc:
             return Rejection(self.id, seed, self.version, type(exc).__name__, str(exc), reproduce)
+
+
+def apply_contract_revisions(families, *revisions, label="contract revision"):
+    """Apply ordered minor-version bumps while keeping each family's construction seed."""
+    by_family = {}
+    for revision in revisions:
+        for family_id, transforms in revision.items():
+            if family_id not in families:
+                raise KeyError(f"{label} names unknown family {family_id}")
+            by_family.setdefault(family_id, []).append(transforms)
+
+    def wrap(original, family_id, transforms):
+        def build(family, seed, rng):
+            instance = original(family, seed, rng)
+            for transform in transforms:
+                transform(family_id, instance)
+            return instance
+
+        return build
+
+    for family_id, rounds in by_family.items():
+        family = families[family_id]
+        major, minor, _ = map(int, family.version.split("."))
+        transforms = tuple(transform for round_steps in rounds for transform in round_steps)
+        families[family_id] = replace(
+            family, builder=wrap(family.builder, family_id, transforms) if transforms else family.builder,
+            version=f"{major}.{minor + len(rounds)}.0", seed_version=family.construction_version,
+        )
 
 
 def reproducer(family_id, seed):

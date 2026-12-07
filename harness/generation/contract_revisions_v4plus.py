@@ -25,15 +25,11 @@ no longer listed.
 """
 import re
 from copy import deepcopy
-from dataclasses import replace
+
+from harness.generation.core import apply_contract_revisions
 
 BULLET = r"[\s>*\u2022-]*"
 USD = r"(?:USD|US\$|\$)\s*"
-
-
-def _bump(version):
-    major, minor, _ = (int(part) for part in version.split("."))
-    return f"{major}.{minor + 1}.0"
 
 
 def dollars(amount):
@@ -250,17 +246,4 @@ SEVENTH_V4PLUS = {
 
 
 def apply(families):
-    for fid, transforms in SEVENTH_V4PLUS.items():
-        if fid not in families:
-            raise KeyError(f"contract revision names unknown family {fid}")
-        family = families[fid]
-        original = family.builder
-
-        def build(family, seed, rng, original=original, fid=fid, transforms=transforms):
-            instance = original(family, seed, rng)
-            for transform in transforms:
-                transform(fid, instance)
-            return instance
-
-        families[fid] = replace(family, builder=build, version=_bump(family.version),
-                                seed_version=family.construction_version)
+    apply_contract_revisions(families, SEVENTH_V4PLUS)

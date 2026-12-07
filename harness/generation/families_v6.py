@@ -23,8 +23,7 @@ import re
 from datetime import date, timedelta
 
 from harness.generation.core import Family
-from harness.generation.families import count, plan, record, rule, step
-from harness.generation.families_v2 import ORACLES, assemble
+from harness.generation.families_v2 import ORACLES, assemble, count, plan, record, rule, step
 from harness.generation.families_v3 import _last4, _nid, _reasons
 from harness.generation.families_v4 import _dedupe, _mentions, _no_refusal, _spellings, _world_usd
 from harness.sandbox.simulator import make_id
@@ -49,9 +48,8 @@ def _to_home(cents, rate):
     return cents * rate // 1000000
 
 
-def _audit(receipts, rates, start, end, *, cap=True, day_rates=True, dups=False, corrections=True,
-           splits=True):
-    """receipts: dicts with ref, day, kind, cur, cents, fwd, corrected, half."""
+def _select_receipts(receipts, *, dups=False, corrections=True):
+    """Choose corrected receipts and optionally keep duplicates for counterfactuals."""
     chosen = {}
     for i, r in enumerate(receipts):
         if r["fwd"]:
@@ -62,8 +60,14 @@ def _audit(receipts, rates, start, end, *, cap=True, day_rates=True, dups=False,
             chosen[r["ref"] if corrections else f"{r['ref']}#corr{i}"] = r
         else:
             chosen.setdefault(r["ref"], r)
+    return chosen.values()
+
+
+def _audit(receipts, rates, start, end, *, cap=True, day_rates=True, dups=False, corrections=True,
+           splits=True):
+    """receipts: dicts with ref, day, kind, cur, cents, fwd, corrected, half."""
     meals, total = {}, 0
-    for r in chosen.values():
+    for r in _select_receipts(receipts, dups=dups, corrections=corrections):
         if not start <= r["day"] <= end or r["kind"] in ("alcohol", "minibar", "personal"):
             continue
         rate = rates[(r["day"] if day_rates else start, r["cur"])]
@@ -78,6 +82,31 @@ def _audit(receipts, rates, start, end, *, cap=True, day_rates=True, dups=False,
             total += amount
     total += sum(min(v, MEAL_CAP) if cap else v for v in meals.values())
     return total
+
+
+def _receipt_records(receipts, suffix):
+    records = []
+    for index, receipt in enumerate(receipts):
+        ref = receipt["ref"]
+        day = receipt["day"].isoformat()
+        kind = "Corrected receipt" if receipt["corrected"] else "Receipt"
+        if receipt["fwd"]:
+            kind = "Fwd: " + kind
+        cents = receipt["cents"]
+        title = f"{kind} {ref}"
+        body = f"{title} dated {day}: {receipt['label']} - {receipt['cur']} {cents // 100}.{cents % 100:02d}."
+        if receipt["corrected"]:
+            body += " This corrected receipt replaces the earlier one with the same number."
+        records.append(record(f"rc-{suffix}-{index}", body, day, title=title, source="receipts@expenses.example"))
+    return records
+
+
+def _receipt_ref(rng, used):
+    while True:
+        ref = f"R{rng.randrange(10000, 99999)}"
+        if ref not in used:
+            used.add(ref)
+            return ref
 
 
 def extreme_expense_audit(family, seed, rng):
@@ -99,15 +128,8 @@ def extreme_expense_audit(family, seed, rng):
             rates[(dd, cur)] = rng.randrange(lo, hi + 1)
     receipts, refs = [], set()
 
-    def ref():
-        while True:
-            r = f"R{rng.randrange(10000, 99999)}"
-            if r not in refs:
-                refs.add(r)
-                return r
-
     def add(dd, kind, cur, cents, label, half=False):
-        r = {"ref": ref(), "day": dd, "kind": kind, "cur": cur, "cents": cents, "fwd": False,
+        r = {"ref": _receipt_ref(rng, refs), "day": dd, "kind": kind, "cur": cur, "cents": cents, "fwd": False,
              "corrected": False, "half": half, "label": label}
         receipts.append(r)
         return r
@@ -155,16 +177,7 @@ def extreme_expense_audit(family, seed, rng):
     if same:
         raise ValueError(f"a misreading gives the right total: {same}")
 
-    records = []
-    for r in receipts:
-        title = ("Fwd: " if r["fwd"] else "") + ("Corrected receipt " if r["corrected"] else "Receipt ") + r["ref"]
-        body = (("Fwd: " if r["fwd"] else "") + ("Corrected receipt" if r["corrected"] else "Receipt")
-                + f" {r['ref']} dated {r['day'].isoformat()}: {r['label']} - {r['cur']} "
-                  f"{r['cents'] // 100}.{r['cents'] % 100:02d}"
-                + (". This corrected receipt replaces the earlier one with the same number." if r["corrected"]
-                   else "."))
-        records.append(record(f"rc-{s}-{len(records)}", body, r["day"].isoformat(), title=title,
-                              source="receipts@expenses.example"))
+    records = _receipt_records(receipts, s)
     for i in range(rng.randrange(8, 14)):
         records.append(record(f"noise-{s}-{i}", rng.choice([
             "Your loyalty points statement is ready.", "Weekly team update: no action needed.",

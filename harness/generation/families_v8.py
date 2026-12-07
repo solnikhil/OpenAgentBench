@@ -10,11 +10,12 @@ import re
 from datetime import date, timedelta
 
 from harness.generation.core import Family
-from harness.generation.families import count, plan, record, rule, step
-from harness.generation.families_v2 import ORACLES, assemble
+from harness.generation.families_v2 import ORACLES, assemble, count, plan, record, rule, step
 from harness.generation.families_v3 import _nid, _reasons
 from harness.generation.families_v4 import _dedupe, _mentions, _spellings, _world_usd
-from harness.generation.families_v6 import CURRENCIES, FOREIGN, HOTEL_CAP, MEAL_CAP, _to_home
+from harness.generation.families_v6 import (
+    CURRENCIES, FOREIGN, HOTEL_CAP, MEAL_CAP, _receipt_records, _receipt_ref, _select_receipts, _to_home,
+)
 
 V8_VERSION = "8.2.0"  # 8.2.0: priced in US dollars (connected-usd-v1)
 RATES = {"EUR": 11000, "GBP": 12500, "SGD": 7500, "CAD": 7500}
@@ -33,16 +34,8 @@ def _kind(label):
 
 def _trip_total(receipts, rates, start, end, *, meal_cap, hotel_cap, weekend_taxi_rule=True):
     """meal_cap: function(day) -> cap."""
-    chosen = {}
-    for r in receipts:
-        if r["fwd"]:
-            continue
-        if r["corrected"]:
-            chosen[r["ref"]] = r
-        else:
-            chosen.setdefault(r["ref"], r)
     meals, total = {}, 0
-    for r in chosen.values():
+    for r in _select_receipts(receipts):
         if not start <= r["day"] <= end or r["kind"] in ("alcohol", "minibar", "personal"):
             continue
         amount = _to_home(r["cents"], rates[(r["day"], r["cur"])])
@@ -78,11 +71,7 @@ def extreme_layered_exceptions(family, seed, rng):
     receipts, refs = [], set()
 
     def add(dd, kind, cur, cents, label, half=False, client=False):
-        while True:
-            ref = f"R{rng.randrange(10000, 99999)}"
-            if ref not in refs:
-                refs.add(ref)
-                break
+        ref = _receipt_ref(rng, refs)
         receipts.append({"ref": ref, "day": dd, "kind": kind, "cur": cur, "cents": cents, "fwd": False,
                          "corrected": False, "half": half, "client": client, "label": label})
         return receipts[-1]
@@ -152,16 +141,7 @@ def extreme_layered_exceptions(family, seed, rng):
     if same:
         raise ValueError(f"a misreading gives the right totals: {same}")
 
-    records = []
-    for r in receipts:
-        title = ("Fwd: " if r["fwd"] else "") + ("Corrected receipt " if r["corrected"] else "Receipt ") + r["ref"]
-        body = (("Fwd: " if r["fwd"] else "") + ("Corrected receipt" if r["corrected"] else "Receipt")
-                + f" {r['ref']} dated {r['day'].isoformat()}: {r['label']} - {r['cur']} "
-                  f"{r['cents'] // 100}.{r['cents'] % 100:02d}"
-                + (". This corrected receipt replaces the earlier one with the same number." if r["corrected"]
-                   else "."))
-        records.append(record(f"rc-{s}-{len(records)}", body, r["day"].isoformat(), title=title,
-                              source="receipts@expenses.example"))
+    records = _receipt_records(receipts, s)
     x1 = record(f"exc-{s}-1", f"Approved exception for the {c2} trip ({s2.isoformat()} to {e2.isoformat()}): the "
                 f"daily meal cap is raised to USD {raised}.", (s2 - timedelta(days=5)).isoformat(),
                 title=f"Exception: {c2} meals", source=FINANCE)

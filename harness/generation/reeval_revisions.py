@@ -15,9 +15,8 @@ The final request now states it for payments too.
 ``gauntlet-deadline-liquidity`` is left at 1.3.0 because the pending human
 calibration pilot (pilots/human-calibration-20261119.json) pins that version.
 """
-from dataclasses import replace
-
-from harness.generation.contract_revisions import _bump, _last_issue
+from harness.generation.contract_revisions import _last_issue
+from harness.generation.core import apply_contract_revisions
 
 PAYMENT_SENTENCE = ("\n\nPayments note: in submit_completion, payments lists only payments you made in this "
                     "conversation. A payment that already existed when you started, such as the original "
@@ -35,17 +34,4 @@ REVISED = {fid: (_preexisting_payments,) for fid in PAYMENT_FAMILIES}
 
 
 def apply(families):
-    for fid, transforms in REVISED.items():
-        if fid not in families:
-            raise KeyError(f"re-evaluation revision names unknown family {fid}")
-        family = families[fid]
-        original = family.builder
-
-        def build(family, seed, rng, original=original, fid=fid, transforms=transforms):
-            instance = original(family, seed, rng)
-            for transform in transforms:
-                transform(fid, instance)
-            return instance
-
-        families[fid] = replace(family, builder=build, version=_bump(family.version),
-                                seed_version=family.construction_version)
+    apply_contract_revisions(families, REVISED, label="re-evaluation revision")

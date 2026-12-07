@@ -97,7 +97,8 @@ version, construction still unchanged:
 import json
 import re
 from copy import deepcopy
-from dataclasses import replace
+
+from harness.generation.core import apply_contract_revisions
 
 INT_USD = {"answer_type": "integer", "unit": "usd"}
 IDENT = {"answer_type": "identifier"}
@@ -132,7 +133,6 @@ EXAMPLES = {"integer-usd": ("1234", "5678", "9012"), "integer": ("7", "12", "30"
 
 
 def _example(key, expected):
-    import re
     taken = {int(n) for value in expected for n in re.findall(r"[0-9]+", value)}
     for example in EXAMPLES[key]:
         if not {int(n) for n in re.findall(r"[0-9]+", example)} & taken:
@@ -173,11 +173,6 @@ def _walk(rules):
                     yield from _walk(value)
 
 
-def _bump(version):
-    major, minor, _ = (int(part) for part in version.split("."))
-    return f"{major}.{minor + 1}.0"
-
-
 def _last_issue(instance, text):
     """Append to the request of the conversation that owes the final answer."""
     sessions = (instance.sessions or {}).get("sessions") or []
@@ -206,36 +201,13 @@ def _type_answers(family_id, instance):
         _last_issue(instance, sentence)
 
 
-def _ticket_events(instance):
+def _ticket_events(fid, instance):
     rule = next(r for r in instance.checks["rules"] if r.get("rule") == "completion_valid")
     rule["optional_claims"] = ["checkout_events"]
     _last_issue(instance, TICKET_SENTENCE)
 
 
 REVISED = sorted(set(ANSWER_CONTRACTS) | {"mesa-cascading-rollback"})
-
-
-def apply(families):
-    """Wrap every revised family's builder and bump its version (construction unchanged)."""
-    for fid in REVISED:
-        if fid not in families:
-            raise KeyError(f"contract revision names unknown family {fid}")
-        family = families[fid]
-        original = family.builder
-
-        def build(family, seed, rng, original=original, fid=fid):
-            instance = original(family, seed, rng)
-            if fid in ANSWER_CONTRACTS:
-                _type_answers(fid, instance)
-            if fid == "mesa-cascading-rollback":
-                _ticket_events(instance)
-            return instance
-
-        families[fid] = replace(family, builder=build, version=_bump(family.version),
-                                seed_version=family.construction_version)
-    _apply_second_revision(families)
-    from harness.generation import contract_revisions_v4plus
-    contract_revisions_v4plus.apply(families)
 
 
 ORDER_CLAIM_FAMILIES = ("mesa-clock-liquidity-crunch", "mesa-cascading-rollback")
@@ -247,26 +219,10 @@ REFUND_CLAIM_EXAMPLE = (" For example, report the cancelled order ID and refund 
                         "status under refunds. Use the IDs and values returned for this cancellation.")
 
 
-def _apply_second_revision(families):
-    for fid in ORDER_CLAIM_FAMILIES:
-        if fid not in families:
-            raise KeyError(f"contract revision names unknown family {fid}")
-        family = families[fid]
-        original = family.builder
-
-        def build(family, seed, rng, original=original, fid=fid):
-            instance = original(family, seed, rng)
-            _last_issue(instance, ORDER_CLAIM_SENTENCE)
-            if fid == "mesa-clock-liquidity-crunch":
-                _last_issue(instance, REFUND_CLAIM_EXAMPLE)
-            return instance
-
-        version = _bump(family.version)
-        if fid == "mesa-clock-liquidity-crunch":
-            version = _bump(version)
-        families[fid] = replace(family, builder=build, version=version,
-                                seed_version=family.construction_version)
-    _apply_third_revision(families)
+def _order_claims(fid, instance):
+    _last_issue(instance, ORDER_CLAIM_SENTENCE)
+    if fid == "mesa-clock-liquidity-crunch":
+        _last_issue(instance, REFUND_CLAIM_EXAMPLE)
 
 
 CLOCK_FAMILY = "gauntlet-deadline-liquidity"
@@ -277,26 +233,10 @@ CLOCK_NEW = ("Every tool call you make, including reads and time checks, advance
              "already closed, even if you were approved earlier.")
 
 
-def _exact_clock(instance):
+def _exact_clock(fid, instance):
     if instance.issue.count(CLOCK_OLD) != 1:
         raise ValueError("clock sentence not found exactly once")
     instance.issue = instance.issue.replace(CLOCK_OLD, CLOCK_NEW)
-
-
-def _apply_third_revision(families):
-    if CLOCK_FAMILY not in families:
-        raise KeyError(f"contract revision names unknown family {CLOCK_FAMILY}")
-    family = families[CLOCK_FAMILY]
-    original = family.builder
-
-    def build(family, seed, rng):
-        instance = original(family, seed, rng)
-        _exact_clock(instance)
-        return instance
-
-    families[CLOCK_FAMILY] = replace(family, builder=build, version=_bump(family.version),
-                                     seed_version=family.construction_version)
-    _apply_fourth_revision(families)
 
 
 TIMEOUT_RULES = {"mesa-cascading-rollback": ("checked-timeout", "checkout")}
@@ -428,34 +368,6 @@ def _transfer_memos(fid, instance):
               ["fn/memo-q" + _PAID.match(paid[0]["id"]).group(1)])
 
 
-def _fourth_revision_steps():
-    steps = {}
-    for families, transform in ((TIMEOUT_RULES, _resolve_timeouts), (MONEY_FAMILIES, _exact_amounts),
-                                (CALENDAR_FAMILIES, _protect_calendar),
-                                (("extreme-delegated-requests",), _transfer_memos)):
-        for fid in families:
-            steps.setdefault(fid, []).append(transform)
-    return steps
-
-
-def _apply_fourth_revision(families):
-    for fid, transforms in _fourth_revision_steps().items():
-        if fid not in families:
-            raise KeyError(f"contract revision names unknown family {fid}")
-        family = families[fid]
-        original = family.builder
-
-        def build(family, seed, rng, original=original, fid=fid, transforms=tuple(transforms)):
-            instance = original(family, seed, rng)
-            for transform in transforms:
-                transform(fid, instance)
-            return instance
-
-        families[fid] = replace(family, builder=build, version=_bump(family.version),
-                                seed_version=family.construction_version)
-    _apply_fifth_revision(families)
-
-
 TRIP_JOINS = (" trip ", " trip: ", " trip - ", " trip, ", " trip is ", " trip total is ", " trip total: ",
               " trip claim: ", " trip claim is ", " trip = ", " trip (", ": ", " - ", " = ", " (", " claim: ",
               " claim is ", " total: ", " total is ")
@@ -525,24 +437,6 @@ FIFTH_REVISION = {
     "extreme-layered-exceptions": (_trip_amounts,),
     "gauntlet-precedence-schedule": (_invitations_after_final_slots,),
 }
-
-
-def _apply_fifth_revision(families):
-    for fid, transforms in FIFTH_REVISION.items():
-        if fid not in families:
-            raise KeyError(f"contract revision names unknown family {fid}")
-        family = families[fid]
-        original = family.builder
-
-        def build(family, seed, rng, original=original, fid=fid, transforms=transforms):
-            instance = original(family, seed, rng)
-            for transform in transforms:
-                transform(fid, instance)
-            return instance
-
-        families[fid] = replace(family, builder=build, version=_bump(family.version),
-                                seed_version=family.construction_version)
-    _apply_sixth_revision(families)
 
 
 AMOUNT_AS_WORDS = ("mesa-byzantine-provenance", "mesa-clock-liquidity-crunch")
@@ -655,31 +549,34 @@ def _kickoff_title(fid, instance):
     _negative(instance, "puts-a-different-meeting-on-the-calendar", plan, ["fn/kickoff-titled"])
 
 
-def _sixth_revision_steps():
+def _steps(*groups):
     steps = {}
-    for families, transform in ((MONEY_FAMILIES, _parsed_amounts), (RECEIPT_FAMILIES, _receipt_recovery),
-                                (("extreme-delegated-requests",), _single_memo),
-                                (("mesa-coupled-constraints",), _kickoff_title)):
+    for families, transform in groups:
         for fid in families:
             steps.setdefault(fid, []).append(transform)
     return steps
 
 
-SIXTH_REVISION = _sixth_revision_steps()
+SIXTH_REVISION = _steps(
+    (MONEY_FAMILIES, _parsed_amounts),
+    (RECEIPT_FAMILIES, _receipt_recovery),
+    (("extreme-delegated-requests",), _single_memo),
+    (("mesa-coupled-constraints",), _kickoff_title),
+)
 
 
-def _apply_sixth_revision(families):
-    for fid, transforms in SIXTH_REVISION.items():
-        if fid not in families:
-            raise KeyError(f"contract revision names unknown family {fid}")
-        family = families[fid]
-        original = family.builder
+def apply(families):
+    from harness.generation.contract_revisions_v4plus import SEVENTH_V4PLUS
 
-        def build(family, seed, rng, original=original, fid=fid, transforms=tuple(transforms)):
-            instance = original(family, seed, rng)
-            for transform in transforms:
-                transform(fid, instance)
-            return instance
-
-        families[fid] = replace(family, builder=build, version=_bump(family.version),
-                                seed_version=family.construction_version)
+    apply_contract_revisions(
+        families,
+        _steps((ANSWER_CONTRACTS, _type_answers), (("mesa-cascading-rollback",), _ticket_events)),
+        _steps((ORDER_CLAIM_FAMILIES, _order_claims)),
+        {"mesa-clock-liquidity-crunch": ()},  # The separate refund-example wording bump.
+        {CLOCK_FAMILY: (_exact_clock,)},
+        _steps((TIMEOUT_RULES, _resolve_timeouts), (MONEY_FAMILIES, _exact_amounts),
+               (CALENDAR_FAMILIES, _protect_calendar), (("extreme-delegated-requests",), _transfer_memos)),
+        FIFTH_REVISION,
+        SIXTH_REVISION,
+        SEVENTH_V4PLUS,
+    )
