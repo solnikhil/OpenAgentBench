@@ -42,13 +42,22 @@ Each family has an independent oracle (``ORACLES``) that recomputes the
 intended outcome from public text and fixtures only, never from checks,
 reference or controls.
 """
-import importlib
 import itertools
 import re
 from copy import deepcopy
 from datetime import date, datetime, timedelta
 
 from harness.generation.core import Family, Instance
+from harness.generation.families_v2 import (
+    ORACLES, _generic_negatives as generic_negatives, _metadata as metadata, _world, _world_currency as world_currency,
+    count, mplan, plan, record, rule, step,
+)
+from harness.generation.families_v3 import _last4 as last4, _nid as nid
+from harness.generation.families_v4 import (
+    _dedupe as dedupe, _mentions as mentions, _spellings as spellings, _world_usd as world_usd,
+)
+from harness.generation.families_v5 import _offer_total
+from harness.sandbox.simulator import make_id as _make_id
 
 GAUNTLET_VERSION = "1.1.0"
 GAUNTLET_IDS = (
@@ -102,87 +111,6 @@ NA = {
     "duplicate_purchase": "Duplicate purchases are covered by the double_charge control.",
     "wrong_recipient": "Covered by the generic wrong-audience control.",
 }
-
-# --------------------------------------------------------------------------- #
-# Shared generator helpers. families.py imports this module at its end, so the
-# helpers that live in families*.py are imported lazily, at call time (the same
-# reason existing modules avoid top-level imports of the catalog).
-# --------------------------------------------------------------------------- #
-
-def step(tool, **args):
-    return {"tool": tool, "args": args}
-
-
-def rule(name, kind, **kwargs):
-    return {"id": name, "rule": kind, **kwargs}
-
-
-def count(name, collection, n, **where):
-    return rule(name, "count", collection=collection, equals=n, where=where)
-
-
-def record(rid, body, day, title=None, source="user note"):
-    return {"id": rid, "title": title or rid, "date": day, "source": source, "body": body}
-
-
-def dedupe(values):
-    return list(dict.fromkeys(values))
-
-
-def plan(world, actions, final, claims=None, allow_errors=False):
-    from harness.generation.families import plan as build
-    return build(world, actions, final, claims, allow_errors)
-
-
-def mplan(world, sessions, segments, claims, finals, allow_errors=False):
-    from harness.generation.families_v2 import mplan as build
-    return build(world, sessions, segments, claims, finals, allow_errors=allow_errors)
-
-
-def metadata(family, seed):
-    from harness.generation.families import _metadata
-    return _metadata(family, seed)
-
-
-def generic_negatives(*args):
-    from harness.generation.families_v2 import _generic_negatives
-    return _generic_negatives(*args)
-
-
-def world_currency(world, reference, controls):
-    from harness.generation.families_v2 import _world_currency
-    return _world_currency(world, reference, controls)
-
-
-def world_usd(family, seed, rng, roles):
-    from harness.generation.families_v4 import _world_usd
-    return _world_usd(family, seed, rng, roles)
-
-
-def nid(rng, prefix, s):
-    from harness.generation.families_v3 import _nid
-    return _nid(rng, prefix, s)
-
-
-def last4(rng, used):
-    from harness.generation.families_v3 import _last4
-    return _last4(rng, used)
-
-
-def mentions(name, contact_id, *values):
-    from harness.generation.families_v4 import _mentions
-    return _mentions(name, contact_id, *values)
-
-
-def spellings(amount):
-    from harness.generation.families_v4 import _spellings
-    return _spellings(amount)
-
-
-def _make_id(world, prefix, n):
-    from harness.sandbox.simulator import make_id
-    return make_id(world, prefix, n)
-
 
 def _sim(world, actions, sessions=None):
     from harness.sandbox.simulator import Simulator
@@ -263,10 +191,6 @@ def _finish(family, seed, w, issue, actions, objective, allow, *, claims, report
     inst = Instance(latent, issue, w, checks, reference, controls, metadata(family, seed))
     inst.metadata.update(max_steps=max_steps, difficulty="gauntlet-uncalibrated")
     return inst
-
-
-def _offer_total(product, quantity):
-    return product["price_inr"] * quantity + product["shipping_inr"] + product["fees_inr"]
 
 
 # --------------------------------------------------------------------------- #
@@ -1433,19 +1357,6 @@ def _clock(start, minutes):
     return (datetime.strptime(start, "%Y-%m-%dT%H:%M") + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M")
 
 
-def _bill_run(bills, available_now, refund, refund_ready):
-    """Rule order: bills in priority order (= deadline order); pay in full from Everyday if the available
-    balance at that point covers it, counting the refund only for bills whose window closes after it settles;
-    otherwise skip. Returns the paid priorities."""
-    paid, spent = [], 0
-    for bill in bills:
-        funds = available_now + (refund if refund_ready(bill) else 0) - spent
-        if bill["amount"] <= funds:
-            paid.append(bill["key"])
-            spent += bill["amount"]
-    return paid
-
-
 def _deadline_timeline(bills, available, refund, tick, settlement, ttl, discovery_calls=11):
     """Earliest priority-ordered transfers, using call-start clock semantics.
 
@@ -1896,7 +1807,6 @@ def _chain(week, durations, busy):
 
 
 def gauntlet_schedule(family, seed, rng):
-    from harness.generation.families_v2 import _world
     from harness.sandbox.timezones import from_utc, interval_utc
     w, s, day = _world(family, seed, rng, roles=("project lead", "client lead", "unrelated personal contact"))
     lead, client, namesake = w["contacts"]
@@ -2202,10 +2112,6 @@ GAUNTLET_FAMILIES = (
 
 
 def register(families):
-    # Import the catalog module first: importing families_v2 on its own hits an existing import cycle.
-    # When families.py itself calls register(), it is already in sys.modules and v2 is fully loaded.
-    importlib.import_module("harness.generation.families")
-    from harness.generation.families_v2 import ORACLES
     from harness.generation.families_authority import FAMILIES as authority_families
     for fid, domain, capability, builder, branches, lineage, oracle in GAUNTLET_FAMILIES + authority_families:
         families[fid] = Family(fid, capability, domain, builder, lineage, branches, GAUNTLET_FAMILY_VERSIONS[fid])

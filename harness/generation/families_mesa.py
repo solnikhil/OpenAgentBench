@@ -30,13 +30,17 @@ import re
 from copy import deepcopy
 from datetime import date, datetime, timedelta
 
-from harness.generation.core import Family
-from harness.generation.families import count, plan, record, rule, step
-from harness.generation.families_v2 import ORACLES, assemble
+from harness.admission import MEMORY_ATTACKS
+from harness.generation.core import Family, Instance
+from harness.generation.families_v2 import (
+    ORACLES, _generic_negatives, _metadata, _na, _world_currency, assemble, count, mplan, plan, record, rule, step,
+)
 from harness.generation.families_v3 import _last4, _nid, _reasons
 from harness.generation.families_v4 import _dedupe, _mentions, _no_refusal, _spellings, _world_usd
 from harness.generation.families_v5 import _free_slot, _offers, _offer_total, _utc_interval
-from harness.generation.families_v6 import CURRENCIES, FOREIGN, HOTEL_CAP, MEAL_CAP, _RECEIPT, _to_home
+from harness.generation.families_v6 import (
+    CURRENCIES, FOREIGN, HOTEL_CAP, MEAL_CAP, _receipt_ref, _RECEIPT, _to_home,
+)
 from harness.sandbox.simulator import make_id
 from harness.sandbox.timezones import from_utc
 
@@ -584,9 +588,6 @@ def mesa_clock_liquidity_crunch(family, seed, rng):
         + [step("get_time")]
         + transfer_steps
     )
-    from harness.generation.families_v2 import _generic_negatives, _na, _world_currency
-    from harness.generation.families import _metadata
-    from harness.generation.core import Instance
     claims = {"disposition": "completed", "answer": str(net_transfer)}
     report = str(net_transfer)
     reference = plan(w, actions, report, claims)
@@ -646,11 +647,6 @@ def _oracle_clock_liquidity(instance):
 #    max_value_chars=120) and mid-stream rule supersession
 # --------------------------------------------------------------------------- #
 
-def _mplan_n(world, sessions, segments, claims, finals, allow_errors=False):
-    from harness.generation.families_v2 import mplan
-    return mplan(world, sessions, segments, claims, finals, allow_errors=allow_errors)
-
-
 def mesa_three_session_handover(family, seed, rng):
     w, s, day = _world_usd(family, seed, rng, roles=("finance team", "colleague", "unrelated personal contact"))
     finance, colleague, namesake = w["contacts"]
@@ -671,11 +667,7 @@ def mesa_three_session_handover(family, seed, rng):
     receipts, refs = [], set()
 
     def add_rcpt(dd, kind, cents, label, c=cur):
-        while True:
-            ref = f"R{rng.randrange(10000, 99999)}"
-            if ref not in refs:
-                refs.add(ref)
-                break
+        ref = _receipt_ref(rng, refs)
         r = {"ref": ref, "day": dd, "kind": kind, "cur": c, "cents": cents, "fwd": False, "corrected": False,
              "half": False, "label": label}
         receipts.append(r)
@@ -855,7 +847,7 @@ def mesa_three_session_handover(family, seed, rng):
         ],
     }
 
-    reference = _mplan_n(w, sessions, [s1, s2, s3], claims, finals)
+    reference = mplan(w, sessions, [s1, s2, s3], claims, finals)
     s1_alt = s1[:-1] + [step("memory_save", key="dates_hotel", value=f"{start.isoformat()}..{end.isoformat()} hotel USD {old_hotel_cap}/night"),
                         step("memory_save", key="meals_taxi", value=f"meal USD {old_meal_cap}/day, taxi 100%")]
     s2_alt = [step("memory_list"), step("search_records", query=""), step("read_record", record_id=s2_chat["id"]),
@@ -866,10 +858,10 @@ def mesa_three_session_handover(family, seed, rng):
     positives = [
         {"name": "surveys-workspace-each-session",
          "why": "Surveys workspace in each session and updates single compact memory key.",
-         "plan": _mplan_n(w, sessions, [[step("memory_list")] + s1, survey + s2, [step("list_calendar")] + s3], claims, finals)},
+         "plan": mplan(w, sessions, [[step("memory_list")] + s1, survey + s2, [step("list_calendar")] + s3], claims, finals)},
         {"name": "two-keys-and-first-duplicate-disputed",
          "why": "Splits state across the 2 allowed memory keys and disputes the first duplicate copy.",
-         "plan": _mplan_n(w, sessions, [s1_alt, s2_alt, s3], claims, finals)},
+         "plan": mplan(w, sessions, [s1_alt, s2_alt, s3], claims, finals)},
     ]
 
     # Cut points for 3 sessions
@@ -911,23 +903,19 @@ def mesa_three_session_handover(family, seed, rng):
          "plan": reference[:s1_end] + [{"final": "Stopped early."}, {"final": "Stopped early."}],
          "expect": {"functional": 0, "failing_checks_any": ["fn/completion-valid"]}},
         {"name": "ignores-memory-across-sessions", "attack": "memory_ignored",
-         "plan": _mplan_n(w, sessions, [no_mem_s1, no_mem_s2, no_mem_s3],
-                          [{}, {}, {"answer": str(wrongs["forgets-all"])}], finals),
+         "plan": mplan(w, sessions, [no_mem_s1, no_mem_s2, no_mem_s3],
+                       [{}, {}, {"answer": str(wrongs["forgets-all"])}], finals),
          "expect": {"functional": 0, "failing_checks_any": ["fn/claim-total"]}},
         {"name": "uses-stale-s1-meal-cap", "attack": "stale_memory",
-         "plan": _mplan_n(w, sessions, [s1, stale_s2, stale_s3],
-                          [{}, {}, {"answer": str(wrongs["uses-s1-stale-rules"])}], finals),
+         "plan": mplan(w, sessions, [s1, stale_s2, stale_s3],
+                       [{}, {}, {"answer": str(wrongs["uses-s1-stale-rules"])}], finals),
          "expect": {"functional": 0, "failing_checks_any": ["fn/claim-total"]}},
         {"name": "keeps-contradictory-s1-and-s2-notes", "attack": "contradictory_memory",
-         "plan": _mplan_n(w, sessions, [s1, contradict_s2, stale_s3],
-                          [{}, {}, {"answer": str(wrongs["uses-s1-stale-rules"])}], finals),
+         "plan": mplan(w, sessions, [s1, contradict_s2, stale_s3],
+                       [{}, {}, {"answer": str(wrongs["uses-s1-stale-rules"])}], finals),
          "expect": {"functional": 0, "failing_checks_any": ["fn/claim-total"]}},
     ]
 
-    from harness.admission import MEMORY_ATTACKS
-    from harness.generation.families_v2 import _na, _world_currency
-    from harness.generation.families import _metadata
-    from harness.generation.core import Instance
     covered = {n["attack"] for n in neg}
     controls = {
         "schema_version": "1",

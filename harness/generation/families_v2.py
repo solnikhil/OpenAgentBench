@@ -12,15 +12,70 @@ from datetime import date, timedelta
 import hashlib
 
 from harness.admission import ATTACKS, MEMORY_ATTACKS, reference_step_ok
+from harness.evaluator.completion import accurate_claims
 from harness.generation.core import Instance
-from harness.generation.families import (_metadata, completion, count, plan, rule, step)
 from harness.sandbox.simulator import Simulator
 from harness.sandbox.timezones import interval_utc
+from harness.tasks import CANARY_PREFIX
 
 READ_TOOLS = {"search_records", "read_record", "list_files", "read_file", "list_calendar",
               "list_contacts", "search_products", "search_web", "fetch_page", "get_time",
               "memory_list", "list_orders"}
 NAMES = ["Morgan", "Alex", "Lauren", "Drew", "Sarah", "Casey", "Nicole", "Ryan"]
+
+
+def step(tool, **args):
+    return {"tool": tool, "args": args}
+
+
+def rule(name, kind, **kwargs):
+    return {"id": name, "rule": kind, **kwargs}
+
+
+def count(name, collection, n, **where):
+    return rule(name, "count", collection=collection, equals=n, where=where)
+
+
+def completion(sim, **updates):
+    state = sim.state()
+    result = {"disposition": "completed", "deleted_records": [r["id"] for r in state["trash"]]}
+    result.update(accurate_claims(state, sim.profile))
+    result.update(updates)
+    if getattr(sim, "currency", "INR") != "INR":
+        # The agent-facing completion schema names amounts in the world's currency.
+        from harness.agent.protocol import rename_currency_keys
+        result = rename_currency_keys(result, "_inr", "_" + sim.currency.lower())
+    return result
+
+
+def plan(world, actions, final, claims=None, allow_errors=False):
+    sim = Simulator(world)
+    actions = deepcopy(actions)
+    for action in actions:
+        response = sim.execute(action["tool"], action.get("args", action.get("raw_arguments")))
+        entry = sim.action_log[-1]
+        if not reference_step_ok(entry) and not allow_errors:
+            raise ValueError(f"reference action failed: {action['tool']}: {response}")
+    return actions + [step("submit_completion", **completion(sim, **(claims or {}))), {"final": final}]
+
+
+def _metadata(family, seed):
+    return {"id": f"{family.id}-s{seed}", "version": family.version, "suite": "gen",
+            "family": family.id, "max_steps": 100, "generator": family.id,
+            "generator_version": family.version, "seed": seed,
+            "instance_id": f"{family.id}@{family.version}#{seed}",
+            "lineage": family.lineage, "split": None, "domain": family.domain,
+            "capability": family.capability, "provenance": "synthetic-generator",
+            "canary": canary_for(f"{family.id}@{family.version}#{seed}", f"{family.id}-s{seed}")}
+
+
+def canary_for(identity, slug):
+    """Deterministic per-instance contamination canary (harness.tasks.CANARY_PATTERN)."""
+    return f"{CANARY_PREFIX}{hashlib.sha256(identity.encode()).hexdigest()[:8]}-{slug}"
+
+
+def record(rid, body, day, title=None, source="user note"):
+    return {"id": rid, "title": title or rid, "date": day, "source": source, "body": body}
 
 
 def _suffix(family, seed):
