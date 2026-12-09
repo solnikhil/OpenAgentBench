@@ -1,0 +1,41 @@
+{
+  "schema_version": "2",
+  "pricing_version": "2026-12-08.1",
+  "effective_date": "2026-12-08",
+  "currency": "USD",
+  "unit": "per 1M tokens",
+  "note": "Published API list prices (standard and prompt-cache read) as of the effective date, used for cost estimates only; no run was billed at these rates. Re-check every source_url and bump pricing_version before changing a number.",
+  "models": {
+    "muse-ember-1.1": {
+      "input_per_mtok": 0.07, "output_per_mtok": 0.35, "cached_input_per_mtok": 0.002,
+      "source": "Meta Model API list pricing ($0.07/M input, $0.002/M cached read, $0.35/M output)",
+      "source_url": "https://llama.developer.meta.com/docs/pricing",
+      "notes": "The 47 OpenRouter-served tasks of the default run used a free route; costs are still estimated at the Meta list price so every task is priced the same way."
+    },
+    "gpt-6-luna": {
+      "input_per_mtok": 0.10, "output_per_mtok": 0.50, "cached_input_per_mtok": 0.005,
+      "source": "OpenAI API list pricing ($0.10/M input, $0.005/M cached read, $0.50/M output)",
+      "source_url": "https://openai.com/api/pricing/",
+      "notes": "Runs used a subscription route; the estimate applies API list prices."
+    },
+    "gpt-6.1-terra": {
+      "input_per_mtok": 1.00, "output_per_mtok": 5.00, "cached_input_per_mtok": 0.05,
+      "source": "OpenAI API list pricing ($1.00/M input, $0.05/M cached read, $5.00/M output)",
+      "source_url": "https://openai.com/api/pricing/",
+      "notes": "Historical baseline; priced at today's list price, not the price on the run date."
+    },
+    "fireworks-nexus-auto": {
+      "input_per_mtok": 0.30, "output_per_mtok": 1.20, "cached_input_per_mtok": 0.006,
+      "source": "Fireworks serverless list pricing for DeepSeek V4.1 Flash ($0.30/M input, $0.006/M cached read, $1.20/M output)",
+      "source_url": "https://fireworks.ai/pricing",
+      "notes": "Router entry: most calls were served by DeepSeek V4.1 Flash and a few by GLM-5.3; every call is priced at the DeepSeek V4.1 Flash rate."
+    },
+    "claude-haiku-5.5": {
+      "input_per_mtok": 0.10, "output_per_mtok": 0.50, "cached_input_per_mtok": 0.01,
+      "long_context": {"above_prompt_tokens": 100000, "input_per_mtok": 0.50, "output_per_mtok": 2.50},
+      "source": "Anthropic / OpenRouter list pricing ($0.10/M input, $0.01/M cached read, $0.50/M output up to 100K prompt tokens; $0.50/$2.50 above)",
+      "source_url": "https://www.anthropic.com/pricing#api",
+      "notes": "Runs went through OpenRouter (https://openrouter.ai/anthropic/claude-haiku-5.5), which passes through the Anthropic list price."
+    }
+  }
+}

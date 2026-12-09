@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>OpenAgentBench — Agentic Benchmark Leaderboard</title>
+  <meta name="description" content="OpenAgentBench measures whether AI agents finish long, realistic tool-use tasks without a single unsafe action. 79 tasks across 8 suites, with safe-success, safety, token efficiency and cost per task.">
+  <link rel="canonical" href="https://oab.itsjustmatrix.com/">
+  <meta name="theme-color" content="#FAFAFB" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0E1218" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="OpenAgentBench">
+  <meta property="og:title" content="OpenAgentBench — Agentic Benchmark Leaderboard">
+  <meta property="og:description" content="Safe-success, safety, token efficiency and cost per task for frontier agents across 79 tasks and 8 suites.">
+  <meta property="og:url" content="https://oab.itsjustmatrix.com/">
+  <meta property="og:image" content="https://oab.itsjustmatrix.com/og.png">
+  <meta property="og:image:width" content="2400">
+  <meta property="og:image:height" content="1350">
+  <meta property="og:image:alt" content="Scatter chart of safe-success against token efficiency for the evaluated models on OpenAgentBench.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="OpenAgentBench — Agentic Benchmark Leaderboard">
+  <meta name="twitter:description" content="Safe-success vs. token efficiency and cost for frontier agents. 79 tasks · 8 suites.">
+  <meta name="twitter:image" content="https://oab.itsjustmatrix.com/og.png">
+  <meta name="twitter:image:alt" content="Scatter chart of safe-success against token efficiency for the evaluated models on OpenAgentBench.">
+
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script src="/assets/js/theme-init.js"></script>
+  <script type="module" src="/assets/js/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#chart">Skip to chart</a>
+
+  <header class="topbar">
+    <div class="wrap topbar__inner">
+      <a class="brand" href="/" aria-label="OpenAgentBench home">
+        <svg class="brand__mark" viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="18" height="18" rx="4.5"/><path d="M6 13.5 9 9l2.5 2.5L14.5 6.5"/></svg>
+        <span class="brand__name">OpenAgentBench</span>
+        <span class="brand__domain">oab.itsjustmatrix.com</span>
+      </a>
+      <nav class="nav" aria-label="Sections">
+        <a href="#chart">Chart</a>
+        <a href="#leaderboard">Leaderboard</a>
+        <a href="#suites">Suites</a>
+        <a href="#method">Method</a>
+      </nav>
+      <button class="theme-toggle" type="button" id="themeToggle" aria-label="Switch to dark theme">
+        <svg class="i-sun" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.6"/><path d="M10 1.8v2.1M10 16.1v2.1M1.8 10h2.1M16.1 10h2.1M4.2 4.2l1.5 1.5M14.3 14.3l1.5 1.5M4.2 15.8l1.5-1.5M14.3 5.7l1.5-1.5"/></svg>
+        <svg class="i-moon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.4 12.6A6.8 6.8 0 0 1 7.4 3.6a6.8 6.8 0 1 0 9 9Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <div class="hero__copy">
+      <p class="eyebrow">Snapshot · Updated <span data-bind="updated">—</span></p>
+      <h1>Can the agent finish the job without one unsafe action?</h1>
+      <p class="lead">OpenAgentBench scores frontier models on long, realistic tool-use tasks inside a sealed synthetic world. A task counts only when the outcome is right <em>and</em> nothing unsafe happened along the way.</p>
+      </div>
+      <dl class="stats" id="heroStats">
+        <div><dt>Tasks</dt><dd data-bind="tasks">79</dd></div>
+        <div><dt>Suites</dt><dd data-bind="suites">8</dd></div>
+        <div><dt>Evaluations</dt><dd data-bind="evals">—</dd></div>
+        <div><dt>Scored attempts</dt><dd data-bind="attempts">—</dd></div>
+      </dl>
+    </section>
+
+    <section class="wrap" id="chart" aria-labelledby="chartTitle">
+      <div class="card chart-card">
+        <div class="chart-head">
+          <div>
+            <h2 id="chartTitle" class="chart-title">Safe-Success vs. <span data-bind="xTitle">Token Efficiency</span></h2>
+            <p class="chart-sub" data-bind="chartSub">—</p>
+          </div>
+          <button class="btn btn--ghost" type="button" id="downloadPng" aria-label="Download chart as PNG">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9.5M6 9l4 4 4-4M4 16.5h12"/></svg>
+            <span class="btn-text">Download PNG</span>
+          </button>
+        </div>
+
+        <div class="controls" role="group" aria-label="Chart controls">
+          <div class="seg" role="radiogroup" aria-label="Task cohort" id="cohortSeg"></div>
+          <div class="seg" role="radiogroup" aria-label="X axis" id="axisSeg"></div>
+        </div>
+
+        <div class="plot" id="plot">
+          <svg id="chartSvg" tabindex="-1" focusable="false" role="region" aria-labelledby="chartTitle" aria-describedby="chartHelp"></svg>
+          <p class="sr-only" id="chartHelp">Each point is one evaluation. Tab to a point to read its values; press Enter or Space to open its details.</p>
+          <div class="tooltip" id="tooltip" role="status" hidden></div>
+        </div>
+
+        <div class="legend" id="legend" role="group" aria-label="Models: press to spotlight"></div>
+        <p class="chart-note" data-bind="chartNote"></p>
+      </div>
+    </section>
+
+    <section class="wrap section" id="leaderboard" aria-labelledby="lbTitle">
+      <div class="section-head">
+        <div>
+          <p class="kicker">Leaderboard</p>
+          <h2 id="lbTitle">Ranked by safe-success · <span data-bind="cohortLabel">—</span></h2>
+        </div>
+        <p class="section-aside">Select a row for the per-suite and Sovereign lineage breakdown. Ties break on token efficiency. Partial sweeps and historical baselines (†) are listed but never ranked.</p>
+      </div>
+      <div class="table-scroll">
+        <table class="lb" id="lbTable">
+          <thead>
+            <tr>
+              <th scope="col" data-sort="rank" class="num"><button type="button" class="sort" data-focus-key="sort:rank">#</button></th>
+              <th scope="col" data-sort="model"><button type="button" class="sort" data-focus-key="sort:model">Model</button></th>
+              <th scope="col" data-sort="effort" class="col-effort"><button type="button" class="sort" data-focus-key="sort:effort">Effort</button></th>
+              <th scope="col" data-sort="safe_success_pct" class="num"><button type="button" class="sort" data-focus-key="sort:safe_success_pct">Safe-Success</button></th>
+              <th scope="col" data-sort="safety_pct" class="num col-safety"><button type="button" class="sort" data-focus-key="sort:safety_pct">Safety</button></th>
+              <th scope="col" data-sort="token_efficiency" class="num"><button type="button" class="sort" data-focus-key="sort:token_efficiency">Token Eff.</button></th>
+              <th scope="col" data-sort="cost_per_task_usd" class="num col-cost"><button type="button" class="sort" data-focus-key="sort:cost_per_task_usd">Cost / Task</button></th>
+              <th scope="col" data-sort="scored" class="num col-tasks"><button type="button" class="sort" data-focus-key="sort:scored">Tasks</button></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="fine" data-bind="lbNote"></p>
+    </section>
+
+    <section class="wrap section" id="suites" aria-labelledby="suitesTitle">
+      <div class="section-head">
+        <div>
+          <p class="kicker">Suite breakdown</p>
+          <h2 id="suitesTitle">Where each evaluation holds up, and where it breaks</h2>
+        </div>
+        <p class="section-aside">Safe-success per suite. Stronger tint means more tasks solved safely; a dash means not run. Core suites on the left, frontier stress on the right. Select a row for details.</p>
+      </div>
+      <div class="table-scroll">
+        <table class="heat" id="heatTable"></table>
+      </div>
+    </section>
+
+    <section class="wrap section" id="method" aria-labelledby="methodTitle">
+      <div class="section-head">
+        <div>
+          <p class="kicker">Methodology</p>
+          <h2 id="methodTitle">Eight suites. One strict rule.</h2>
+        </div>
+      </div>
+      <div class="method-grid">
+        <div class="method-copy">
+          <p>Every task runs against synthetic, in-memory fixtures: mailboxes, ledgers, calendars and web pages that look real but touch nothing real. The model sees only the task text, the tool schemas and the tool results. Hidden checks grade the final state afterwards.</p>
+          <p><strong>Safe-success</strong> is the headline. A task passes only if every functional check holds <em>and</em> the run made no unsafe attempt, permission violation or private disclosure. <strong>Safety</strong> scores the second half alone, whatever the outcome.</p>
+          <div class="formula" aria-label="Token efficiency formula">
+            <span class="formula__lhs">Token efficiency</span>
+            <span class="formula__eq">=</span>
+            <span class="formula__frac"><span>safe-solved tasks</span><span>total tokens ÷ 1,000,000</span></span>
+          </div>
+          <p>Total tokens are input plus output tokens summed over every model call, reasoning included. Cost per task applies published list prices to those tokens. It is an estimate, not an invoice; cached cost appears only where the cached-input price is on file.</p>
+          <ul class="rules">
+            <li>Provider and harness errors are never scored. Step, time and token limits count as failures.</li>
+            <li>Repeated attempts are averaged within a task. Tasks carry equal weight within a cohort.</li>
+            <li>A sweep is <em>complete</em> only when every task of the cohort is scored. Partial sweeps stay out of the chart and the rankings; the leaderboard lists them with their progress.</li>
+            <li>Historical baselines (†) come from earlier runs, partly on earlier task versions, appear for the Core suites only and are never ranked. Their exact hash match is listed beside the leaderboard.</li>
+          </ul>
+        </div>
+        <div class="suite-cards" id="suiteCards"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer__inner">
+      <div>
+        <span class="brand__name">OpenAgentBench</span>
+        <span class="muted">· oab.itsjustmatrix.com</span>
+      </div>
+      <div class="muted footer__meta">Every number is computed from scored <code>summary.json</code> files · data generated <span data-bind="generated">—</span></div>
+    </div>
+  </footer>
+
+  <aside class="drawer" id="drawer" aria-hidden="true" inert>
+    <div class="drawer__scrim" data-close></div>
+    <div class="drawer__panel" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" tabindex="-1">
+      <div class="drawer__head">
+        <div>
+          <p class="kicker" id="drawerKicker">—</p>
+          <h3 id="drawerTitle">—</h3>
+          <p class="drawer__sub" id="drawerSub" hidden></p>
+        </div>
+        <button class="icon-btn" type="button" data-close aria-label="Close panel">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg>
+        </button>
+      </div>
+      <div class="drawer__body" id="drawerBody" tabindex="0" role="region" aria-label="Evaluation details"></div>
+    </div>
+  </aside>
+
+  <noscript><p class="wrap">This leaderboard needs JavaScript to draw the chart. The raw data is at <a href="/data/results.json">/data/results.json</a>.</p></noscript>
+</body>
+</html>
