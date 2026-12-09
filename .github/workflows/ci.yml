@@ -2,7 +2,7 @@ name: ci
 
 # Offline checks only: unit tests (including the loopback fake-HTTP plan
 # workflow), schemas, task admission for every suite (v6-v8, mesa, gauntlet,
-# crucible, abyss), byte-for-byte regeneration
+# crucible, abyss, sovereign), byte-for-byte regeneration
 # of every generated suite, every pinned selection, coverage, mock reference
 # demos, record/replay and reports. A Linux job verifies browser containment
 # with bubblewrap and runs the
@@ -51,12 +51,12 @@ jobs:
       - name: Validate tasks, every suite (reference + controls + cheats + generic probes + manifests)
         # tests/test_audit_remediation.py fails if a suite under tasks/ is missing here.
         run: |
-          for s in v6 v7 v8 mesa gauntlet crucible abyss; do
+          for s in v6 v7 v8 mesa gauntlet crucible abyss sovereign; do
             python -m harness.cli validate-tasks --suite $s
           done
       - name: Regenerate every generated suite from source and compare bytes
         run: |
-          for s in v6 v7 v8 mesa gauntlet crucible abyss; do
+          for s in v6 v7 v8 mesa gauntlet crucible abyss sovereign; do
             python -m harness.cli verify-generated --suite $s
           done
       - name: Every pinned selection resolves against current task hashes and manifests
@@ -64,7 +64,7 @@ jobs:
           for f in selections/*.json; do python -m harness.cli selection --file "$f"; done
       - name: Coverage matrices (no task may need an unsupported tool)
         run: |
-          for s in v6 v7 v8 mesa gauntlet crucible abyss; do python -m harness.cli coverage --suite $s; done
+          for s in v6 v7 v8 mesa gauntlet crucible abyss sovereign; do python -m harness.cli coverage --suite $s; done
       - name: Browser feasibility and API parity (in-process engine; containment is the Linux job)
         run: |
           python -m harness.cli validate-browser --suite v6 --direct

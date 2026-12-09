@@ -6,6 +6,10 @@ earlier review rounds assert the versions and request text of their own
 rounds, so they read these archived task directories, and compare family
 versions with ``family_version``, the version before that bump. Tasks the
 re-evaluation did not touch are the current ones.
+
+The 2026-12-07 claim-line revision (8.8.0) added the three
+``extreme-layered-exceptions`` tasks, taken from ``4c645c1`` (identical to
+``afda5f0`` for ``tasks/v8``).
 """
 import atexit
 import gzip

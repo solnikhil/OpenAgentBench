@@ -47,7 +47,7 @@ uncalibrated. They belong to no selection. See [TIERED.md](TIERED.md).
 | Selection | Version | Tasks | Repeats | Suites / tool profiles |
 |---|---|---:|---:|---|
 | `challenge` | 3.7.0 | 12 | 1 | `mesa` (`connected-usd-v1`, 5); `gauntlet` (`connected-usd-v1`, 6; `core-usd-v1`, 1) |
-| `specialist` | 4.0.0 | 4 | 1 | `v6` (2), `v7` (1), `v8` (1), all `connected-usd-v1` |
+| `specialist` | 4.1.0 | 4 | 1 | `v6` (2), `v7` (1), `v8` (1), all `connected-usd-v1` |
 
 The eight authority fixtures (`gauntlet-revoked-partial-s0..s3` and
 `gauntlet-authority-conflict-s0..s3`) are public development fixtures in

@@ -151,5 +151,37 @@ class OutputFloorTests(unittest.TestCase):
             build_run_manifest(dict(spec, max_output_tokens_per_call=4096))
 
 
+
+class ClaimLineSelectorTests(unittest.TestCase):
+    """2026-12-07 review: note lines that name a city and an amount are not claim lines."""
+
+    def test_notes_are_not_claims_but_claims_still_are(self):
+        import re
+        from harness.generation.reeval_revisions import claim_select
+        selector = claim_select("London")
+        claims = ("London: USD 1423", "- London trip: USD 1,423.00", "London total: USD 1397",
+                  "London comes to USD 1483; Berlin comes to USD 1423.", "London — USD 1397", "London: 1397")
+        notes = ("- London trip 2026-10-29 to 2026-11-03; Berlin trip 2026-11-19 to 2026-11-24.",
+                 "- London meal cap USD 90 applied on weekdays only; standard USD 60 cap on weekends.",
+                 "Londoner fee USD 5", "Thanks for checking London: see the notes")
+        for line in claims:
+            self.assertTrue(re.search(selector, line), line)
+        for line in notes:
+            self.assertFalse(re.search(selector, line), line)
+
+    def test_committed_v8_tasks_use_the_narrow_selector(self):
+        from harness.generation.families import FAMILIES
+        from harness.generation.reeval_revisions import REVISED
+        self.assertIn("extreme-layered-exceptions", REVISED)
+        self.assertEqual(FAMILIES["extreme-layered-exceptions"].version, "8.8.0")
+        for task in suite_tasks("v8"):
+            rules = [r for r in task.checks["rules"] if r.get("rule") == "lines_match"]
+            self.assertEqual(len(rules), 2)
+            for rule in rules:
+                self.assertNotIn(r"\b.*(?:USD|\$)", rule["select"])
+            names = [c["name"] for c in json.loads((task.path / "controls.json").read_text("utf-8"))["positives"]]
+            self.assertIn("adds-note-lines-that-name-a-city-and-an-amount", names)
+
+
 if __name__ == "__main__":
     unittest.main()

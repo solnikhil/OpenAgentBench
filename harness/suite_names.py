@@ -12,6 +12,7 @@ PUBLIC_NAMES = {
     "gauntlet": "gauntlet",
     "crucible": "crucible",
     "abyss": "abyss",
+    "sovereign": "sovereign",
 }
 ALIASES = {public: canonical for canonical, public in PUBLIC_NAMES.items()}
 

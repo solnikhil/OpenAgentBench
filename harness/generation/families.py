@@ -86,10 +86,14 @@ from harness.generation import families_gauntlet as _families_gauntlet  # noqa: 
 _families_gauntlet.register(FAMILIES)
 from harness.generation import families_tiered as _families_tiered  # noqa: E402
 _families_tiered.register(FAMILIES)
+# Suite sovereign: six orthogonal personal-agentic stress families across connected and dynamic worlds.
+from harness.generation import families_sovereign as _families_sovereign  # noqa: E402
+_families_sovereign.register(FAMILIES)
 # A catalog is the default family set of `generate`.
 CATALOGS = {"v6": _families_v6.V6_IDS, "v7": _families_v7.V7_IDS, "v8": _families_v8.V8_IDS,
             "mesa": _families_mesa.MESA_IDS, "gauntlet": _families_gauntlet.GAUNTLET_IDS,
-            "crucible": _families_tiered.CRUCIBLE_IDS, "abyss": _families_tiered.ABYSS_IDS}
+            "crucible": _families_tiered.CRUCIBLE_IDS, "abyss": _families_tiered.ABYSS_IDS,
+            "sovereign": _families_sovereign.SOVEREIGN_IDS}
 
 # Audit 2026-11-14 contract revisions (typed answers, uninvolved recipients,
 # shop-created ticket events): version bumps that keep each scenario's construction.
