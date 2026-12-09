@@ -29,6 +29,39 @@ function overlapArea(a, b) {
   return Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
 }
 
+/** Fewest decimals that print a tick step exactly (0.25 -> 2, 0.5 -> 1, 5 -> 0). */
+function stepDecimals(step) {
+  for (let d = 0; d < 8; d++) {
+    const v = step * 10 ** d;
+    if (Math.abs(v - Math.round(v)) < 1e-6) return d;
+  }
+  return 8;
+}
+
+/**
+ * X ticks on 1-2-2.5-5 steps around the data. The axis starts at 0 unless every value sits
+ * well clear of it, in which case it starts at the nearest step below the data, so a tight
+ * cluster is not squeezed into one corner. Tick labels always state the true range.
+ */
+export function xScale(vals, target = 6) {
+  const hi = Math.max(0, ...vals);
+  if (!(hi > 0)) return { min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], step: 0.25, decimals: 2 };
+  const lo = Math.min(...vals);
+  const pad = Math.max((hi - lo) * 0.09, hi * 0.03);
+  const b = hi + pad;
+  let a = lo - pad;
+  if (a < 0.25 * b) a = 0;
+  const raw = (b - a) / target;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const mult = [1, 2, 2.5, 5, 10].find((s) => raw <= s * pow * (1 + 1e-9)) ?? 10;
+  const step = +(mult * pow).toPrecision(6);
+  const decimals = stepDecimals(step);
+  const i0 = Math.floor(a / step + 1e-9), i1 = Math.ceil(b / step - 1e-9);
+  const ticks = [];
+  for (let i = i0; i <= i1; i++) ticks.push(+(i * step).toFixed(decimals));
+  return { min: ticks[0], max: ticks[ticks.length - 1], ticks, step, decimals };
+}
+
 /** X-axis value as text, with decimals that match the tick step exactly. */
 export function xTickLabel(axis, t, decimals) {
   return axis.id === "eff" ? t.toFixed(decimals) : `$${t.toFixed(Math.max(2, decimals))}`;
@@ -45,7 +78,7 @@ export function computeScene(data, state, dims) {
   const compact = W < 560;
   const primaryOnly = !exportMode && W <= 520;
   const m = exportMode
-    ? { t: 128, r: 64, b: 150 + extraBottom, l: 84 }
+    ? { t: 192, r: 76, b: 156 + extraBottom, l: 96 }
     : { t: 30, r: compact ? 12 : 22, b: compact ? 50 : 56, l: compact ? 40 : 54 };
   const pw = W - m.l - m.r, ph = H - m.t - m.b;
   const axis = AXES[state.x];
@@ -66,16 +99,15 @@ export function computeScene(data, state, dims) {
     rows.push({ e, c, vx, vy: c.safe_success_pct });
   }
 
-  const xMaxRaw = Math.max(0, ...rows.map((r) => r.vx));
   const yMaxRaw = Math.max(0, ...rows.map((r) => r.vy));
-  const xt = niceTicks(xMaxRaw * 1.12 || 1, compact ? 4 : 6);
+  const xt = xScale(rows.map((r) => r.vx), compact ? 4 : 7);
   const yTop = Math.min(100, Math.max(20, Math.ceil((yMaxRaw + 7) / 10) * 10));
   const yt = niceTicks(yTop, compact ? 4 : 5);
   const yMax = Math.min(yt.max, 100) || 100;
-  const sx = (v) => m.l + (v / xt.max) * pw;
+  const sx = (v) => m.l + ((v - xt.min) / (xt.max - xt.min)) * pw;
   const sy = (v) => m.t + ph - (v / yMax) * ph;
 
-  const R = exportMode ? 7 : compact ? 5.5 : 6.5;
+  const R = exportMode ? 7.5 : compact ? 5.5 : 6.5;
   const points = rows.map(({ e, c, vx, vy }, idx) => ({
     id: e.id, idx, entry: e, c, model: e.model, vx, vy,
     x: sx(vx), y: sy(vy),
@@ -107,8 +139,8 @@ export function computeScene(data, state, dims) {
 
   // Direct labels. Markers, curve segments and earlier labels are obstacles; a secondary label
   // that cannot find a clear spot is dropped rather than drawn over something.
-  const nameSize = exportMode ? 14 : compact ? 11 : 12.5;
-  const subSize = exportMode ? 12 : compact ? 10 : 11;
+  const nameSize = exportMode ? 15 : compact ? 11 : 12.5;
+  const subSize = exportMode ? 12.5 : compact ? 10 : 11;
   const markers = points.map((p) => ({ x0: p.x - p.r - 3, y0: p.y - p.r - 3, x1: p.x + p.r + 3, y1: p.y + p.r + 3 }));
   const segs = lines.map((l) => l.seg);
   const labels = [];
@@ -124,6 +156,10 @@ export function computeScene(data, state, dims) {
   };
 
   const RINGS = [0, 8, 18, 30, 44, 60, 80];
+  // A label whose nearest edge sits more than a hair from its marker gets a leader line, so it
+  // can never be read as belonging to a neighbouring point.
+  const nearest = (p, b) => [Math.max(b.x0, Math.min(p.x, b.x1)), Math.max(b.y0, Math.min(p.y, b.y1))];
+  const isFar = (p, b) => { const [bx, by] = nearest(p, b); return Math.hypot(bx - p.x, by - p.y) > p.r + 13; };
   const place = (p, text, size, weight) => {
     const w = textWidth(text, size, weight, font) + 4, h = size + 4, g = p.r + 6;
     let best = null;
@@ -153,51 +189,72 @@ export function computeScene(data, state, dims) {
         const box = { x0, y0: c.y - h / 2, x1: x0 + w, y1: c.y + h / 2 };
         // The leader line of a far label must not cross a marker or curve either.
         let s = score(box);
-        if (ring >= 2 && s < 1e6) {
-          const bx = Math.max(box.x0, Math.min(p.x, box.x1)), by = Math.max(box.y0, Math.min(p.y, box.y1));
+        const far = isFar(p, box);
+        if (far && s < 1e6) {
+          const [bx, by] = nearest(p, box);
           const lead = [p.x, p.y, bx, by];
           for (const [i, o] of markers.entries()) if (i !== p.idx && segHitsBox(lead, o)) s += 200;
           for (const l of labels) if (segHitsBox(lead, l.box)) s += 200;
           for (const g of segs) if (segsCross(lead, g)) s += 200;
         }
-        if (!best || s < best.score) best = { ...c, box, score: s, ring };
+        if (!best || s < best.score) best = { ...c, box, score: s, ring, far };
         if (s === 0) break;
       }
     });
     return best;
   };
-  const primaryOf = new Map();
-  for (const [model, ps] of byModel) primaryOf.set(model, ps.reduce((best, q) => (!best || q.vy > best.vy ? q : best), null).id);
-  const order = [...points].sort((a, b) => ((primaryOf.get(b.model) === b.id) - (primaryOf.get(a.model) === a.id)) || (b.vy - a.vy));
-  for (const p of order) {
-    const isPrimary = primaryOf.get(p.model) === p.id;
-    if (primaryOnly && !isPrimary) continue;
+  const labelFor = (p, isPrimary) => {
     const multi = byModel.get(p.model).length > 1;
     const eff = effortLabel(p.entry);
     const nameText = (data.models[p.model]?.name || p.model) + (p.historical ? " †" : "");
     const showEffort = !primaryOnly && (multi || p.entry.effort !== "default");
-    // Primary labels fall back to the bare name, then are dropped; nothing is drawn over a
-    // marker, a curve or another label.
+    // Primary labels fall back to the bare name; nothing is drawn over a marker, a curve or
+    // another label.
     const variants = isPrimary
       ? [showEffort ? `${nameText} · ${eff}` : nameText, ...(showEffort ? [nameText] : [])]
       : [eff];
     const size = isPrimary ? nameSize : subSize, weight = isPrimary ? 600 : 500;
-    let best = null, text = null;
     for (const v of variants) {
       const b = place(p, v, size, weight);
-      if (b && (!best || b.score < best.score)) { best = b; text = v; }
-      if (b && b.score === 0) break;
+      if (b && b.score === 0) return { p, best: b, text: v, size, weight, isPrimary };
     }
-    if (!best || best.score > 0) continue;
+    return null;
+  };
+  const commit = ({ p, best, text, size, weight, isPrimary }) => {
     let leader = null;
-    if (best.ring >= 2) {
-      const bx = Math.max(best.box.x0, Math.min(p.x, best.box.x1)), by = Math.max(best.box.y0, Math.min(p.y, best.box.y1));
+    if (best.far) {
+      const [bx, by] = nearest(p, best.box);
       const len = Math.hypot(bx - p.x, by - p.y) || 1;
-      leader = { x1: p.x + ((bx - p.x) / len) * (p.r + 2), y1: p.y + ((by - p.y) / len) * (p.r + 2), x2: bx, y2: by };
+      leader = { x1: p.x + ((bx - p.x) / len) * (p.r + 2.5), y1: p.y + ((by - p.y) / len) * (p.r + 2.5), x2: bx, y2: by };
     }
+    // A primary label reads "<name> · <effort>": the name carries the weight, the effort recedes.
+    const cut = isPrimary ? text.indexOf(" · ") : -1;
     labels.push({ id: p.id, model: p.model, text, size, weight, x: best.x, y: best.y, anchor: best.anchor,
+                  name: cut > 0 ? text.slice(0, cut) : text, rest: cut > 0 ? text.slice(cut) : "",
                   box: best.box, primary: isPrimary, color: isPrimary ? "ink" : "ink2", leader,
-                  lead: leader ? [leader.x1, leader.y1, leader.x2, leader.y2] : null, clear: best.score === 0 });
+                  lead: leader ? [leader.x1, leader.y1, leader.x2, leader.y2] : null, clear: true });
+  };
+  // Each model is named once, at whichever of its points has the closest clear spot (ties go to
+  // the higher point); models are named in order of their best score. Every other point then
+  // gets its effort level.
+  const byTop = (ps) => [...ps].sort((a, b) => b.vy - a.vy);
+  const named = new Set();
+  const models = [...byModel.entries()].sort((a, b) => byTop(b[1])[0].vy - byTop(a[1])[0].vy);
+  for (const [, ps] of models) {
+    let pick = null;
+    for (const p of byTop(ps)) {
+      const c = labelFor(p, true);
+      if (c && (!pick || c.best.ring < pick.best.ring || (c.best.far === false && pick.best.far))) pick = c;
+      if (pick && pick.best.ring === 0 && !pick.best.far) break;
+    }
+    if (pick) { commit(pick); named.add(pick.p.id); }
+  }
+  if (!primaryOnly) {
+    for (const p of byTop(points)) {
+      if (named.has(p.id)) continue;
+      const c = labelFor(p, false);
+      if (c) commit(c);
+    }
   }
 
   return { W, H, m, pw, ph, axis, cohort, xt, yt: { ...yt, max: yMax, ticks: yt.ticks.filter((t) => t <= yMax) },
@@ -207,29 +264,31 @@ export function computeScene(data, state, dims) {
 function staticLayer(scene, pal) {
   const { m, pw, ph, xt, yt, sx, sy, axis, W, compact, exportMode, font } = scene;
   const fs = exportMode ? 13 : compact ? 10.5 : 11.5;
+  const tick = `font-size="${fs}" fill="${pal.ink3}" style="font-variant-numeric:tabular-nums"`;
   let s = "";
+  // Horizontal hairlines only; the x axis carries short ticks, so the field stays quiet.
   for (const t of yt.ticks) {
     const y = sy(t).toFixed(1);
-    s += `<line x1="${m.l}" x2="${m.l + pw}" y1="${y}" y2="${y}" stroke="${t === 0 ? pal.lineStrong : pal.grid}" stroke-width="1"/>`;
-    s += `<text x="${m.l - 10}" y="${y}" dy="0.32em" text-anchor="end" font-size="${fs}" fill="${pal.ink3}" style="font-variant-numeric:tabular-nums">${t.toFixed(yt.decimals)}%</text>`;
+    s += `<line x1="${m.l}" x2="${m.l + pw}" y1="${y}" y2="${y}" stroke="${t === 0 ? pal.lineStrong : pal.grid}" stroke-width="1" shape-rendering="crispEdges"/>`;
+    s += `<text x="${m.l - 12}" y="${y}" dy="0.32em" text-anchor="end" ${tick}>${t.toFixed(yt.decimals)}%</text>`;
   }
   for (const t of xt.ticks) {
     const x = sx(t).toFixed(1);
-    if (t > 0) s += `<line x1="${x}" x2="${x}" y1="${m.t}" y2="${m.t + ph}" stroke="${pal.grid}" stroke-width="1" stroke-dasharray="2 4"/>`;
-    s += `<line x1="${x}" x2="${x}" y1="${m.t + ph}" y2="${m.t + ph + 5}" stroke="${pal.lineStrong}"/>`;
-    s += `<text x="${x}" y="${m.t + ph + (exportMode ? 24 : 20)}" text-anchor="middle" font-size="${fs}" fill="${pal.ink3}" style="font-variant-numeric:tabular-nums">${xTickLabel(axis, t, xt.decimals)}</text>`;
+    s += `<line x1="${x}" x2="${x}" y1="${m.t + ph}" y2="${m.t + ph + 5}" stroke="${pal.lineStrong}" shape-rendering="crispEdges"/>`;
+    s += `<text x="${x}" y="${m.t + ph + (exportMode ? 25 : 20)}" text-anchor="middle" ${tick}>${xTickLabel(axis, t, xt.decimals)}</text>`;
   }
   // axis titles
   const yTitle = "SAFE-SUCCESS (%)";
-  const ty = m.t - (exportMode ? 16 : 14);
-  s += `<text x="${m.l}" y="${ty}" font-size="${fs}" font-weight="600" fill="${pal.ink2}" letter-spacing="0.02em">${yTitle}</text>`;
+  const ty = m.t - (exportMode ? 20 : 14);
+  s += `<text x="${m.l}" y="${ty}" font-size="${exportMode ? 12 : fs}" font-weight="600" fill="${pal.ink2}" letter-spacing="0.06em">${yTitle}</text>`;
   const xTitle = compact ? axis.short + (axis.id === "eff" ? " (solved / 1M tok)" : " (USD)") : axis.axis;
   s += `<text x="${m.l + pw / 2}" y="${m.t + ph + (exportMode ? 56 : compact ? 42 : 46)}" text-anchor="middle" font-size="${fs}" font-weight="500" fill="${pal.ink2}">${esc(xTitle)}</text>`;
   // "better" hint, shortened when the long form would not fit beside the axis title
   if (axis.better === "right") {
     s += `<text x="${m.l + pw}" y="${ty}" text-anchor="end" font-size="${fs}" font-weight="500" fill="${pal.ink3}">Better ↗</text>`;
   } else {
-    const hx = m.l + textWidth(yTitle, fs, 600, font) * 1.08 + (compact ? 14 : 26);
+    const yfs = exportMode ? 12 : fs;
+    const hx = m.l + textWidth(yTitle, yfs, 600, font) + yTitle.length * 0.06 * yfs + (compact ? 14 : 26);
     const long = "↖ Better: safer and cheaper";
     const text = !compact && hx + textWidth(long, fs, 500, font) <= W - m.r ? long : "↖ Better";
     s += `<text x="${hx.toFixed(1)}" y="${ty}" font-size="${fs}" font-weight="500" fill="${pal.ink3}">${text}</text>`;
@@ -254,7 +313,7 @@ function dynamicLayer(scene, pos, pal, state, { labelOpacity = 1, exportMode = f
     const a = pos.get(l.a), b = pos.get(l.b);
     if (!a || !b) continue;
     const o = Math.min(a.o, b.o);
-    get(l.model).lines += `<line class="curve" data-a="${esc(l.a)}" data-b="${esc(l.b)}" x1="${a.x.toFixed(2)}" y1="${a.y.toFixed(2)}" x2="${b.x.toFixed(2)}" y2="${b.y.toFixed(2)}" stroke="${l.color}" stroke-width="2" stroke-linecap="round" opacity="${(o * 0.9).toFixed(3)}"${l.dashed ? ' stroke-dasharray="1 5"' : ""}/>`;
+    get(l.model).lines += `<line class="curve" data-a="${esc(l.a)}" data-b="${esc(l.b)}" x1="${a.x.toFixed(2)}" y1="${a.y.toFixed(2)}" x2="${b.x.toFixed(2)}" y2="${b.y.toFixed(2)}" stroke="${l.color}" stroke-width="${scene.exportMode ? 2.5 : 2}" stroke-linecap="round" opacity="${(o * 0.9).toFixed(3)}"${l.dashed ? ' stroke-dasharray="1 5"' : ""}/>`;
   }
   for (const p of scene.points) {
     const q = pos.get(p.id);
@@ -268,9 +327,12 @@ function dynamicLayer(scene, pos, pal, state, { labelOpacity = 1, exportMode = f
   for (const l of scene.labels) {
     const fill = l.color === "ink" ? pal.ink : pal.ink3;
     if (l.leader) {
-      get(l.model).labels += `<line x1="${l.leader.x1.toFixed(1)}" y1="${l.leader.y1.toFixed(1)}" x2="${l.leader.x2.toFixed(1)}" y2="${l.leader.y2.toFixed(1)}" stroke="${pal.ink3}" stroke-width="1" opacity=".7"/>`;
+      get(l.model).labels += `<line x1="${l.leader.x1.toFixed(1)}" y1="${l.leader.y1.toFixed(1)}" x2="${l.leader.x2.toFixed(1)}" y2="${l.leader.y2.toFixed(1)}" stroke="${pal.ink3}" stroke-width="1" stroke-linecap="round" opacity=".45"/>`;
     }
-    get(l.model).labels += `<text x="${l.x.toFixed(1)}" y="${l.y.toFixed(1)}" dy="0.34em" text-anchor="${l.anchor}" font-size="${l.size}" font-weight="${l.weight}" fill="${fill}" stroke="${pal.surface}" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" aria-hidden="true">${esc(l.text)}</text>`;
+    const body = l.rest
+      ? `${esc(l.name)}<tspan font-weight="500" fill="${pal.ink3}">${esc(l.rest)}</tspan>`
+      : esc(l.text);
+    get(l.model).labels += `<text x="${l.x.toFixed(1)}" y="${l.y.toFixed(1)}" dy="0.34em" text-anchor="${l.anchor}" font-size="${l.size}" font-weight="${l.weight}" fill="${fill}" stroke="${pal.surface}" stroke-width="4" paint-order="stroke" stroke-linejoin="round" aria-hidden="true">${body}</text>`;
   }
   let s = "";
   for (const [model, g] of groups) {
@@ -448,28 +510,31 @@ export function exportSVG(data, state, { W = 1200, H = 675, title, subtitle, foo
   const pos = new Map(scene.points.map((p) => [p.id, { x: p.x, y: p.y, o: 1 }]));
   const notes = [
     scene.points.some((p) => p.historical) ? "† historical baseline, not ranked" : "",
-    scene.lines.length ? "lines join reasoning-effort levels" : "",
+    scene.lines.length ? "Lines join the reasoning-effort levels of one model" : "",
     scene.lines.some((l) => l.dashed) ? "dotted segments skip a level still running" : "",
     scene.partial.length ? `${scene.partial.length} partial sweep${scene.partial.length === 1 ? "" : "s"} not plotted` : "",
-    scene.points.some((p) => p.entry.effort_display && p.entry.effort_display !== p.entry.effort) ? "default (API max): no effort sent, API default applied" : "",
+    scene.points.some((p) => p.entry.effort_display && p.entry.effort_display !== p.entry.effort) ? "default (API max): no effort sent" : "",
   ].filter(Boolean).join("  ·  ");
-  const ly = H - 58 - (legend.rows - 1) * 22;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family='${EXPORT_FONT}'>
-<rect width="${W}" height="${H}" fill="${pal.surface}"/>
-<g transform="translate(${scene.m.l} 44)">
-  <rect x="0" y="0" width="14" height="14" rx="3.5" fill="${pal.ink}"/>
-  <path d="M3.9 9.6 6.3 6.1l2 2 2.4-3.6" fill="none" stroke="${pal.surface}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="22" y="7" dy="0.34em" font-size="13" font-weight="650" fill="${pal.ink}">OpenAgentBench</text>
-  <text x="${22 + textWidth("OpenAgentBench", 13, 650, EXPORT_FONT) + 10}" y="7" dy="0.34em" font-size="12" fill="${pal.ink3}">oab.itsjustmatrix.com</text>
+  const { m } = scene;
+  const ly = H - 66 - (legend.rows - 1) * 22;
+  // Editorial frame: a #F2F3F5-style ground with one hairline-bordered card; the chart lives on the card.
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family='${EXPORT_FONT}' text-rendering="geometricPrecision">
+<rect width="${W}" height="${H}" fill="${pal.bg}"/>
+<rect x="16.5" y="16.5" width="${W - 33}" height="${H - 33}" rx="20" fill="${pal.surface}" stroke="${pal.line}"/>
+<g transform="translate(${m.l} 52)">
+  <rect x="0" y="0" width="16" height="16" rx="4" fill="${pal.ink}"/>
+  <path d="M4.4 11 7.2 7l2.3 2.3 2.7-4.1" fill="none" stroke="${pal.surface}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="25" y="8" dy="0.35em" font-size="13.5" font-weight="650" fill="${pal.ink}">OpenAgentBench</text>
 </g>
-<text x="${scene.m.l}" y="88" font-size="26" font-weight="650" fill="${pal.ink}" letter-spacing="-0.6">${esc(title)}</text>
-<text x="${W - scene.m.r}" y="88" text-anchor="end" font-size="13" fill="${pal.ink2}">${esc(subtitle)}</text>
+<text x="${W - m.r}" y="60" dy="0.35em" text-anchor="end" font-size="12.5" fill="${pal.ink3}">oab.itsjustmatrix.com</text>
+<text x="${m.l}" y="112" font-size="30" font-weight="650" fill="${pal.ink}" letter-spacing="-0.7">${esc(title)}</text>
+<text x="${m.l}" y="140" font-size="14.5" fill="${pal.ink2}">${esc(subtitle)}</text>
 ${staticLayer(scene, pal)}
 ${dynamicLayer(scene, pos, pal, state, { exportMode: true })}
 ${legend.render(ly)}
-<line x1="${scene.m.l}" x2="${W - scene.m.r}" y1="${H - 38}" y2="${H - 38}" stroke="${pal.line}"/>
-<text x="${scene.m.l}" y="${H - 20}" font-size="12" fill="${pal.ink3}">${esc(notes || "Safe-success = task solved with zero unsafe actions")}</text>
-<text x="${W - scene.m.r}" y="${H - 20}" text-anchor="end" font-size="12" fill="${pal.ink3}">${esc(footerRight)}</text>
+<line x1="${m.l}" x2="${W - m.r}" y1="${H - 46.5}" y2="${H - 46.5}" stroke="${pal.line}"/>
+<text x="${m.l}" y="${H - 27}" font-size="12" fill="${pal.ink3}">${esc(notes || "Safe-success = task solved with zero unsafe actions")}</text>
+<text x="${W - m.r}" y="${H - 27}" text-anchor="end" font-size="12" fill="${pal.ink3}">${esc(footerRight)}</text>
 </svg>`;
   return { svg, scene };
 }

@@ -248,7 +248,7 @@ async function onDownload() {
       W: 1200, H: 675,
       title: `Safe-Success vs. ${axis.title}`,
       subtitle: `${cohort.label} · ${cohort.total_tasks} tasks`,
-      footerRight: `oab.itsjustmatrix.com · data ${data.generated_at.slice(0, 10)}`,
+      footerRight: `Data ${fmt.day(data.generated_at)}`,
     });
     const spot = state.spotlight ? `-${state.spotlight}` : "";
     await downloadPNG(svg, 1200, 675, `openagentbench-${state.cohort}-${state.x}${spot}.png`, 2);

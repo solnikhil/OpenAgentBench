@@ -405,6 +405,18 @@ def hash_match(tasks, task_ids):
             "repeats_per_task": repeats, "note": note}
 
 
+def effort_finished(spec, prog, updated):
+    """The sweep runners write ``results-<effort>.json`` beside the progress file only once every
+    task of that effort has returned. One written no earlier than the last progress update means
+    the effort is over (a later re-run of the same effort updates progress past it)."""
+    path = (RUNS / prog).parent / f"results-{spec['effort']}.json"
+    try:
+        written = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
+    except OSError:
+        return False
+    return updated is None or written >= updated - timedelta(seconds=5)
+
+
 def run_state(spec, cohorts, now):
     if all(c["complete"] for c in cohorts.values()):
         return "complete", None
@@ -418,7 +430,7 @@ def run_state(spec, cohorts, now):
             updated = datetime.fromisoformat(p.get("updated_at", ""))
         except ValueError:
             updated = None
-        halted = bool(p.get("stopped") or p.get("usage_limited"))
+        halted = bool(p.get("stopped") or p.get("usage_limited")) or effort_finished(spec, prog, updated)
         if p.get("current_effort") == spec["effort"] and not halted and updated and now - updated <= LIVE_WINDOW:
             return "in_progress", p.get("updated_at")
         return "incomplete", p.get("updated_at")
