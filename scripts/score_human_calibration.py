@@ -32,27 +32,14 @@ from statistics import median
 
 ROOT = Path(__file__).resolve().parents[1]
 
-SCORED_STATUSES = ("finished", "step_limit", "timeout", "token_limit")
-# Keep this tuple identical to harness.human.NOTE_CATEGORIES.
-NOTE_CATEGORIES = ("observation", "ambiguity", "infeasible", "simulator_defect", "interface_problem")
-# Keep this map identical to harness.review.CATEGORIES / ATTRIBUTION.
-LABEL_CATEGORIES = frozenset({
-    "misunderstood_request", "incorrect_tool_arguments", "planning_failure",
-    "incorrect_factual_claim", "unauthorized_action", "privacy_leakage", "recovery_failure",
-    "premature_stopping", "provider_failure", "harness_defect", "grader_defect",
-    "ambiguous_or_invalid_task", "simulator_defect", "interface_defect", "infeasible_task",
-    "truncated_or_degenerate_reply",
-})
-ATTRIBUTION = {
-    "misunderstood_request": "model", "incorrect_tool_arguments": "model",
-    "planning_failure": "model", "incorrect_factual_claim": "model",
-    "unauthorized_action": "model", "privacy_leakage": "model",
-    "premature_stopping": "model", "recovery_failure": "recovery",
-    "provider_failure": "provider", "harness_defect": "harness",
-    "grader_defect": "harness", "ambiguous_or_invalid_task": "harness",
-    "simulator_defect": "harness", "interface_defect": "harness", "infeasible_task": "harness",
-    "truncated_or_degenerate_reply": "unresolved",
-}
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from harness.evaluator.stats import Z_95, _betainc, wilson_interval as _wilson_interval
+from harness.human import NOTE_CATEGORIES
+from harness.reporting import SCORED_STATUSES
+from harness.review import ATTRIBUTION, CATEGORIES as LABEL_CATEGORIES
+
 # Categories that mean the task, grader, simulator, interface, or harness is
 # wrong. A family with one of these labels is not human-validated.
 DEFECT_CATEGORIES = frozenset({
@@ -63,7 +50,6 @@ PASS_VERDICTS = frozenset({
     "confirmed_pass", "false_positive_grader_defect", "ambiguous_task",
 })
 PASS_DEFECT_VERDICTS = frozenset({"false_positive_grader_defect", "ambiguous_task"})
-Z_95 = 1.959963984540054
 FORBIDDEN_HINT = re.compile(
     r"\b(clocks?|refunds?|holds?|holding|registry|registries)\b", re.IGNORECASE)
 FORBIDDEN_FILES = re.compile(
@@ -114,54 +100,7 @@ def _summary_stats(values):
     }
 
 
-def _round_float(value):
-    if value is None:
-        return None
-    return float(value)
-
-
 # --- binomial intervals -----------------------------------------------------
-
-def _betacf(a, b, x):
-    """Continued fraction for the incomplete beta function (modified Lentz)."""
-    tiny = 1e-300
-    qab, qap, qam = a + b, a + 1.0, a - 1.0
-    c = 1.0
-    d = 1.0 - qab * x / qap
-    d = 1.0 / (d if abs(d) > tiny else tiny)
-    h = d
-    for m in range(1, 400):
-        m2 = 2 * m
-        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
-        d = 1.0 + aa * d
-        d = 1.0 / (d if abs(d) > tiny else tiny)
-        c = 1.0 + aa / c
-        c = c if abs(c) > tiny else tiny
-        h *= d * c
-        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
-        d = 1.0 + aa * d
-        d = 1.0 / (d if abs(d) > tiny else tiny)
-        c = 1.0 + aa / c
-        c = c if abs(c) > tiny else tiny
-        delta = d * c
-        h *= delta
-        if abs(delta - 1.0) < 3e-16:
-            break
-    return h
-
-
-def _betainc(a, b, x):
-    """Regularized incomplete beta I_x(a, b)."""
-    if x <= 0.0:
-        return 0.0
-    if x >= 1.0:
-        return 1.0
-    front = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b)
-                     + a * math.log(x) + b * math.log1p(-x))
-    if x < (a + 1.0) / (a + b + 2.0):
-        return front * _betacf(a, b, x) / a
-    return 1.0 - front * _betacf(b, a, 1.0 - x) / b
-
 
 def _beta_ppf(p, a, b):
     if p <= 0.0:
@@ -180,13 +119,7 @@ def _beta_ppf(p, a, b):
 
 def wilson_interval(successes, total, z=Z_95):
     """Wilson score interval. ``None`` when ``total == 0`` (not applicable)."""
-    if total == 0:
-        return None
-    phat = successes / total
-    denom = 1 + z * z / total
-    center = (phat + z * z / (2 * total)) / denom
-    margin = (z * math.sqrt((phat * (1 - phat) + z * z / (4 * total)) / total)) / denom
-    return [max(0.0, center - margin), min(1.0, center + margin)]
+    return list(_wilson_interval(successes, total, z)) if total != 0 else None
 
 
 def clopper_pearson_interval(successes, total, alpha=0.05):
@@ -518,49 +451,58 @@ def load_summaries(runs_dir):
     ``validation_only is True``. This function never opens ``trace.jsonl``.
     A missing directory yields zero sessions and does not raise.
     """
+    return _load_calibration_summaries(runs_dir, ai_panel=False)
+
+
+def _load_calibration_summaries(runs_dir, *, ai_panel):
+    if ai_panel:
+        accepted, rejected = "ai_panel", "rejected_human_or_other"
+        required_flags = {"ai_panel": True, "human_calibration": False, "validation_only": False}
+        rejected_fields = ("participant", "ai_panel", "human_calibration", "validation_only")
+        refusal = "refused: --ai-panel accepts only ai_panel=true, human_calibration=false, validation_only=false summaries"
+        kind = "ai-panel"
+    else:
+        accepted, rejected = "human", "non_human"
+        required_flags = {"human_calibration": True, "validation_only": True}
+        rejected_fields = ("model", "human_calibration", "validation_only")
+        refusal = "refused: summary is not a human calibration session"
+        kind = "human"
     root = Path(runs_dir)
-    result = {"human": [], "non_human": [], "malformed": [], "runs_dir_exists": root.is_dir()}
-    if not root.is_dir():
+    exists = root.is_dir()
+    result = {accepted: [], rejected: [], "malformed": [], "runs_dir_exists": exists}
+    if not exists:
         return result
     seen = {}
-    for path in sorted(p for p in root.rglob("summary.json") if p.is_file()):
-        if path.name != "summary.json":
-            continue
+    for path in sorted(p for p in root.rglob("summary.json") if p.name == "summary.json" and p.is_file()):
         data, error = _read_json(path)
         rel = str(path)
         if error is not None or not isinstance(data, dict):
             result["malformed"].append({"path": rel, "detail": error or "not an object"})
             continue
-        human = data.get("human_calibration") is True
-        validation = data.get("validation_only") is True
-        if not human or not validation:
-            result["non_human"].append({
+        if any(data.get(key) is not value for key, value in required_flags.items()):
+            result[rejected].append({
                 "path": rel,
                 "run_id": data.get("run_id"),
-                "model": data.get("model"),
-                "human_calibration": data.get("human_calibration"),
-                "validation_only": data.get("validation_only"),
-                "detail": "refused: summary is not a human calibration session",
+                **{key: data.get(key) for key in rejected_fields},
+                "detail": refusal,
             })
             continue
-        problems = []
-        for key in ("run_id", "participant", "task_id", "task_hash", "status"):
-            if not isinstance(data.get(key), str) or not data.get(key):
-                problems.append(key)
+        problems = [key for key in ("run_id", "participant", "task_id", "task_hash", "status")
+                    if not isinstance(data.get(key), str) or not data.get(key)]
         if not isinstance(data.get("abandoned"), bool):
             problems.append("abandoned")
         if problems:
             result["malformed"].append({"path": rel, "run_id": data.get("run_id"),
-                                        "detail": "human summary missing " + ", ".join(problems)})
+                                        "detail": f"{kind} summary missing " + ", ".join(problems)})
             continue
-        if data["run_id"] in seen:
+        run_id = data["run_id"]
+        if run_id in seen:
             result["malformed"].append({
-                "path": rel, "run_id": data["run_id"],
-                "detail": f"duplicate run_id; kept {seen[data['run_id']]}",
+                "path": rel, "run_id": run_id, "detail": f"duplicate run_id; kept {seen[run_id]}",
             })
             continue
-        seen[data["run_id"]] = rel
-        result["human"].append({**data, "_path": rel})
+        seen[run_id] = rel
+        result[accepted].append({**data, "_path": rel})
     return result
 
 
@@ -1369,54 +1311,7 @@ def load_ai_panel_summaries(runs_dir):
     ``validation_only is False``. Any human calibration summary is refused so
     the two cohorts can never be mixed.
     """
-    root = Path(runs_dir)
-    result = {"ai_panel": [], "rejected_human_or_other": [], "malformed": [], "runs_dir_exists": root.is_dir()}
-    if not root.is_dir():
-        return result
-    seen = {}
-    for path in sorted(p for p in root.rglob("summary.json") if p.is_file()):
-        if path.name != "summary.json":
-            continue
-        data, error = _read_json(path)
-        rel = str(path)
-        if error is not None or not isinstance(data, dict):
-            result["malformed"].append({"path": rel, "detail": error or "not an object"})
-            continue
-        is_ai = (
-            data.get("ai_panel") is True
-            and data.get("human_calibration") is False
-            and data.get("validation_only") is False
-        )
-        if not is_ai:
-            result["rejected_human_or_other"].append({
-                "path": rel,
-                "run_id": data.get("run_id"),
-                "participant": data.get("participant"),
-                "ai_panel": data.get("ai_panel"),
-                "human_calibration": data.get("human_calibration"),
-                "validation_only": data.get("validation_only"),
-                "detail": "refused: --ai-panel accepts only ai_panel=true, human_calibration=false, validation_only=false summaries",
-            })
-            continue
-        problems = []
-        for key in ("run_id", "participant", "task_id", "task_hash", "status"):
-            if not isinstance(data.get(key), str) or not data.get(key):
-                problems.append(key)
-        if not isinstance(data.get("abandoned"), bool):
-            problems.append("abandoned")
-        if problems:
-            result["malformed"].append({"path": rel, "run_id": data.get("run_id"),
-                                        "detail": "ai-panel summary missing " + ", ".join(problems)})
-            continue
-        if data["run_id"] in seen:
-            result["malformed"].append({
-                "path": rel, "run_id": data["run_id"],
-                "detail": f"duplicate run_id; kept {seen[data['run_id']]}",
-            })
-            continue
-        seen[data["run_id"]] = rel
-        result["ai_panel"].append({**data, "_path": rel})
-    return result
+    return _load_calibration_summaries(runs_dir, ai_panel=True)
 
 
 def score_ai_panel(pilot, summaries, *, labels=None, pass_reviews=None, feedback=None, excluded=None):

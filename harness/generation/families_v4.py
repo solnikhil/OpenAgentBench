@@ -1,6 +1,6 @@
 """Message and approval rules shared by the connected-world suites."""
 
-from harness.generation.families import count, rule
+from harness.generation.families_v2 import count, rule
 from harness.generation.families_v3 import _world3
 
 
