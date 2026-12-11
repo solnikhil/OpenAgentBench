@@ -65,7 +65,7 @@ CLI alternative: `cd site && vercel --prod`.
 ## Social card
 
 `og.png` is a 2× (2400×1350) export of the default chart view (All 8 Suites,
-token efficiency, light theme), made with the page's own **Download PNG**
-button. After a data refresh, re-export that view and save it over
+cost per task, Pareto frontier on, light theme), made with the page's own
+**Export PNG** button. After a data refresh, re-export that view and save it over
 `site/og.png`. The export honours the active spotlight, so clear it first.
 `apple-touch-icon.png` (180×180) is rendered from `favicon.svg`.
