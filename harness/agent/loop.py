@@ -12,6 +12,7 @@ from pathlib import Path
 from harness.agent.protocol import (CORE_PROFILE, PROFILE_COMPLETION_VERSION, PROFILES, ToolCallError,
                                     parse_arguments, profile_schemas)
 from harness.agent.providers import LocalProvider, ProviderError, ProviderReplyError, ReferenceProvider
+from harness.agent.ratelimit import take_admission_wait
 from harness.budget import BudgetStop
 from harness.evaluator.rules import ChecksDefinitionError, validate_checks
 from harness.evaluator.verify import verify
@@ -421,6 +422,8 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
                                 "validation_only": validation_only})
     start = time.monotonic()
     retry_sleep_s = 0.0
+    admission_wait_s = 0.0
+    take_admission_wait()  # discard anything a previous attempt on this thread left behind
     sim = None
     final = ""
     status = "step_limit"
@@ -475,8 +478,16 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
                 while True:
                     try:
                         message, tokens = provider.complete(messages, tools, min(remaining, call_timeout))
+                        waited = take_admission_wait()
+                        admission_wait_s += waited
+                        retry_sleep_s += waited
                         break
                     except ProviderError as exc:
+                        # Time queued behind a shared rate limiter (harness/agent/ratelimit.py)
+                        # is not model time: like retry sleeps, it never counts toward the timeout.
+                        waited = take_admission_wait()
+                        admission_wait_s += waited
+                        retry_sleep_s += waited
                         if isinstance(exc, ProviderReplyError):
                             # Retain the reply the provider marked as failed: evidence, never a score.
                             rejected_replies.append({"step": step, "finish_reason": exc.finish_reason,
@@ -642,6 +653,9 @@ def run(task, model, output_dir, base_url=None, max_steps=None, timeout=600, pro
         "final_reply": assess_final_reply(final, usage, status),
         "rejected_replies": rejected_replies,
         "duration_s": round(time.monotonic() - start, 3),
+        # Seconds spent queued for rate-limiter admission (0 without a limiter);
+        # included in duration_s, excluded from the timeout.
+        "admission_wait_s": round(admission_wait_s, 3),
         "usage": usage, "usage_known": usage_known, "total_tokens": total_tokens,
         "final_response": final, "config": config,
         "sessions": {"planned": len(issues), "reached": session_index + 1,
