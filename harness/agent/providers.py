@@ -2,6 +2,7 @@ import email.utils
 import http.client
 import json
 import os
+import threading
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
@@ -14,12 +15,14 @@ class ProviderError(RuntimeError):
     """A failed model request. transient: the same request may succeed if retried
     (rate limit, server overload, dropped connection), never a model output."""
     def __init__(self, message="", transient=False, http_status=None,
-                 retry_after_s=None, rate_limit_reset_s=None):
+                 retry_after_s=None, rate_limit_reset_s=None, rate_limit=None):
         super().__init__(message)
         self.transient = transient
         self.http_status = http_status
         self.retry_after_s = retry_after_s
         self.rate_limit_reset_s = rate_limit_reset_s
+        # x-ratelimit-* counts of the failed response (parse_rate_limit_headers), or None.
+        self.rate_limit = rate_limit
 
 
 class ProviderReplyError(ProviderError):
@@ -102,6 +105,60 @@ def _rate_limit_headers(headers, now=None):
         value = value / 1000 if value > 10 ** 11 else value  # milliseconds or seconds since the epoch
         reset_s = max(0, int(value - now))
     return retry_after, reset_s
+
+
+# Meta Model API (and OpenAI-style) per-window quota headers. Only these
+# integer counts are kept; they carry no request data or secrets.
+RATE_LIMIT_HEADERS = {
+    "limit_requests": "x-ratelimit-limit-requests",
+    "remaining_requests": "x-ratelimit-remaining-requests",
+    "limit_tokens": "x-ratelimit-limit-tokens",
+    "remaining_tokens": "x-ratelimit-remaining-tokens",
+}
+_MAX_HEADER_COUNT = 10 ** 15
+
+
+def _header_value(headers, name):
+    getter = getattr(headers, "get", None)
+    value = getter(name) if callable(getter) else None
+    if value is None:
+        items = getattr(headers, "items", None)
+        if callable(items):
+            lowered = name.lower()
+            for key, candidate in items():
+                if isinstance(key, str) and key.lower() == lowered:
+                    return candidate
+    return value
+
+
+def _header_count(value):
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        number = value
+    elif isinstance(value, str) and value.strip().isdigit():
+        number = int(value.strip())
+    else:
+        return None
+    return number if 0 <= number <= _MAX_HEADER_COUNT else None
+
+
+def parse_rate_limit_headers(headers):
+    """The four x-ratelimit-* counts as a dict, or None when none is usable.
+
+    Lookup is case-insensitive. Malformed values count as absent; a
+    remaining count above its limit is clamped to the limit.
+    """
+    if headers is None:
+        return None
+    snapshot = {key: _header_count(_header_value(headers, name)) for key, name in RATE_LIMIT_HEADERS.items()}
+    if all(value is None for value in snapshot.values()):
+        return None
+    for kind in ("requests", "tokens"):
+        limit, remaining = snapshot["limit_" + kind], snapshot["remaining_" + kind]
+        if limit is not None and remaining is not None and remaining > limit:
+            snapshot["remaining_" + kind] = limit
+    return snapshot
 
 
 def _limit_reset_seconds(headers, now=None):
@@ -195,6 +252,15 @@ class LocalProvider:
         # Name the server reported it actually served; filled after the first
         # reply. Stays None if the server omits it. Best-effort evidence only.
         self.served_model = None
+        # x-ratelimit-* counts of this thread's latest response (see
+        # last_rate_limit). Read only by the opt-in harness.agent.ratelimit;
+        # never sent to the model, never part of the run config.
+        self._thread_state = threading.local()
+
+    @property
+    def last_rate_limit(self):
+        """parse_rate_limit_headers of the latest response on this thread, or None."""
+        return getattr(self._thread_state, "rate_limit", None)
 
     def describe(self):
         # Only host and port of base_url are recorded, never paths, API keys or headers.
@@ -222,9 +288,11 @@ class LocalProvider:
         request = urllib.request.Request(self.base_url + "/chat/completions",
             data=json.dumps(payload).encode("ascii"), headers={
                 "Content-Type": "application/json", "Authorization": "Bearer " + key})
+        self._thread_state.rate_limit = None
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 headers = getattr(response, "headers", None)
+                self._thread_state.rate_limit = parse_rate_limit_headers(headers)
                 declared = headers.get("Content-Length") if headers is not None else None
                 if isinstance(declared, str) and declared.isdigit() and int(declared) > MAX_RESPONSE_BYTES:
                     raise ProviderError("Provider response exceeds the size limit")
@@ -235,15 +303,19 @@ class LocalProvider:
         except urllib.error.HTTPError as exc:
             # Status code only: provider error bodies may echo request data.
             retry_after, reset_s = _rate_limit_headers(getattr(exc, "headers", None))
+            rate_limit = parse_rate_limit_headers(getattr(exc, "headers", None))
+            self._thread_state.rate_limit = rate_limit
             wait = retry_after if retry_after is not None else reset_s
             if exc.code == 429 and wait is not None and wait > QUOTA_WAIT_S:
                 # A quota that resets far in the future (e.g. a daily cap) is not worth retrying.
                 raise ProviderError(f"Provider request failed (HTTP 429, quota resets in {wait // 60} min)",
                                     transient=False, http_status=exc.code,
-                                    retry_after_s=retry_after, rate_limit_reset_s=reset_s) from None
+                                    retry_after_s=retry_after, rate_limit_reset_s=reset_s,
+                                    rate_limit=rate_limit) from None
             raise ProviderError(f"Provider request failed (HTTP {exc.code})",
                                 transient=exc.code in TRANSIENT_HTTP, http_status=exc.code,
-                                retry_after_s=retry_after, rate_limit_reset_s=reset_s) from None
+                                retry_after_s=retry_after, rate_limit_reset_s=reset_s,
+                                rate_limit=rate_limit) from None
         except _TRANSPORT_ERRORS as exc:
             # Do not persist headers, keys or provider response bodies. A broken
             # connection or timeout is transient; a body that is not JSON is not.

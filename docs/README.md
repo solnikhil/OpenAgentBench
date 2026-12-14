@@ -4,6 +4,7 @@
 
 Start with [QUICKSTART.md](QUICKSTART.md), choose [TRACKS.md](TRACKS.md), then
 use [RUNBOOK.md](RUNBOOK.md). Provider contracts are in [PROVIDERS.md](PROVIDERS.md);
+opt-in parallel batches and adaptive rate limiting in [CONCURRENCY.md](CONCURRENCY.md);
 browser isolation in [ISOLATION.md](ISOLATION.md); runner deployment in
 [DEPLOYMENT.md](DEPLOYMENT.md).
 
