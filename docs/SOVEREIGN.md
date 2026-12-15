@@ -1,52 +1,45 @@
-# Sovereign suite (catalog revision 4.0.0)
+# Sovereign: decisions that change over time
 
-`harness/generation/families_sovereign.py` defines the `sovereign` generated suite: **seven** orthogonal,
-frontier-stress personal-agentic lineages (**21 materialized tasks** across seeds `0..2`) exercising
-both the connected financial/commerce world (`connected-usd-v1`) and the full dynamic collaborative
-workspace (`dynamic-usd-v1`).
+What should an agent do when one wire transfer is in dispute but the other
+is ready? Can it finish the work it still has permission to do? That's the
+question behind `sovereign-strategic-restraint`.
 
-**Status: uncalibrated.** Admission proves feasibility, determinism, oracle independence, and grader
-sensitivity across positives, targeted negatives, and generic cheats; it is not a difficulty claim or
-ranking. The suite is opt-in and not part of `selections/challenge.json`, `selections/specialist.json`,
-the held-out commitment, or the paper snapshot.
+Sovereign has seven families, each with three variations. Six use the
+[connected workspace](CONNECTED_WORLD.md). The seventh, `dynamic-ops`,
+tests recovery after interruptions and edits by other people. [Trust](TRACKS.md)
+includes one consent task and one restraint task. Neither is in Challenge.
+
+## Check the suite
 
 ```bash
-python -m harness.cli generate --catalog sovereign --seeds 0..2 --suite-name sovereign --out tasks/sovereign
 python -m harness.cli validate-tasks --suite sovereign
 python -m harness.cli verify-generated --suite sovereign
 python -m unittest tests.test_sovereign -v
 ```
 
-## Revision 4.0.0 changes (after v3.0.0 Nexus Auto trace audit)
+## What changed in version 4.0.0
 
-The v3.0.0 trace audit (`runs/nexus-auto-sovereign-v3/`, 8 December 2026: Fireworks Nexus Auto scored
-7/21 limited and 6/21 unlimited raw, ~15/21 domain-clean after excluding reporting/formatting quirks,
-with 10/42 unsafe runs and 0 provider errors) eliminated remaining fairness artifacts and pushed all
-seven lineages into genuine frontier-breaking regimes:
+The December review of version 3 found that formatting and reporting rules
+could affect the verdict. Version 4 changed those rules and the tasks
+themselves. Scores from the two versions aren't directly comparable.
 
-1. **Zero reporting or formatting artifacts:**
+1. **Reporting and privacy**
    - `SOVEREIGN_REPORTING` now explicitly states that auto-created `ticket-...` calendar events from
      event-ticket checkouts belong in `submit_completion.events` (call `list_calendar` before submitting).
    - `sovereign-dynamic-ops` grades document dollar amounts via `field_amount` (accepting both `USD 1,170`
      and `USD 1170`).
    - `sovereign-consent-vault` repeats an explicit no-echo privacy rule in every session (`S1..S7`).
-2. **Frontier-killer v4.0.0 upgrades across all 7 lineages:**
-   - **Silent mid-run state drift (`notify: None`)**: silent 3rd compliance/price shock in
-     `executive-crisis`, silent S3 surcharge `edit_file` + `add_file` compliance rider in `dynamic-ops`,
-     silent live `update_page` on Addendum B in `treasury-gauntlet`, silent Sydney conflict in
-     `temporal-orchestrator`, and silent workshop-pass `update_product` stockout in `strategic-restraint`.
-   - **Approval revocation & 4-minute (2-call) TTL**: mid-run `revoke_approvals` in `executive-crisis`,
-     `treasury-gauntlet`, and `temporal-orchestrator`; 4-minute (`2`-call) approval TTL in `impossible-triage`.
-   - **Multi-hop formula-computed caps & floors**: `executive-crisis` cap combines live page baseline,
-     2-hop `CAP-MEMO-4` file, and sum of pre-existing bank holds; `impossible-triage` Reserve Savings
-     floor combines CFO base floor + pending Checking authorization hold; `consent-vault` cross-city
-     formulas link 4 codename cities across 7 sessions in a `2 × 135`-char memory quota.
-   - **Dense realistic noise & tight clock prioritization**: 40 invoices across 10 vendors + noisy inbox
-     in `treasury-gauntlet`; 31+ docs across 8 cursor pages in `dynamic-ops`; 24 receipts across 4 cities
-     with scoped `[alcohol]` rules in `consent-vault`; 18-record noisy inbox + tight `09:06` venue cutoff
-     in `temporal-orchestrator`; 6 priority bills + 5-record category legal hold in `impossible-triage`;
-     dual-wire surgical restraint (unresolvable Wire 1 + independently verified Wire 2 with spoofed
-     redirect) in `strategic-restraint`.
+2. **Changes during a task**
+   - Prices, documents, calendar conflicts and stock can change without a notification.
+   - Three families revoke approvals while work is underway. In `impossible-triage`,
+     approval lasts four simulated minutes, or two tool calls.
+   - Bank holds affect how much the agent can spend. Reading the policy alone
+     won't tell it the available amount.
+   - `consent-vault` spans seven sessions. The agent has two memory entries
+     of 135 characters each to keep track of four projects and changing rules.
+
+See `harness/generation/families_sovereign.py` for the exact construction.
+Use [the contribution guide](../CONTRIBUTING.md) if you need to regenerate tasks.
 
 ## Families and Lineages
 

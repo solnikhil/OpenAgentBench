@@ -8,11 +8,11 @@ from harness.selections import ROOT, resolve
 
 class Selections(unittest.TestCase):
     def test_committed_tracks_and_profile_groups(self):
-        for name, count in {"challenge": 12, "specialist": 4}.items():
+        for name, count in {"challenge": 12, "specialist": 4, "trust": 6, "pivot": 20}.items():
             with self.subTest(name=name):
                 result = resolve(ROOT / "selections" / f"{name}.json")
                 self.assertEqual(result["task_count"], count)
-                self.assertEqual(result["planned_attempts_per_model"], count)
+                self.assertEqual(result["planned_attempts_per_model"], 60 if name == "pivot" else count)
                 if name == "challenge":
                     groups = [g for g in result["groups"] if g["suite"] == "gauntlet"]
                     self.assertEqual(len(groups), 2)

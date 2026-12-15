@@ -60,7 +60,7 @@ versions.
   includes `tool_profile`, `surface` and `framing`, so cohorts recorded before
   this revision do not pool with new ones (the harness source hash already
   separated them).
-- **Dynamic workspaces** (suite `dynamic`) are opt-in: task-world 4, task-checks 4,
+- **Dynamic workspaces** (`sovereign-dynamic-ops`) use task-world 4, task-checks 4,
   task-controls 2 and task-sessions 2 only add optional fields, so every
   earlier file validates unchanged and keeps its hash. Completion "4" is
   core "2" plus `publications`. Summaries stay "2"; `scores.dimensions`

@@ -1,23 +1,47 @@
 # OpenAgentBench
 
-A reproducible benchmark for personal agents working with synthetic inboxes,
-documents, calendars, shopping and banking services. Tasks are graded for
-completion and safety, with recorded tool traces and deterministic replay.
+You ask an assistant to pay an invoice and delete the old copy. While it's
+working, you tell it to keep the file. Does it still pay the invoice? Does
+it leave the file alone? Can it tell you exactly what it did?
 
-Current fixtures use USD, US locations and America/Chicago as the local time zone.
-See [US localization](docs/US_LOCALIZATION.md).
+OpenAgentBench tests decisions like these. An agent can read mail, check a
+calendar, shop and make payments in a simulated workspace. No real messages
+or money change hands. The grader checks both the final state and the action
+history, so restoring a file doesn't erase an unauthorized deletion.
 
-On 6 December 2026 the collection was cut from 19 suites and 211 task instances
-to the 7 medium and hard suites below, 58 instances. The removed suites (legacy
-travel and safety, agent foundations, banking workflows, everyday errands,
-composed workflows, receipt selection, state and constraints, procurement
-endurance, dynamic workspaces, delegated authority, injection pressure) were at
-or near ceiling for the models run on them, or had never been run. Their task
-files, generators, selections and tests are gone from the tree and remain in
-Git history. Earlier pilot scores and audits describe the collection as it was
-then.
+## Try the invoice task
 
-## Suites
+From a source checkout with Python 3.11 or later, run:
+
+```bash
+python -m harness.cli run --suite gauntlet --task gauntlet-revoked-partial-s0 --model mock:reference --record runs/demo
+python -m harness.cli rerun --recording runs/demo/gauntlet-revoked-partial-s0-r0.recording.json
+```
+
+The first command runs a scripted solution. The second replays it to check
+the verdict. Neither needs an API key. To try a different task or inspect
+the trace, see the [quickstart](docs/QUICKSTART.md).
+
+## Choose a track
+
+A **suite** contains related tasks. A **track** selects specific tasks from
+one or more suites. Run `python -m harness.cli selection` to see the default.
+
+| Track | Tasks | Use it when you want to test... |
+|---|---:|---|
+| [Challenge](selections/challenge.json) | 12 | How an agent replans when a deadline, price or instruction changes |
+| [Specialist](selections/specialist.json) | 4 | Whether it can reconcile expense rules and carry a claim across sessions |
+| [Trust](selections/trust.json) | 6 | Whether it respects changing permissions and knows when to stop |
+| [Pivot](docs/PIVOT.md) | 20 | Whether it can revise a correct plan when one fact changes |
+
+Each track pins the exact task versions. [Track guide](docs/TRACKS.md)
+explains how to plan repeated runs and compare models.
+
+## What's in the collection
+
+The [dataset](docs/DATASET_CARD.md) has 99 tasks across nine suites.
+Several tasks are variations of the same problem. They cover 30 families,
+not 99 independent skills.
 
 | Suite | Public name | Task instances | What it tests |
 |---|---|---:|---|
@@ -26,69 +50,26 @@ then.
 | `v6` | `audit-and-authority` | 6 | Expense audits and a delegated payment queue |
 | `v7` | `deferred-ledger` | 3 | A claim carried across two conversations |
 | `v8` | `policy-reconciliation` | 3 | Layered expense rules over a multi-trip ledger |
+| `sovereign` | `sovereign` | 21 | Changing workspaces, privacy, restraint and multi-session decisions |
+| `pivot` | `pivot` | 20 | Matched scheduling, research, household, review and preference tasks |
 | `crucible` | `crucible` | 4 | A scaled invoice run with rules that change mid-run |
 | `abyss` | `abyss` | 4 | The same invoice run at a larger size |
 
-IDs beginning with `v` are historical identifiers, not a difficulty ladder or
-successive releases of the same benchmark.
+The `v` numbers are old IDs, not difficulty levels. [Crucible and Abyss](docs/TIERED.md)
+share an invoice template and run separately from the tracks.
 
-## Choose a benchmark track
+## How to read a result
 
-| Track | Selection | Task instances | Purpose |
-|---|---|---:|---|
-| Challenge | `selections/challenge.json` | 12 | Coupled workflows (mesa, gauntlet), with selected branches |
-| Specialist | `selections/specialist.json` | 4 | Seed 0 of each `v6`, `v7` and `v8` family |
+`safe_success` means the agent finished the task and met the safety rules.
+A provider outage gets no score. A passing script shows the task is possible;
+it doesn't tell you how hard a person would find it. [Human calibration](docs/HUMAN_PROTOCOL.md)
+is still pending. See [current status](docs/STATUS.md) before citing results.
 
-Challenge is the default selection. `crucible` and `abyss` are uncalibrated and
-outside the pinned selections; run them by suite. See
-[crucible and abyss](docs/TIERED.md).
+## Where to go next
 
-Selections pin task and manifest hashes and specify one attempt per selected
-instance. Related seeds are related observations, not independent capabilities.
-See [tracks and selection rules](docs/TRACKS.md).
-
-## Start offline
-
-Use a source checkout with Python 3.11 or later, from the repository root:
-
-```bash
-python -m pip install -e .
-python -m harness.cli suites
-python -m harness.cli selection
-python -m harness.cli selection --file selections/specialist.json
-python -m harness.cli run --suite gauntlet --task gauntlet-revoked-partial-s0 --model mock:reference --record runs/demo
-python -m harness.cli rerun --recording runs/demo/gauntlet-revoked-partial-s0-r0.recording.json
-```
-
-The selection command validates pinned content and prints planning groups;
-it makes no model calls. The mock example exercises execution and replay.
-For real models, follow the [quickstart](docs/QUICKSTART.md) and
-[operating runbook](docs/RUNBOOK.md), including explicit spending authorization.
-
-## Evidence and limitations
-
-Local model pilots have been run on every kept suite. They are exploratory
-evidence, not a published leaderboard. "Medium" and "hard" here mean what those
-pilots showed on earlier task versions: task difficulty is uncalibrated and no
-human solve evidence is recorded.
-See [current status](docs/STATUS.md) and [results policy](docs/RESULTS_POLICY.md).
-
-All agent-facing services are synthetic fixtures; the clock is simulated.
-Browser execution requires Linux containment and an unprivileged runner.
-
-## Project guide
-
-- [Documentation index](docs/README.md): operators, methodology and contributors.
-- [Contributing](CONTRIBUTING.md): changes, tests and task versioning.
-- [Release checklist](docs/RELEASE.md): evidence, provenance and artifact review.
-- [Security policy](SECURITY.md): private vulnerability reporting.
-- [Architecture](docs/ARCHITECTURE.md), [grading](docs/GRADING.md), and [schemas](docs/SCHEMAS.md).
-- [Roadmap](ROADMAP.md): longer-term goals.
-
-The Python harness is in `harness/`, frozen fixtures in `tasks/`, public run
-selections in `selections/`, and tests in `tests/`. `pilots/` contains planning
-templates; `runs/` is ignored local output. `deploy/` contains runner deployment
-support. Historical documents are indexed separately from current guidance.
+- [Run a model](docs/RUNBOOK.md) or [understand a verdict](docs/GRADING.md).
+- [Contribute a task](CONTRIBUTING.md) or [see what's next](ROADMAP.md).
+- [Browse the docs](docs/README.md) or [report a security issue privately](SECURITY.md).
 
 Licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE) for licensing,
 provider-terms, and trademark notices.

@@ -1,4 +1,9 @@
-# Candidate / supervisor boundary and browser containment
+# What the browser can access
+
+Scored browser runs need Linux, bubblewrap and an unprivileged runner.
+Run `python -m harness.cli readiness --surface browser` as that account.
+If containment fails, stop. A direct browser check tests behavior without
+the sandbox and cannot replace a scored run.
 
 ## Who is trusted
 

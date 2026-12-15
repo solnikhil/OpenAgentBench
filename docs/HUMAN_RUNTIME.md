@@ -1,16 +1,12 @@
-# Interactive human runtime
+# Let a person try a task
 
-Status: **built and tested, not yet used by a person.** No participant has
-solved a task through it. The tests drive it with scripted HTTP requests,
-which checks the machinery. That is not human evidence.
+The live page lets a person read the request, use tools and report what
+they did. A tool call really changes the simulated workspace. If someone
+cancels an order, for example, they can check whether the refund arrived.
 
-`python -m harness.human_runtime` serves a local page on which a person plays
-a task the way a model does: they read the request, call tools against the
-live world, read each result, and finish with `submit_completion` and a final
-report. It replaces the terminal prompt of `python -m harness.cli solve` with
-a page. It does not replace the session: both front ends call the same
-function, `harness.human.solve`, which runs the unchanged agent loop
-(`harness/agent/loop.py`).
+`python -m harness.human_runtime` and `python -m harness.cli solve` use the
+same session code, `harness.human.solve`. Choose the page or the terminal
+before starting. Only sessions completed by people count as human evidence.
 
 The static workbook under `docs/calibration/app/` is a different instrument.
 A solver there reads a frozen snapshot and types a disposition; nothing

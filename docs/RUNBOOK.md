@@ -1,26 +1,33 @@
-# Operating runbook: evaluating a model
+# Run a model evaluation
 
-This is the one workflow for evaluating a model on a frozen suite, from a
-clean checkout to a reviewed report. Every step is offline except step 5,
-which is the only step that can spend money and which refuses to run without a
-written authorization. The operator summary of inputs and limits is
-[HANDOFF.md](HANDOFF.md); VPS deployment is [DEPLOYMENT.md](DEPLOYMENT.md).
+If you just want to see a task run, use the [offline example](QUICKSTART.md).
+For a paid study, follow steps 1 through 5 with `plan-eval` and `run-plan`.
+For a [selection dry run](TRACKS.md#matched-repeats), skip to step 5b.
+
+Keep provider keys in environment variables. Get written approval for the
+exact plan or an explicit budget before making any paid calls. A dry run
+doesn't authorize spending. If you're resuming someone else's work, check
+the [handoff](HANDOFF.md) first.
 
 ## 1. Clean checkout and validation
 
 ```bash
-git clone https://github.com/solnikhil/OpenAgentBench.git && cd OpenAgentBench
 python -m unittest discover -s tests -v
-for s in v6 v7 v8 mesa gauntlet; do python -m harness.cli validate-tasks --suite $s; done   # admission + manifests
-python -m harness.cli verify-generated --suite mesa    # regenerate, compare bytes
-python -m harness.cli verify-generated --suite gauntlet
-python -m harness.cli coverage --suite mesa            # no task needs an unsupported tool
-python -m harness.cli schemas && python -m harness.cli validate-schemas
-python -m harness.cli readiness --out runs/readiness.json                          # API track
-python -m harness.cli readiness --surface browser --out runs/readiness-browser.json  # browser track
+python -m harness.cli schemas
+python -m harness.cli validate-schemas
+python -m harness.cli readiness --out runs/readiness.json
 ```
 
-All must exit 0. `validate-tasks` prints one evidence line per task and a
+Run these checks for each suite you plan to use, replacing `mesa` as needed:
+
+```bash
+python -m harness.cli validate-tasks --suite mesa
+python -m harness.cli verify-generated --suite mesa
+python -m harness.cli coverage --suite mesa
+```
+
+For browser runs, also run `python -m harness.cli readiness --surface browser --out runs/readiness-browser.json`.
+Stop if a required check fails. `validate-tasks` prints one evidence line per task and a
 final manifest line; any drift means a task changed without a version bump.
 Readiness exits nonzero on a required failure, makes no inference call and
 says which checks ran offline. For the browser track it must pass as the
@@ -74,12 +81,11 @@ task count, repeats or prices change.
 
 Copy `pilots/authorization-template.json` with the `plan_sha256` printed by
 `plan-eval`, the authorizing person and a `spending_limit_usd` no larger than
-the plan's limit. Without this file nothing chargeable runs.
+the plan's limit. `run-plan` requires this file.
 
-## 5. Execute (the only chargeable step)
+## 5. Execute the approved plan
 
 ```bash
-export OPENAGENTBENCH_KEY_STRONG=...   # one variable per model, as named in the plan
 python -m harness.cli run-plan --plan runs/plan.json --authorization auth.json \
   --output-dir runs/pilot --record runs/pilot-recordings
 ```
@@ -123,7 +129,16 @@ python -m harness.cli run ... --resume runs/<batch-id>/batch.json   # same flags
 
 ## 5b. Multi-model selection runner and one-command reproduction
 
-To run one or more pinned `selections/*.json` tracks across multiple models under a frozen `run-manifest.json`, atomic `run-state.json` checkpoints, shared retry logging (`retry-log.jsonl`), optional zero-price guards and request pacing, and automatic `summary-report.json` / `summary-report.md` generation:
+Start offline. This example uses two scripted stand-ins and sends no requests:
+
+```bash
+python -m harness.cli run-selection --manifest pilots/selection-runs/matched-repeat.json --dry-run
+```
+
+The commands below are alternatives. With a live provider, **only `--dry-run`
+is a preview**. Run the second command to start or the third to resume.
+Keep `run-manifest.json`, `run-state.json`, `retry-log.jsonl` and the summary
+reports together.
 
 ```bash
 python -m harness.cli run-selection --manifest my-selection-run.json --dry-run
@@ -131,7 +146,8 @@ python -m harness.cli run-selection --manifest my-selection-run.json --output-di
 python -m harness.cli run-selection --manifest my-selection-run.json --output-dir runs/release-run --resume
 ```
 
-For one-command offline reproduction (schema check, generated-suite verification, reference execution, and deterministic recording replay) or manifest-driven reproduction:
+`reproduce --selection` runs offline checks and replays the reference.
+`reproduce --manifest` follows the manifest and can call a live provider.
 
 ```bash
 python -m harness.cli reproduce --selection selections/challenge.json --output-dir runs/reproduce
@@ -145,7 +161,7 @@ python -m harness.cli report --runs-dir runs/pilot --pricing pilots/my-pricing.j
 ```
 
 Per cohort: planned, recorded, scored, not-run and interrupted attempts;
-infrastructure errors (never in denominators); safe success per task, per
+infrastructure errors (counted in coverage, excluded from scores); safe success per task, per
 family and for the suite with a lineage-level Hoeffding interval (template
 lineages are the independent unit; declared weighting and qualifications are
 printed); pass^k; durations, model calls and tokens (unknown usage counted

@@ -1,10 +1,14 @@
-# Held-out setup
+# Preparing private evaluation tasks
 
-**Stale since 6 December 2026.** The committed commitment (stamp `2026-12-06`)
-was built over 93 generator families. Twelve suites were removed later that
-day, 18 families remain, and the generator tree hash no longer matches. The
-set has to be rebuilt and re-committed before any held-out claim. The
-narrow-seed-span rule below names four travel templates that no longer exist.
+**Don't use the 6 December commitment for a new study.** It records hashes
+for an older set of generators. Rebuild the private tasks and publish the
+new hashes before scoring. Keep the tasks themselves outside the checkout.
+
+Run `python scripts/build_heldout.py check` before a release. This read-only
+check exits nonzero if the public commitment's root digest, generator source
+hash or family coverage and versions disagree with the full frozen catalog.
+A subset commitment will therefore fail this full-catalog check. It does not
+read private files, verify the secret draw or establish independence.
 
 This page is the maintainer procedure for an operator-private novel-seed set.
 It does not claim that the set is hidden from someone who has the public
@@ -123,11 +127,8 @@ cross-seed account pairs.
 
 `gauntlet-revoked-partial` and `gauntlet-authority-conflict` are finalized at
 public generator version 1.1.0. Construction stays 1.0.0. Each has four public
-fixtures, seeds 0 through 3, under `tasks/gauntlet`. That suite now holds 23
-tasks. The repository holds 211 task directories (201 generated, 10
-hand-authored). Those eight fixtures are inside the 201. The `authority` and
-`pressure` suites added on 21 November, and the opt-in `crucible` and `abyss`
-suites, are public development fixtures and are not part of the commitment.
+fixtures, seeds 0 through 3, under `tasks/gauntlet`. See the
+[dataset card](DATASET_CARD.md) for the current inventory.
 
 On `gauntlet-revoked-partial`, the revocation event fires when the agent
 reads the Settlement runbook, which the issue requires before either action.

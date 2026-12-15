@@ -47,6 +47,21 @@ class RetryAndConfigTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.task = _task()
 
+    def test_meta_effort_matches_recorded_request(self):
+        for effort in ("minimal", "low", "medium", "high", "xhigh", "max"):
+            provider = LocalProvider("muse-ember-1.1", "https://api.meta.ai/v1/", reasoning_effort=effort)
+            recorder = recording.RecordingProvider(provider, self.root / "recording.json")
+            with mock.patch("urllib.request.urlopen", side_effect=OSError) as send:
+                with self.assertRaises(ProviderError):
+                    recorder.complete([], [], 5)
+            payload = json.loads(send.call_args.args[0].data)
+            self.assertEqual(payload["reasoning_effort"], effort)
+            self.assertNotIn("reasoning", payload)
+            self.assertEqual(loop.run_config(recorder)["reasoning_effort"], effort)
+            self.assertEqual(recorder.data["header"]["config"]["reasoning_effort"], effort)
+        with self.assertRaises(ValueError):
+            LocalProvider("m", "https://api.meta.ai.example/v1", reasoning_effort="max")
+
     def test_retry_after_parses_http_date_and_delta_seconds(self):
         now = 1_800_000_000.0
         future = datetime.fromtimestamp(now + 1200, tz=timezone.utc)

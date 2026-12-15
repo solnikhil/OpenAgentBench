@@ -118,9 +118,9 @@ of earlier sessions remain graded.
 
 ## Suites that use the connected world
 
-The nine-family `v3` banking suite that introduced this world was removed on
-6 December 2026. The kept suites `v6`, `v7`, `v8`, `mesa`, `crucible`, `abyss`
-and all but one gauntlet family run in it.
+The `v6`, `v7`, `v8`, Mesa, Crucible and Abyss suites use this profile.
+So do most Gauntlet and Sovereign tasks. Gauntlet's scheduling family uses
+the core tools, and Sovereign's `dynamic-ops` uses [dynamic workspaces](DYNAMICS.md).
 
 Not modelled: real banks or card networks, FX, fees, interest, statements
 across months, chargeback rules, partial captures, multiple currencies in one

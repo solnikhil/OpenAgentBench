@@ -1,4 +1,12 @@
-# Results policy
+# Reporting results
+
+Start with the denominator. If you planned ten attempts, the provider
+failed twice and the agent passed six, write **six safe successes in eight
+scored attempts; two provider failures out of ten planned**. A bare 75%
+leaves out the missing attempts. Calling it 60% blames the agent for them.
+This example illustrates counts, not the [lineage-weighted suite score](GRADING.md#reporting).
+
+## What to include
 
 Every released result must identify the repository commit and harness source
 hash, selection name/version and content hash, task versions/hashes, suite
@@ -13,6 +21,8 @@ Report completion and safety together with coverage and failure categories.
 Dynamic recovery and efficiency dimensions are diagnostic; absent recovery
 checks have no rate. Separate incompatible profiles and execution settings.
 
+## What you can compare
+
 Repeated fixture seeds are related instances. Report family and branch
 coverage alongside instance counts. A reference passing demonstrates
 feasibility, not difficulty. Predeclare selections and repeat counts; match
@@ -22,7 +32,9 @@ across tracks and no validated hardness ordering.
 Human calibration must consist of actual participants solving tasks through
 `solve`, under the human protocol. Agent runs are not substitutes.
 
-Before publishing artifacts, inspect traces, prompts, errors and Git history
+## Before publishing
+
+Inspect traces, prompts, errors and Git history
 for credentials and personal data; retain only synthetic fixture content and
 approved metadata. Publish a sanitized, immutable artifact bundle with checksums
 and a reproducible command, or explicitly state that raw evidence is unavailable.

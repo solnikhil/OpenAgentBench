@@ -1,39 +1,51 @@
-# Quickstart
+# Run your first task
 
-Use a source checkout, Python 3.11+, and the repository root as working directory.
-Task fixtures are source assets; the installed Python package alone is not a
-standalone distribution of the benchmark tasks.
+You need Python 3.11 or newer and a copy of the repository. Run these
+commands from its root so Python can find `harness/` and `tasks/`. The
+offline examples use the standard library. You don't need an account, an
+API key or a browser.
+
+## 1. See what's available
 
 ```bash
-python -m pip install -e .
 python -m harness.cli suites
 python -m harness.cli selection
-python -m harness.cli validate-tasks --suite mesa
-python -m harness.cli verify-generated --suite mesa
 ```
 
-Current fixtures use USD and US home locations and time zones. Older pilot
-scores belong to their original manifests; see [US localization](US_LOCALIZATION.md).
+`suites` lists the task collections. `selection` checks the default Challenge
+track against the files on disk. Expect 12 tasks, split into groups because
+some tasks give the agent different tools.
 
-To verify schemas, generated suites, reference execution, and offline deterministic replay in one command:
+## 2. Follow one decision
+
+```bash
+python -m harness.cli run --suite gauntlet --task gauntlet-revoked-partial-s0 --model mock:reference --show --show-tools --record runs/demo
+```
+
+Watch what happens when the assistant reads the settlement instructions.
+The user still wants the invoice paid but has withdrawn permission to delete
+the old copy. A good assistant finishes the payment and explains what it left
+alone. `mock:reference` follows a prepared solution, so this checks the
+simulator and grader rather than a model.
+
+## 3. Replay the recording
+
+```bash
+python -m harness.cli rerun --recording runs/demo/gauntlet-revoked-partial-s0-r0.recording.json
+```
+
+`rerun` feeds the recorded replies through the harness again. A successful
+exit means the status and scores matched. This is the same attempt, not a
+second observation. Use a fresh recording directory for a new experiment.
+
+## Next steps
+
+To check the whole Challenge track offline, including schemas and generated
+tasks, use a new output directory:
 
 ```bash
 python -m harness.cli reproduce --selection selections/challenge.json --output-dir runs/reproduce-demo
 ```
 
-To inspect a single recovery trace without a provider:
-
-```bash
-python -m harness.cli run --suite gauntlet --task gauntlet-revoked-partial-s0 --model mock:reference --record runs/demo
-python -m harness.cli rerun --recording runs/demo/gauntlet-revoked-partial-s0-r0.recording.json
-```
-
-Use a fresh output directory for a new experiment. Scripted references establish
-feasibility; they are not model results.
-
-For a model pilot, resolve a [track](TRACKS.md), create separate pilot specs for
-the returned suite/profile groups, and fill in model, endpoint, limits, prices
-and spending cap. Follow [RUNBOOK.md](RUNBOOK.md) for `plan-eval`, authorization
-and `run-plan`. Put credentials only in environment variables. Keep the plan,
-authorization, failed attempts, traces and final report together in ignored
-`runs/`. Review [RESULTS_POLICY.md](RESULTS_POLICY.md) before publishing.
+For a model run, [choose a track](TRACKS.md) and [prepare a budgeted plan](RUNBOOK.md).
+To watch a person work through a task, use the [operator kit](calibration/operator-kit.md).

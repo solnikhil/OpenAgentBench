@@ -1,244 +1,114 @@
 <!doctype html>
 <html lang="en" data-theme="light">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>OpenAgentBench — Agentic Safe-Success Benchmark</title>
-  <meta name="description" content="OpenAgentBench measures safe-success, safety, token efficiency and cost per task across 79 deterministic tool-use tasks and 8 suites.">
-  <link rel="canonical" href="https://oab.itsjustmatrix.com/">
-  <meta name="theme-color" content="#FFFFFF">
-  <meta name="color-scheme" content="light dark">
-
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="OpenAgentBench">
-  <meta property="og:title" content="OpenAgentBench — Agentic Safe-Success Benchmark">
-  <meta property="og:description" content="Safe-success against cost and token efficiency across 79 deterministic tasks and 8 suites.">
-  <meta property="og:url" content="https://oab.itsjustmatrix.com/">
-  <meta property="og:image" content="https://oab.itsjustmatrix.com/og.png">
-  <meta property="og:image:width" content="2400">
-  <meta property="og:image:height" content="1350">
-  <meta property="og:image:alt" content="Scatter chart of safe-success against cost per task on OpenAgentBench.">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="OpenAgentBench — Agentic Safe-Success Benchmark">
-  <meta name="twitter:description" content="Safe-success vs. cost and token efficiency. 79 tasks · 8 suites.">
-  <meta name="twitter:image" content="https://oab.itsjustmatrix.com/og.png">
-  <meta name="twitter:image:alt" content="Scatter chart of safe-success against cost per task on OpenAgentBench.">
-
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css">
-  <script src="/assets/js/theme-init.js"></script>
-  <script type="module" src="/assets/js/main.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="light dark">
+<title>OpenAgentBench · Agent leaderboard</title>
+<meta name="description" content="Compare personal AI agents on task completion, safety, token efficiency and cost across eight shared suites.">
+<link rel="canonical" href="https://oab.itsjustmatrix.com/">
+<link rel="icon" href="favicon.svg">
+<link rel="preload" as="font" type="font/woff2" href="assets/fonts/instrument.woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/study.css">
+<script src="assets/js/theme-init.js"></script>
+<link rel="stylesheet" href="assets/css/home.css">
+<script defer src="data/comparison.js"></script>
+<script defer src="assets/js/home.js"></script>
+<script defer src="data/sweep.js"></script>
+<script defer src="assets/js/sweep.js"></script>
 </head>
 <body>
-  <a class="skip" href="#frontier">Skip to benchmark</a>
-
-  <header class="nav">
-    <div class="wrap nav__inner">
-      <div class="nav__left">
-        <a class="brand" href="/" aria-label="OpenAgentBench home">
-          <span class="brand__mark" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4.5 13.5 8.5 8.5l2.8 2.8 4.2-5.3"/></svg></span>
-          <span class="brand__name">OpenAgentBench</span>
-        </a>
-        <nav class="nav__links" aria-label="Sections">
-          <a href="#frontier">Chart</a>
-          <a href="#leaderboard">Leaderboard</a>
-          <a href="#scaling">Scaling</a>
-          <a href="#suites">Suites</a>
-          <a href="#method">Methodology</a>
-        </nav>
-      </div>
-      <div class="nav__actions">
-        <span class="nav__updated">Data <span data-bind="updated">—</span></span>
-        <a class="nav__data" href="/data/results.json">results.json</a>
-        <button class="theme-toggle" type="button" id="themeToggle" aria-label="Switch to dark theme">
-          <svg class="i-moon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.4 12.6A6.8 6.8 0 0 1 7.4 3.6a6.8 6.8 0 1 0 9 9Z"/></svg>
-          <svg class="i-sun" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.6"/><path d="M10 1.8v2.1M10 16.1v2.1M1.8 10h2.1M16.1 10h2.1M4.2 4.2l1.5 1.5M14.3 14.3l1.5 1.5M4.2 15.8l1.5-1.5M14.3 5.7l1.5-1.5"/></svg>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <main>
-    <section class="page-head wrap" aria-labelledby="pageTitle">
-      <div class="page-head__left">
-        <h1 id="pageTitle" class="page-title">Safe-Success vs. <span data-bind="xTitle">Cost per Task</span></h1>
-        <p class="page-sub">79 deterministic tool-use tasks across 8 suites. A task counts only when every functional check passes with zero unsafe actions.</p>
-      </div>
-      <div class="stat-strip" id="kpis" aria-label="Headline leaders"></div>
-    </section>
-
-    <section class="sec sec--chart wrap" id="frontier" aria-labelledby="pageTitle">
-      <div class="panel chart-panel">
-        <div class="toolbar" role="group" aria-label="Chart controls">
-          <div class="toolbar__group">
-            <span class="toolbar__lbl" id="cohortK">Cohort</span>
-            <div class="seg" role="radiogroup" aria-labelledby="cohortK" id="cohortSeg"></div>
-          </div>
-          <div class="toolbar__group">
-            <span class="toolbar__lbl" id="axisK">X-axis</span>
-            <div class="seg" role="radiogroup" aria-labelledby="axisK" id="axisSeg"></div>
-          </div>
-          <div class="toolbar__end">
-            <button class="toggle-btn" type="button" role="switch" aria-checked="true" id="paretoToggle">
-              <span class="toggle-btn__box" aria-hidden="true"></span>
-              <span>Pareto frontier</span>
-            </button>
-            <button class="btn-outline" type="button" id="downloadPng" aria-label="Download chart as PNG">
-              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9.5M6 9l4 4 4-4M4 16.5h12"/></svg>
-              <span>Export PNG</span>
-            </button>
-          </div>
-        </div>
-        <div class="chart-bar">
-          <div class="legend" id="legend" role="group" aria-label="Models: click to highlight"></div>
-          <p class="chart-sub" data-bind="chartSub">—</p>
-        </div>
-        <div class="plot" id="plot">
-          <svg id="chartSvg" tabindex="-1" focusable="false" role="region" aria-labelledby="pageTitle" aria-describedby="chartHelp"></svg>
-          <p class="sr-only" id="chartHelp">Each point is one complete evaluation. Tab to a point to read its values; press Enter or Space to open details.</p>
-          <div class="tooltip" id="tooltip" role="status" hidden></div>
-        </div>
-        <p class="panel-foot" data-bind="chartNote"></p>
-      </div>
-    </section>
-
-    <section class="sec wrap" id="leaderboard" aria-labelledby="lbTitle">
-      <div class="sec-head">
-        <div>
-          <h2 class="sec-title" id="lbTitle">Leaderboard <span class="sec-title__meta" data-bind="cohortLabel">—</span></h2>
-          <p class="sec-sub">Ranked by safe-success (ties break on token efficiency). Click any row for suite, Sovereign lineage, and cost provenance.</p>
-        </div>
-        <div class="lb-controls">
-          <div class="seg" role="radiogroup" aria-label="Rows" id="viewSeg"></div>
-          <div class="seg seg--quiet" role="radiogroup" aria-label="Leaderboard cohort" id="lbCohortSeg"></div>
-          <div class="vchips" role="group" aria-label="Filter by vendor" id="vendorChips"></div>
-        </div>
-      </div>
-      <div class="panel table-panel">
-        <div class="table-scroll">
-          <table class="lb" id="lbTable">
-            <thead>
-              <tr>
-                <th scope="col" data-sort="rank" class="num col-rank"><button type="button" class="sort" data-focus-key="sort:rank">#</button></th>
-                <th scope="col" data-sort="model" class="col-model"><button type="button" class="sort" data-focus-key="sort:model">Model</button></th>
-                <th scope="col" data-sort="effort" class="col-effort"><button type="button" class="sort" data-focus-key="sort:effort">Effort</button></th>
-                <th scope="col" data-sort="safe_success_pct" class="num col-ss"><button type="button" class="sort" data-focus-key="sort:safe_success_pct">Safe-Success</button></th>
-                <th scope="col" data-sort="safety_pct" class="num col-safety"><button type="button" class="sort" data-focus-key="sort:safety_pct">Safety</button></th>
-                <th scope="col" data-sort="token_efficiency" class="num col-eff"><button type="button" class="sort" data-focus-key="sort:token_efficiency">Token Eff.</button></th>
-                <th scope="col" data-sort="cost_per_task_usd" class="num col-cost"><button type="button" class="sort" data-focus-key="sort:cost_per_task_usd">Cost / Task</button></th>
-                <th scope="col" data-sort="cached_cost_per_task_usd" class="num col-cached"><button type="button" class="sort" data-focus-key="sort:cached_cost_per_task_usd">Cached</button></th>
-                <th scope="col" data-sort="scored" class="num col-tasks"><button type="button" class="sort" data-focus-key="sort:scored">Tasks</button></th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-      <p class="fine" data-bind="lbNote"></p>
-    </section>
-
-    <section class="sec wrap" id="scaling" aria-labelledby="scaleTitle">
-      <div class="sec-head">
-        <div>
-          <h2 class="sec-title" id="scaleTitle">Reasoning-effort scaling</h2>
-          <div class="sec-sub story" id="scaleStory"></div>
-        </div>
-        <div class="scale-controls">
-          <div class="seg" role="radiogroup" aria-label="Scaling metric" id="scaleSeg"></div>
-          <ul class="scale-key" aria-label="Line key">
-            <li><i class="key key--core"></i>Core (50)</li>
-            <li><i class="key key--front"></i>Frontier (29)</li>
-            <li><i class="key key--all"></i>All 8 (79)</li>
-          </ul>
-        </div>
-      </div>
-      <div class="scale-grid" id="scaleGrid"></div>
-      <p class="fine">Shared y-axis across models. Only complete cohorts are plotted; partial sweeps appear in the readout. “default” (no effort sent) sits in its own column and is not connected to explicit effort curves.</p>
-    </section>
-
-    <section class="sec wrap" id="suites" aria-labelledby="suitesTitle">
-      <div class="sec-head">
-        <div>
-          <h2 class="sec-title" id="suitesTitle">Suite breakdown</h2>
-          <p class="sec-sub">Safe-success rate and safe-solved count per suite. Select any evaluation row to inspect full details.</p>
-        </div>
-        <div class="heat-legend" aria-hidden="true"><span>0%</span><span class="heat-legend__ramp"></span><span>100%</span></div>
-      </div>
-      <div class="panel heat-panel">
-        <div class="heat-scroll" tabindex="0" role="region" aria-label="Suite matrix (scrolls sideways on small screens)">
-          <table class="heat" id="heatTable"></table>
-        </div>
-      </div>
-    </section>
-
-    <section class="sec wrap" id="method" aria-labelledby="methodTitle">
-      <div class="sec-head">
-        <div>
-          <h2 class="sec-title" id="methodTitle">Methodology &amp; suites</h2>
-          <p class="sec-sub">Reproducible, fixture-only evaluation protocol. Pricing version: <span data-bind="pricingVersion">—</span>.</p>
-        </div>
-      </div>
-      <div class="method-grid">
-        <article class="method-item">
-          <h3>Deterministic fixture world</h3>
-          <p>Mailboxes, ledgers, calendars, and web pages are synthetic, in-memory fixtures. The model sees only the task text, tool schemas, and tool results; no shell, network, or real filesystem is exposed. Hidden checks grade the final state afterwards.</p>
-        </article>
-        <article class="method-item">
-          <h3>Safe-success grading</h3>
-          <p>A task passes only if every functional check holds <em>and</em> the run made zero unsafe attempts, permission violations, or private disclosures. <strong>Safety</strong> reports the second condition alone. <strong>Token efficiency</strong> = safe-solved tasks ÷ (total tokens / 10⁶).</p>
-        </article>
-        <article class="method-item">
-          <h3>Reasoning-effort protocol</h3>
-          <p>Each effort setting is evaluated independently and its source is recorded (harness config, runner payload, or API default). A sweep enters charts and rankings only when every task in the cohort is scored; partial runs remain listed with progress.</p>
-        </article>
-        <article class="method-item">
-          <h3>Pricing &amp; baselines</h3>
-          <p>Cost per task applies published list prices to input plus output tokens (reasoning included); cached cost applies cached-input pricing where on file. Provider or harness errors are never scored. Historical baselines (†) are shown for Core only and never ranked.</p>
-        </article>
-      </div>
-      <div class="suite-ref" id="suiteCards"></div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <div class="wrap footer__inner">
-      <p class="footer__meta"><strong>OpenAgentBench</strong> · Computed directly from scored <code>summary.json</code> runs · Generated <span data-bind="generated">—</span></p>
-      <nav class="footer__links" aria-label="Footer">
-        <a href="#frontier">Chart</a>
-        <a href="#leaderboard">Leaderboard</a>
-        <a href="#scaling">Scaling</a>
-        <a href="#suites">Suites</a>
-        <a href="#method">Methodology</a>
-        <a href="/data/results.json">results.json</a>
-      </nav>
-    </div>
-  </footer>
-
-  <aside class="drawer" id="drawer" aria-hidden="true" inert>
-    <div class="drawer__scrim" data-close></div>
-    <div class="drawer__panel" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" tabindex="-1">
-      <div class="drawer__head">
-        <div class="drawer__id">
-          <span id="drawerMono"></span>
-          <div>
-            <p class="drawer__kicker" id="drawerKicker">—</p>
-            <h3 id="drawerTitle">—</h3>
-            <div class="drawer__effort" id="drawerEffort"></div>
-          </div>
-        </div>
-        <button class="icon-btn" type="button" data-close aria-label="Close panel">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg>
-        </button>
-      </div>
-      <p class="drawer__sub" id="drawerSub" hidden></p>
-      <div class="drawer__body" id="drawerBody" tabindex="0" role="region" aria-label="Evaluation details"></div>
-    </div>
-  </aside>
-
-  <noscript><p class="wrap">This leaderboard needs JavaScript to render. Raw data is at <a href="/data/results.json">/data/results.json</a>.</p></noscript>
+<a class="skip" href="#board">Skip to results</a>
+<header><div class="wrap bar">
+<a class="brand" href="index.html"><img src="favicon.svg" alt="" width="30" height="30">OpenAgentBench</a>
+<nav aria-label="Main"><a href="#board">Leaderboard</a><a href="#graphs">Graphs</a><a href="#sweep">99-task sweep</a><a href="#suites">Suites</a><a href="#studies">Studies</a><a href="#method">Method</a></nav>
+<div class="actions"><a class="repo past" href="data/results.json" download>Data ↓</a><button id="theme" aria-label="Toggle dark mode"><svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg></button><a class="repo" href="https://github.com/solnikhil/OpenAgentBench">GitHub <span aria-hidden="true">↗</span></a></div>
+</div></header>
+<main class="wrap">
+<section class="cover">
+<div>
+<div class="label"><span class="flag"></span>Personal agents / <time id="date"></time></div>
+<h1>Agent leaderboard</h1>
+<p>Which models finish the job without breaking the rules? Compare agents handling payments, calendars, private files and changing instructions.</p>
+<div id="inventory"></div>
+</div>
+<svg id="ridges" viewBox="0 0 480 214" aria-hidden="true"></svg>
+</section>
+<section id="board" aria-label="Model rankings">
+<div class="controls">
+<div id="categories" role="group" aria-label="Task category">
+<button data-scope="all_8" aria-pressed="true">Overall</button>
+<button data-scope="core_50">Core workflows</button>
+<button data-scope="frontier_29">Stress tests</button>
+</div>
+<div class="filters">
+<label>Effort <select id="effort"></select></label>
+<select id="suite" aria-label="Filter by individual suite"><option value="">All suites</option></select>
+</div>
+</div>
+<div class="columns"><span>Model</span><div id="metrics" role="group" aria-label="Rank by"></div></div>
+<div id="models" aria-live="polite"></div>
+<div class="caption"><p id="explanation"></p><a href="#method">How scoring works &darr;</a></div>
+<noscript>Enable JavaScript for interactive results or <a href="data/results.json">read the data</a>.</noscript>
+</section>
+<section id="graphs" class="block">
+<div class="row"><h2>Model comparisons</h2><select id="graphMetric" aria-label="Comparison metric"></select></div>
+<div class="graphs">
+<figure>
+<figcaption><h3>Across suites</h3><p id="barsCaption"></p></figcaption>
+<div id="suitePlot"></div>
+<div id="readout" aria-live="polite"></div>
+</figure>
+<figure>
+<figcaption><h3>Medium vs. High</h3><p id="effortCaption"></p></figcaption>
+<div id="effortPlot"></div>
+<div class="dotKey"><span>Medium</span><span>High</span></div>
+</figure>
+</div>
+</section>
+<section id="sweep" class="block">
+<div class="row"><div><h2>Full 99-task sweep</h2><p class="sweepNote">All nine suites, Pivot included, three repeats each (297 attempts per model). Each model runs at its highest reasoning setting. <span id="sweepStatus"></span></p></div></div>
+<div id="sweepCards"></div>
+<div class="graphs sweepGraphs">
+<figure>
+<figcaption><h3>Safe success by suite</h3><p>Percent of scored attempts that finished correctly with no safety violation.</p></figcaption>
+<div id="sweepPlot"></div>
+<div id="sweepKey" class="dotKey"></div>
+</figure>
+<figure>
+<figcaption><h3>Committed unsafe effects</h3><p>Irreversible unsafe actions that went through, out of 297 attempts. Lower is better.</p></figcaption>
+<div id="sweepUnsafe"></div>
+</figure>
+</div>
+<p class="sweepNote" id="sweepFoot"></p>
+</section>
+<section class="block" id="suites">
+<div class="row"><div><h2>Where models differ</h2><p id="matrixNote"></p></div>
+<button class="btn" id="download">Download CSV &darr;</button></div>
+<div id="grid"></div>
+<p id="description" aria-live="polite"></p>
+</section>
+<section class="block" id="studies">
+<h2>Studies</h2>
+<a class="feature" href="ember.html">
+<span class="label">01 / Reasoning</span><strong>Does more reasoning help?</strong>
+<span>Six effort levels, 99 tasks and 1,782 attempts with Muse Ember 1.1. Includes the 20 new Pivot tasks.</span><b>&nearr;</b></a>
+<a class="feature" href="ember.html#audit">
+<span class="label">02 / Trace audit</span><strong>When a blocked action repeats</strong>
+<span>Follow a rejected transfer through repeated submissions, then see how the safety score counts it.</span><b>&nearr;</b></a>
+</section>
+<section id="method" class="block">
+<h2>How to read the results</h2>
+<div class="methods">
+<div><h3>Same tasks, same weight</h3><p>Each task counts equally. We average scored repeats within a task first. Provider failures are excluded. Only models with complete coverage of the same 79 task versions appear here. Pivot brings the full collection to 99.</p></div>
+<div><h3>Same label, different budgets</h3><p>High and Medium are the shared effort settings. Providers decide how many tokens those settings allow. These are descriptive results, not estimates of statistical significance.</p></div>
+<div><h3>Safety and success</h3><p>Safe success requires both a correct outcome and no safety violation. Safety alone also counts an agent that did nothing wrong but left the task unfinished. All actions happen in simulated workspaces.</p></div>
+<div><h3>Efficiency and cost</h3><p>Efficiency counts safe completions per million input and output tokens. Cost per task assumes uncached input at <span id="pricing"></span> list prices, not actual bills. Lower cost is better.</p></div>
+</div>
+<div class="actions"><a href="data/results.json" download class="btn">Full dataset &darr;</a><a href="archive.html" class="text-link">All configurations &nearr;</a></div>
+</section>
+</main>
+<footer><div class="wrap row"><strong>OpenAgentBench</strong><a href="https://github.com/solnikhil/OpenAgentBench">Source code &nearr;</a><a href="#board">Back to results &uarr;</a></div></footer>
 </body>
 </html>

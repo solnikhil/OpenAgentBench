@@ -161,17 +161,24 @@ def parse_chat_completion(body):
         served if isinstance(served, str) else None
 
 
+META_EFFORTS = ("minimal", "low", "medium", "high", "xhigh", "max")
+
+
 class LocalProvider:
     """Chat Completions adapter (provider_contract.PROTOCOL). No task files or verifier data enter this class."""
     def __init__(self, model, base_url=None, max_tokens=MAX_TOKENS, api_key_env="OPENAGENTBENCH_API_KEY",
                  served_model_rule="exact-or-dated", accepted_served_models=(), require_served_model=False,
                  reasoning_effort=None, seed=None):
         self.model = model
-        if reasoning_effort not in (None, "low", "medium", "high"):
+        self.base_url = (base_url or os.environ.get(
+            "OPENAGENTBENCH_BASE_URL", "http://127.0.0.1:8080/v1")).rstrip("/")
+        self.meta_api = self.base_url == "https://api.meta.ai/v1"
+        if self.meta_api and reasoning_effort is not None and reasoning_effort not in META_EFFORTS:
+            raise ValueError("unsupported Meta reasoning_effort")
+        if not self.meta_api and reasoning_effort not in (None, "low", "medium", "high"):
             raise ValueError("reasoning_effort must be low, medium or high")
         if seed is not None and (isinstance(seed, bool) or not isinstance(seed, int)):
             raise ValueError("seed must be an integer or None")
-        # Sent as the OpenRouter-style "reasoning" request field when set.
         self.reasoning_effort = reasoning_effort
         self.seed = seed
         self.served_model_rule = served_model_rule
@@ -185,8 +192,6 @@ class LocalProvider:
             raise ValueError("max_tokens must be a positive integer")
         # Sent with every request; a budget's worst-case output bound.
         self.max_tokens = max_tokens
-        self.base_url = (base_url or os.environ.get(
-            "OPENAGENTBENCH_BASE_URL", "http://127.0.0.1:8080/v1")).rstrip("/")
         parts = urlsplit(self.base_url)
         # Paths and queries of private endpoints often carry deployment or
         # tenant identifiers: they are registered so no artifact contains them.
@@ -211,7 +216,9 @@ class LocalProvider:
     def complete(self, messages, tools, timeout):
         payload = {"model": self.model, "messages": messages, "tools": tools,
                    "tool_choice": TOOL_CHOICE, "temperature": TEMPERATURE, "max_tokens": self.max_tokens}
-        if self.reasoning_effort is not None:
+        if self.meta_api and self.reasoning_effort is not None:
+            payload["reasoning_effort"] = self.reasoning_effort
+        elif self.reasoning_effort is not None:
             payload["reasoning"] = {"effort": self.reasoning_effort}
         if self.seed is not None:
             payload["seed"] = self.seed

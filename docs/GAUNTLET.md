@@ -1,23 +1,13 @@
-# Gauntlet catalog (catalog revision 1.1.0)
+# Gauntlet: when one decision changes the next
 
-The US fixture revision changes all family versions and hashes; older review
-reports describe their original revisions. See [US localization](US_LOCALIZATION.md).
+Imagine rent is due this morning. You need a refund to cover the payment,
+and your approval expires ten minutes after you give it. Asking for approval
+right away might leave the assistant without permission when the money arrives.
 
-`harness/generation/families_gauntlet.py` adds five generated families. Each one couples several
-constraints so that a step that looks right on its own can still leave the final state wrong. Every
-constraint can be found in public sources: the request, files, inbox, shop listing, bank tools, web
-fixtures, the simulated user's answers, and environment notices once they fire. The families reuse
-the existing fixture-only tools, simulator, rule engine, completion checker and admission. Version 1.0.2
-added two opt-in grader rules for session-boundary memory retention and ordered transfers. The 1.0.3
-correction makes reporting restrictions and invitation approval requirements explicit. Earlier suites
-remain frozen, and execution remains confined to synthetic fixtures.
-
-**Status: uncalibrated.** Nothing here shows that these tasks are harder than mesa, or how they
-compare with any model or person. That needs matched model runs and human calibration with `solve`.
-"Gauntlet" is a working name, not a difficulty claim.
-
-The catalog contains five coupled workflow templates. Seeds within a template remain related instances;
-the family count is not a claim of independent real-world coverage.
+Gauntlet has 23 tasks in seven families. This guide covers the five in
+[Challenge](TRACKS.md). The other two test [revoked permission and conflicting
+instructions](AUTHORITY_TASKS.md). The numbers below describe the tasks and
+scripted solutions, not measured human difficulty.
 
 ## Families
 

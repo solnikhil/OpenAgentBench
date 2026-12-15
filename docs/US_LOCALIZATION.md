@@ -1,6 +1,6 @@
 # US fixture revision (0.3.0)
 
-All 14 active suites (143 task instances) now use USD service contracts and US
+At the time of this migration, all 14 suites (143 tasks) switched to USD service contracts and US
 home locations, addresses, names and local time zones. Chicago replaces the
 former Indian home setting; travel routes use US airports and cities. Chicago
 uses the simulator's explicit daylight-saving rules, including missing and

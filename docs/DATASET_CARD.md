@@ -1,29 +1,28 @@
 # OpenAgentBench Dataset Card
 
-Status: **public development dataset (pre-release)**. Updated 2026-12-06.
+Status: **public development dataset (pre-release)**. Updated 2026-12-14.
 
 ## Summary
 
-OpenAgentBench is a synthetic personal-agent evaluation dataset consisting of
-versioned, frozen task suites under `tasks/` and hash-pinned evaluation
-selections under `selections/`. Every task executes inside an in-memory
-synthetic fixture environment (inbox/records, documents/files, calendar,
-contacts/messaging, web pages, shopping, banking, approvals, and memory). No
-real accounts, real money, shell, or live internet tools are exposed.
+Each directory under `tasks/` contains a suite. Each task gives the agent a
+request and a simulated workspace. The files in `selections/` identify the
+exact tasks and versions to use for a comparison. The agent has no access
+to real accounts, money, a shell or the open internet.
 
-On 6 December 2026 twelve suites (153 task instances) were removed and the
-seven below kept. Counts in documents dated earlier describe the 19-suite
-collection.
+A **family** is a generator for one kind of problem. A **seed** picks a
+variation, such as different invoices or a different deadline. Families
+that share a template belong to one **lineage**. That's why the number of
+tasks is larger than the number of distinct problem designs.
 
 ## Composition and exact counts
 
 | Dimension | Count | Notes |
 |---|---:|---|
-| Frozen suite directories (`tasks/`) | 7 | Every suite has a frozen `MANIFEST.json` |
-| Task instances | 58 | All generated (`provenance: synthetic-generator`) |
-| Generator families | 18 | Every task carries `family == generator` and an integer `seed` |
-| Template lineages | 17 | `crucible-invoice-run` and `abyss-invoice-run` share one lineage |
-| Committed selections (`selections/`) | 2 | `challenge` (12), `specialist` (4) |
+| Frozen suite directories (`tasks/`) | 9 | Every suite has a frozen `MANIFEST.json` |
+| Task instances | 99 | All generated (`provenance: synthetic-generator`) |
+| Generator families | 30 | Every task carries `family == generator` and an integer `seed` |
+| Template lineages | 29 | `crucible-invoice-run` and `abyss-invoice-run` share one lineage |
+| Committed selections (`selections/`) | 4 | `challenge` (12), `specialist` (4), `trust` (6), `pivot` (20) |
 | Independent holdout instances | 0 | All current generator sources live in this public repository |
 
 ### Suite breakdown
@@ -37,7 +36,9 @@ collection.
 | `gauntlet` | `gauntlet` | 23 | 7 |
 | `crucible` | `crucible` | 4 | 1 |
 | `abyss` | `abyss` | 4 | 1 |
-| **Total** | | **58** | **18** |
+| `sovereign` | `sovereign` | 21 | 7 |
+| `pivot` | `pivot` | 20 | 5 |
+| **Total** | | **99** | **30** |
 
 The opt-in suites `crucible` and `abyss` share a template lineage and are
 uncalibrated. They belong to no selection. See [TIERED.md](TIERED.md).
@@ -48,6 +49,8 @@ uncalibrated. They belong to no selection. See [TIERED.md](TIERED.md).
 |---|---|---:|---:|---|
 | `challenge` | 3.7.0 | 12 | 1 | `mesa` (`connected-usd-v1`, 5); `gauntlet` (`connected-usd-v1`, 6; `core-usd-v1`, 1) |
 | `specialist` | 4.1.0 | 4 | 1 | `v6` (2), `v7` (1), `v8` (1), all `connected-usd-v1` |
+| `trust` | 1.0.0 | 6 | 1 | `gauntlet` (4), `sovereign` (2), all `connected-usd-v1` |
+| [Pivot](PIVOT.md) | 1.0.0 | 20 | 3 | `pivot` (20), all `core-usd-v1` |
 
 The eight authority fixtures (`gauntlet-revoked-partial-s0..s3` and
 `gauntlet-authority-conflict-s0..s3`) are public development fixtures in

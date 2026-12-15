@@ -1,11 +1,11 @@
-# Deploying the runner (Linux VPS, e.g. Oracle Cloud)
+# Running on a Linux server
 
-Status: the procedure and scripts are tested locally (container sandbox) and
-in CI on GitHub's Ubuntu runner. **No Oracle VPS was available to this work;
-the VPS deployment is not verified.** The host checks still to run there are
-listed at the end.
+Use this guide for a dedicated runner. For a local API example, the
+[quickstart](QUICKSTART.md) is enough. The scripts have run in a local
+container and on GitHub's Ubuntu runner. The Oracle VPS steps still need
+testing on that host.
 
-## Requirements (measured, not assumed)
+## Host requirements
 
 | Item | Requirement | Evidence |
 |---|---|---|

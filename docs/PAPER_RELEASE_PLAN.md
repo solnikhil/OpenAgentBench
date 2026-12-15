@@ -1,4 +1,8 @@
-# Paper and release plan
+# Paper and release plan from November 2026
+
+This is a historical proposal. For today's release process use the
+[checklist](RELEASE.md). The [paper draft](../paper/README.md) uses a
+separate snapshot; the task counts below describe that earlier collection.
 
 Retrieved 2026-11-19. Venue rows cite the page that states the date. A date
 from a third-party tracker is not treated as a call. This plan does not run

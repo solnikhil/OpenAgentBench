@@ -141,6 +141,7 @@ def load_published(repo):
     """Public diagnostic instances already in tasks/. Does not read runs/."""
     tasks_root = Path(repo) / "tasks"
     by_family = {}
+    versions = {}
     lineages = {}
     hand_authored = 0
     materialized = 0
@@ -157,10 +158,36 @@ def load_published(repo):
             continue
         materialized += 1
         by_family.setdefault(generator, set()).add(seed)
+        versions.setdefault(generator, set()).add(meta.get("generator_version"))
         lineage = meta.get("lineage") or generator
         lineages.setdefault(lineage, set()).add(generator)
-    return {"by_family": by_family, "lineages": lineages,
+    return {"by_family": by_family, "lineages": lineages, "versions": versions,
             "materialized": materialized, "hand_authored": hand_authored}
+
+
+def check_commitment(repo, document):
+    if not isinstance(document, dict) or document.get("schema_version") != "heldout-public-commitment/2":
+        raise ValueError("expected a version 2 public commitment")
+    committed = document.get("family_versions")
+    if not isinstance(committed, dict) or not committed:
+        raise ValueError("missing family versions")
+    current = load_published(repo)["versions"]
+    body = {k: v for k, v in document.items() if k != "root_sha256"}
+    root_matches = sha256_text(canonical(body)) == document.get("root_sha256")
+    tree_matches = generator_tree_sha256(repo) == document.get("generator_tree_sha256")
+    missing = current.keys() - committed.keys()
+    retired = committed.keys() - current.keys()
+    changed = [key for key in current.keys() & committed.keys()
+               if any(version != committed[key] for version in current[key])]
+    return {
+        "stage": "check",
+        "ok": root_matches and tree_matches and not (missing or retired or changed),
+        "root_matches": root_matches,
+        "generator_tree_matches": tree_matches,
+        "missing_families": sorted(missing),
+        "retired_families": sorted(retired),
+        "changed_versions": sorted(changed),
+    }
 
 
 def documented_probe_seeds():
@@ -771,6 +798,7 @@ def main(argv=None):
     parser.add_argument("--repo", type=Path, default=None)
     sub = parser.add_subparsers(dest="stage", required=True)
     sub.add_parser("inventory")
+    sub.add_parser("check", help="Check public commitment integrity and full frozen catalog coverage.")
     build = sub.add_parser("build")
     build.add_argument("--private-dir", type=Path, default=None)
     build.add_argument("--family", action="append", default=None,
@@ -783,6 +811,9 @@ def main(argv=None):
     try:
         if args.stage == "inventory":
             result = inventory_report(repo)
+        elif args.stage == "check":
+            path = repo / "docs" / "heldout" / "COMMITMENT.json"
+            result = check_commitment(repo, json.loads(path.read_text(encoding="utf-8")))
         elif args.stage == "build":
             result = build_private(repo, args.private_dir or default_private_root(),
                                    families=args.family, today=args.stamp)

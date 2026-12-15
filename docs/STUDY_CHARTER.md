@@ -1,13 +1,9 @@
 # Publication charter
 
-Status: **rules for a future publication.** This file records no new measurements.
-The 19 November 2026 Luna/Terra ledger is a historical diagnostic cohort.
-`gauntlet-revoked-partial` and `gauntlet-authority-conflict` are finalized at
-version **1.1.0** (`tasks/gauntlet/`, seeds `s0`–`s3`; construction 1.0.0) and
-enabled for operator-private novel-seed generation. They remain human-uncalibrated. Held-out access is the completed procedure in
-[HELD_OUT.md](HELD_OUT.md), with the public hash file
-[heldout/COMMITMENT.json](heldout/COMMITMENT.json). That commitment records
-`independent_holdout_instances: 0` for generators that sit in this repository.
+Use this charter to decide what you'll measure before running a study.
+The examples from November describe exploratory runs. The [private task
+commitment](HELD_OUT.md) no longer matches the current collection. Don't
+use it for a new comparison.
 
 Human feasibility still follows [HUMAN_PROTOCOL.md](HUMAN_PROTOCOL.md). Released
 numbers still follow [RESULTS_POLICY.md](RESULTS_POLICY.md). Scores still follow

@@ -1,10 +1,15 @@
-# Supported provider protocol, capabilities and accounting
+# Connecting a model
+
+Check the endpoint before planning a run. Can it return tool calls, identify
+the model that answered and report usage? The harness needs those details
+to replay decisions, keep different models separate and enforce a budget.
+For a first evaluation, follow the [runbook](RUNBOOK.md).
 
 Code: `harness/agent/providers.py`, `harness/agent/provider_contract.py`,
 `harness/budget.py`, `harness/pilot.py`. Tests: `tests/test_e2e_plan.py`,
 `tests/test_budget.py`, `tests/test_robustness.py`.
 
-## The one supported protocol: `openai-chat-completions/1`
+## Chat Completions endpoints: `openai-chat-completions/1`
 
 - `POST {base_url}/chat/completions`, JSON body `{model, messages, tools,
   tool_choice: "auto", temperature: 0, max_tokens}`,

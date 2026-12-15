@@ -1,8 +1,11 @@
 # Human feasibility protocol
 
-Status: **prepared, not run.** No participant has solved any task. No human
-feasibility, difficulty or agreement result exists. Agent runs, reference
-replays and scripted baselines are never substitutes for this evidence.
+Can a person finish the task with only the information and tools the model
+gets? To find out, have people try it independently. We haven't collected
+human solves yet. Scripts and agent runs don't count.
+
+For the current five-task pilot, start with the [operator kit](calibration/operator-kit.md).
+Give participants only their session link and [instructions](calibration/PARTICIPANT_HOWTO.md).
 
 ## What participants see
 
@@ -26,11 +29,11 @@ same tool calls are logged and graded exactly as for a model.
 
 1. Use a machine where the participant cannot browse the checkout (the
    checkout contains the answers). The operator starts the session; the
-   participant only types at the `workspace>` prompt.
+   participant uses only the live page or the `workspace>` prompt.
 2. Assign a pseudonymous ID (`participant-07`). Do not record names, emails or
    other identity data anywhere, including notes.
-3. Use `pilots/human-assignment-template.json` to assign at least two
-   independent participants per v2 family. A family is human-validated only
+3. For a new study, use `pilots/human-assignment-template.json` to assign
+   at least two independent participants per family. A family is human-validated only
    when both have attempted it and every disagreement is adjudicated.
 4. Run one task per session, in the terminal or on the page:
 

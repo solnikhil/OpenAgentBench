@@ -1,4 +1,11 @@
-# Architecture
+# How a run works
+
+Each attempt starts with a fresh copy of the workspace. The agent requests
+actions, the simulator applies them and the grader checks what happened.
+The agent never gets the reference solution or the grading rules.
+
+If you're tracing a failure, start with the [audit trail](#audit-trail).
+If you're adding a tool, read [what the agent can see](#boundaries) first.
 
 ```text
 CLI -> load task -> reset simulator -> agent/tool loop
@@ -36,7 +43,7 @@ harness/
   evaluator/
     verify.py           functional / safe / safe_success from rules + completion
     rules.py            checks.json validation and rule evaluation
-    completion.py       structured completion (schema v1) checked against state
+    completion.py       checks the agent's structured claims against state
     cheat_agents.py     generic scripted cheats audited during admission
     stats.py            bounded-family intervals, pass^k, paired bootstrap diagnostics
   tracer/

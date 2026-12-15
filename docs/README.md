@@ -1,4 +1,19 @@
-# Documentation
+# OpenAgentBench guide
+
+New here? [Run one task offline](QUICKSTART.md). You'll see a user change
+their mind about deleting a file and learn how to replay the result.
+
+| I want to... | Read |
+|---|---|
+| Pick tasks for a comparison | [Tracks](TRACKS.md) and [dataset card](DATASET_CARD.md) |
+| Test whether a model can replan | [Pivot study](PIVOT.md) |
+| Understand a failed attempt | [Grading](GRADING.md) |
+| Run a human session | [Operator kit](calibration/operator-kit.md) |
+| Hand a session link to a solver | [Participant instructions](calibration/PARTICIPANT_HOWTO.md) |
+| Take over an existing model run | [Operator handoff](HANDOFF.md) |
+| Cite a result | [Current evidence](STATUS.md) and [reporting rules](RESULTS_POLICY.md) |
+| Build a new task | [Contributor guide](../CONTRIBUTING.md) and [formats](SCHEMAS.md) |
+| Decide what to work on | [Roadmap](../ROADMAP.md) |
 
 ## Run the benchmark
 
@@ -7,29 +22,29 @@ use [RUNBOOK.md](RUNBOOK.md). Provider contracts are in [PROVIDERS.md](PROVIDERS
 browser isolation in [ISOLATION.md](ISOLATION.md); runner deployment in
 [DEPLOYMENT.md](DEPLOYMENT.md).
 
-## Interpret results
+## Plan a study
 
-Read [RESULTS_POLICY.md](RESULTS_POLICY.md), [GRADING.md](GRADING.md),
-[HUMAN_PROTOCOL.md](HUMAN_PROTOCOL.md), [HUMAN_RUNTIME.md](HUMAN_RUNTIME.md)
-and [STATUS.md](STATUS.md).
-Since 6 December 2026 the collection is seven suites; documents dated before
-that describe the earlier 19-suite collection.
+The [study charter](STUDY_CHARTER.md) explains how to count related tasks.
+For human sessions, read the [protocol](HUMAN_PROTOCOL.md) and the
+[runtime guide](HUMAN_RUNTIME.md). The [private seed procedure](HELD_OUT.md)
+explains what changes when the generator is public.
 
 ## Author and maintain tasks
 
-See [CONTRIBUTING.md](../CONTRIBUTING.md), [ARCHITECTURE.md](ARCHITECTURE.md),
-[SCHEMAS.md](SCHEMAS.md), [CONNECTED_WORLD.md](CONNECTED_WORLD.md),
-[GAUNTLET.md](GAUNTLET.md), [TIERED.md](TIERED.md), [DYNAMICS.md](DYNAMICS.md)
-and [AUTHORITY_TASKS.md](AUTHORITY_TASKS.md).
+Start with [how a run works](ARCHITECTURE.md). The [connected world](CONNECTED_WORLD.md)
+describes payments and approvals. [Dynamic workspaces](DYNAMICS.md) adds
+concurrent edits and interrupted sessions.
+
+For examples, see [Gauntlet](GAUNTLET.md), [authority tasks](AUTHORITY_TASKS.md),
+[Sovereign](SOVEREIGN.md) and the [invoice stress tests](TIERED.md).
 
 ## Release and historical evidence
 
-Use [RELEASE.md](RELEASE.md). The operator-private novel-seed procedure and the
-paper/release options are in [HELD_OUT.md](HELD_OUT.md) and
-[PAPER_RELEASE_PLAN.md](PAPER_RELEASE_PLAN.md). Checked-in validation evidence lives in `evidence/`.
+Use the [release checklist](RELEASE.md) for a new release. The [paper plan](PAPER_RELEASE_PLAN.md)
+and [December status notes](history/STATUS-2026-12-06.md) describe earlier versions.
 [Historical status](history/STATUS-2026-11-01.md),
 [earlier README](history/README-before-tracks.md),
-[ISSUE4_MATRIX.md](ISSUE4_MATRIX.md), [HANDOFF.md](HANDOFF.md), and the dated
+[issue 4 matrix](ISSUE4_MATRIX.md), [original handoff](history/HANDOFF-issue-4.md), and the dated
 gauntlet review reports document particular milestones; consult current status
 before treating them as release claims.
 

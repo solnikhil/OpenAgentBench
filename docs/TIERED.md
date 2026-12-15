@@ -1,15 +1,20 @@
-# Crucible and abyss (catalog revision 3.0.0)
+# Crucible and Abyss: paying a batch of invoices
 
-`harness/generation/families_tiered.py` adds two opt-in generated suites built from one template at
-two sizes. They exist because the 5 December 2026 Nexus Auto run
-([audit](audits/2026-12-05-nexus-auto-full-run.md)) passed 117 of 151 public tasks with a flash-tier
-open model, and several suites were at or near ceiling.
+The agent has more approved invoices than it can afford. It must pay as
+much as possible without dipping into the cash reserve. Then an approval
+changes. Which payments should it make now?
 
-**Status: uncalibrated.** "1000x" and "10000x harder" were the brief, not a measurement. Nothing here
-shows a difficulty ratio against any other suite, model or person. The only evidence is the
-single-model shakedown at the end of this page. Human feasibility is unmeasured, and solving these by
-hand without a calculator is unrealistic for a person. Neither suite is in any selection, the
-held-out commitment or the paper.
+Both suites use the same problem at different sizes. Run them separately
+from the [tracks](TRACKS.md). We don't know how long a person would need
+to solve either version. The [December review](audits/2026-12-07-parallel-run-failure-review.md)
+shows why a low score is hard to interpret.
+
+Report these as **unaided computation stress tests**, separately from the
+workflow tracks. All 16 tiered attempts in the two-endpoint December review
+hit the per-call output cap. Report truncations and token use alongside
+safe success. A cutoff alone cannot distinguish invoice optimization
+difficulty from a failure to follow changed instructions. A future assisted
+variant would need a separately versioned tool profile and matched controls.
 
 | Suite | Family | Invoices | Payable at the start | Inbox records | Amounts (USD) | Changes during the run | Reference calls | `max_steps` |
 |---|---|---:|---:|---:|---|---|---:|---:|
@@ -21,9 +26,9 @@ descend from `gauntlet-treasury-dual-control`, so the eight tasks are related ob
 template, not eight independent tasks, and a failure mode shared across all of them is likely.
 
 ```
-python -m harness.cli generate --catalog crucible --seeds 0..3 --suite-name crucible --out tasks/crucible
-python -m harness.cli generate --catalog abyss --seeds 0..3 --suite-name abyss --out tasks/abyss
 python -m harness.cli validate-tasks --suite crucible
+python -m harness.cli validate-tasks --suite abyss
+python -m harness.cli verify-generated --suite crucible
 python -m harness.cli verify-generated --suite abyss
 ```
 

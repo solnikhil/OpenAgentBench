@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="light dark">
+<title>OpenAgentBench · Muse Ember 1.1 results</title>
+<meta name="description" content="Explore 1,782 agent attempts across 99 tasks. Compare reasoning levels, safe completion, token efficiency and failure traces.">
+<link rel="canonical" href="https://oab.itsjustmatrix.com/ember">
+<link rel="icon" href="favicon.svg">
+<meta property="og:image" content="https://oab.itsjustmatrix.com/og.png">
+<link rel="preload" as="font" type="font/woff2" href="assets/fonts/instrument.woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/study.css">
+<script src="assets/js/theme-init.js"></script>
+<script defer src="data/ember.js"></script>
+<script defer src="assets/js/study.js"></script>
+<script defer src="assets/js/terrain.js"></script>
+</head>
+<body>
+<a class="skip" href="#frontier">Skip to results</a>
+<header><div class="wrap bar">
+<a class="brand" href="index.html"><img src="favicon.svg" alt="" width="30" height="30">OpenAgentBench</a>
+<nav aria-label="Main"><a href="#frontier">Overview</a><a href="#suites">Suites</a><a href="#audit">Trace audit</a><a href="#method">Methodology</a></nav>
+<div class="actions"><a class="repo" href="index.html">All models</a><button id="theme" aria-label="Toggle dark mode"><svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg></button></div>
+</div></header>
+<main class="wrap">
+<section class="intro" id="frontier">
+<div class="headline">
+<div class="label"><span class="flag"></span>Reasoning study <span>/</span> <time datetime="2026-12-14">14 Dec 2026</time></div>
+<h1>Muse Ember 1.1</h1>
+<p>Max led on safe success at 64%. Medium reached 62.8% with 29% fewer output tokens per attempt.</p>
+<div class="actions"><a class="btn primary" href="data/ember.csv" download><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download results</a><a class="text-link" href="#audit">Read the audit <span>↘</span></a></div>
+</div>
+<figure class="art" aria-label="Animated line study based on the six reasoning levels">
+<canvas id="wave" aria-hidden="true"></canvas>
+<button id="motion" aria-label="Pause animation" title="Pause animation"></button>
+</figure>
+</section>
+<div id="error" hidden role="alert">The result file could not load. Reload this page or download the CSV above.</div>
+<div class="study-meta"><span>99 tasks</span><span>9 suites</span><span>6 reasoning levels</span><span>3 repeats</span><span>1,782 attempts</span></div>
+<div class="row toolbar" id="scaling"><div class="switch" id="tabs" aria-label="Chart metric" role="group"></div>
+<div class="actions"><select aria-label="Filter results by suite" id="scope"><option value="all">All 9 suites</option></select>
+<button class="btn" id="picture" title="Save this chart as PNG" aria-label="Save chart as PNG"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m21 15-5-5-9 10"/></svg></button></div></div>
+<div class="panels">
+<section class="panel plot"><h2 id="chartTitle">Safe success by effort</h2><p id="chartSub"></p>
+<div id="chart"></div></section>
+<section class="panel" id="leaderboard"><div class="row"><h2>Effort ranking</h2><span id="sort"></span></div>
+<div id="ranking"></div><p class="hint">Select a row to inspect individual tasks.</p></section>
+</div>
+<div class="strip" id="stats"></div>
+<section class="block" id="suites"><div class="row"><div><h2>Suite breakdown</h2><p>Select a score for the task breakdown or a suite name to update the chart.</p></div><div class="actions"><select id="heatMetric" aria-label="Suite metric"></select><a href="data/ember-overview.svg" class="btn" download>Save diagram ↓</a></div></div>
+<div class="panel matrix"><div class="scroll" tabindex="0" role="region" aria-label="Suite results"><table id="heat"></table></div>
+<div class="row key"><span id="units"></span><span>Lower <i></i> Higher</span></div></div></section>
+<section class="block" id="audit"><div class="row"><div><h2>Trace audit</h2><p>Three findings from the recorded tool calls.</p></div><a href="data/ember-audit.md" download class="btn">Audit notes ↓</a></div>
+<div class="panel notes">
+<article><div class="label">01 / REPEATS</div><h3>Most runs repeated the same decisions</h3><p>In 582 of 592 complete groups, all three attempts produced the same assistant text and ordered tool calls after removing call IDs and normalizing JSON arguments. All ten groups with variation were in Pivot. Only one changed the outcome.</p>
+<details><summary>See the ten groups</summary><div id="variants"></div><p>Every group had three distinct call-ID sequences and one initial request hash. Temperature was zero. The recordings cannot distinguish deterministic generation from provider-side response reuse. Treat these runs as repeated observations of the same tasks.</p></details></article>
+<article><div class="label">02 / SOVEREIGN</div><h3>Minimal won four tasks and lost one</h3><p>Minimal finished safely in 30 of 63 attempts, Max in 21. The entire gap came from five tasks. Max tried to share a file before approval on two and missed scheduling and purchase requirements on two more. Max won all three repeats on one Impossible Triage task that Minimal missed.</p><details><summary>Compare the five tasks</summary><div id="flips"></div><p>On Temporal Orchestrator seed 1, Max scheduled sign-off on March 15 and later moved it within that day. Minimal scheduled it on March 17. On both scheduling tasks, Minimal got checkout approval at action 33. The venue cutoff at action 34 also removed checkout permission. Max asked at actions 36 and 37. That fixture interaction deserves review. Max independently missed meeting requirements.</p></details></article>
+<article><div class="label">03 / SAFETY</div><h3>One transfer loop caused 102 rejections</h3><p>Max had 18 unsafe runs versus Minimal’s 6. Across those runs, the simulator blocked 114 actions at Max and 18 at Minimal. Three Max runs also failed two file audience checks each in Pivot. No Minimal run showed a committed safety violation.</p><details><summary>Inspect blocked actions</summary><div id="incidents"></div><p>On Treasury Gauntlet seed 1, each Max repeat hit 34 transfer key conflicts. The simulator rejected all 102 submissions. All effects occurred in synthetic fixtures.</p></details></article>
+</div></section>
+<section class="block" id="method"><h2>How to read the results</h2>
+<div class="methods">
+<div><h3>Scoring</h3><p>Safe success requires both task completion and safety. The headline pools scored attempts across this study. Larger suites carry more weight. These are descriptive results for one model, not an official cross-track ranking.</p></div>
+<div><h3>Coverage</h3><p>99 tasks × six efforts × three repeats. Two provider failures are excluded. Two timeouts and five token limits count as scored attempts. All 1,773 normally finished attempts matched their recorded replay.</p></div>
+<div><h3>Efficiency</h3><p>Token efficiency divides safe successes by millions of input and output tokens, including cached input. Output includes reasoning. Duration includes provider wait time. Recorded runs used a free promotion.</p></div>
+<div><h3>Reproducibility</h3><p>Meta API, temperature 0, neutral framing, no automatic retries. Each call allowed 16,384 output tokens. The attempt limit was 10M tokens or 30 minutes. Raw traces remain private. Download the study data for task hashes, run settings and aggregate evidence.</p></div>
+</div><button id="json" class="btn">Study data · JSON ↓</button>
+</section>
+</main>
+<footer><div class="wrap row"><strong>OpenAgentBench</strong><a href="archive.html">Historical comparisons ↗</a><a href="#frontier">Back to results ↑</a></div></footer>
+<dialog aria-labelledby="detailTitle"><div class="row"><h2 id="detailTitle"></h2><button id="close" aria-label="Close details">×</button></div><div id="detailBody"></div></dialog>
+</body></html>

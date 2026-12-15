@@ -113,7 +113,7 @@ is the other one, switch it before you type.
    something is unclear. The coordinator reads that script back if you ask
    how the page works. They will not explain the request, suggest a move,
    or comment on a result.
-2. Work the tasks in order, Task 1 through Task 6. Stay on the task that
+2. Work through the assigned tasks in order. Stay on the task that
    is open. Use the tabs on that task for the request, the tools, and the
    results. Stay out of the rest of the project. Do not look these tasks
    up anywhere else.
@@ -130,7 +130,7 @@ is the other one, switch it before you type.
      the `Run id` box; otherwise keep the default
 4. A note is a remark, then you continue. Do not wait for a reply during
    the task.
-5. The page writes the draft as you go. When Task 6 is filled in, choose
+5. The page saves your draft as you go. After the last task, choose
    **Export Solver JSON**. You get one JSON file. Send that one file to the
    coordinator, then stop. Send another copy only if they ask.
 6. Keep your notes, answers, and export to yourself. The other solver

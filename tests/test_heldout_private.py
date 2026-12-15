@@ -183,6 +183,23 @@ class SecretSeedTests(unittest.TestCase):
 
 
 class BuildTests(unittest.TestCase):
+    def test_public_check_distinguishes_tampering_from_catalog_drift(self):
+        document = heldout.commitment_body(_index([_row()]), ROOT)
+        versions = document["family_versions"]
+        published = {"versions": {k: {v} for k, v in versions.items()}}
+        with patch.object(heldout, "load_published", return_value=published):
+            self.assertTrue(heldout.check_commitment(ROOT, document)["ok"])
+            published["versions"]["new-family"] = {"1.0.0"}
+            report = heldout.check_commitment(ROOT, document)
+            self.assertFalse(report["ok"])
+            self.assertTrue(report["root_matches"])
+            self.assertEqual(report["missing_families"], ["new-family"])
+            published["versions"].pop("new-family")
+            document["stamp"] = "altered"
+            report = heldout.check_commitment(ROOT, document)
+            self.assertFalse(report["ok"])
+            self.assertFalse(report["root_matches"])
+
     def test_inventory_and_one_family_do_not_touch_frozen_tasks(self):
         manifest = ROOT / "tasks" / "mesa" / "MANIFEST.json"
         before = hashlib.sha256(manifest.read_bytes()).hexdigest()

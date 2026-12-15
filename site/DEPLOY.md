@@ -1,9 +1,20 @@
 # Deploying oab.itsjustmatrix.com
 
-`site/` is a static site: HTML, CSS, ES-module JS and `data/results.json`.
-There is no build step and no server code.
+The homepage compares models on the shared eight-suite snapshot. Run `python site/scripts/export_home.py` after refreshing `data/results.json` to rebuild the offline comparison. Only complete, pinned results at shared explicit effort settings qualify. The separate nine-suite reasoning study lives at `ember.html`. Both pages work from disk. The detailed archive uses ES modules and requires HTTP hosting.
 
-## 1. Refresh the data
+## 1. Refresh the Ember study
+
+With the complete private runs/ember99 directory present, run these commands from the repository root.
+
+```sh
+python site/scripts/export_ember.py
+python site/scripts/ember_diagram.py
+python -m unittest tests.test_ember_site -v
+```
+
+The first script verifies the planned attempt inventory and reads the matching recordings, safety traces and replay reports. It writes site/data/ember.js and site/data/ember.csv. The second writes site/data/ember-overview.svg from that public snapshot. The trace notes in site/data/ember-audit.md and the narrative in ember.html describe this frozen experiment. Review them before changing any input. Keep private recordings outside the deployment.
+
+### Historical comparison
 
 ```sh
 python site/scripts/export_data.py
@@ -64,8 +75,4 @@ CLI alternative: `cd site && vercel --prod`.
 
 ## Social card
 
-`og.png` is a 2× (2400×1350) export of the default chart view (All 8 Suites,
-cost per task, Pareto frontier on, light theme), made with the page's own
-**Export PNG** button. After a data refresh, re-export that view and save it over
-`site/og.png`. The export honours the active spotlight, so clear it first.
-`apple-touch-icon.png` (180×180) is rendered from `favicon.svg`.
+The social card depicts the current reasoning study. Update it and the touch icon when changing the study or brand. The legacy results export does not update these assets.

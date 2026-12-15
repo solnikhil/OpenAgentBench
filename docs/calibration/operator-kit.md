@@ -19,14 +19,21 @@ or this directory.
 The solvers work independently. They do not watch each other, share notes, or
 see scores. The adjudicator does not run a session.
 
-## Live session in two minutes
+## Start a live session
 
 The interactive runtime is the recommended way to run a seat. The solver
 acts in the live world through a page, and the session goes through the same
 loop, world and grader as a model attempt. Design, guarantees and limits:
 [../HUMAN_RUNTIME.md](../HUMAN_RUNTIME.md).
 
-1. Preflight (step 1 of the turnkey workflow below). Stop on a non-zero exit.
+1. Run the check below. Stop if it reports an error. It checks five assignments
+   for each of two solvers and the reviewer. That's 15 assignments, not 15 solves.
+
+```bash
+python scripts/score_human_calibration.py --preflight --pilot pilots/human-calibration-20261119.json
+```
+
+   Prepare the log and check the [session checklist](#checklist-before-any-session).
 2. Start the seat. The command re-checks each slot's hash and version against
    the seat file and refuses a mismatch.
 
@@ -36,7 +43,7 @@ python -m harness.human_runtime --seat participant-19a
 
 3. Give the solver the printed link and
    [PARTICIPANT_HOWTO.md](PARTICIPANT_HOWTO.md). Nothing else. The page
-   names the tasks `Task 1` through `Task 6`; it carries no task id, run id
+   names the tasks `Task 1` through `Task 5`; it carries no task id, run id
    or score.
 4. The terminal prints one JSON line when a task is recorded. Copy
    `run_id`, `status` and `abandoned` from it into
@@ -48,7 +55,7 @@ python -m harness.human_runtime --seat participant-19a
 Sessions, ratings and session files land in `runs/humans`. Optional ratings
 the solver saves go straight into `runs/humans/solver-feedback.json`, so
 copy that template before the first session or let the runtime create the
-file. Steps 3 onward of the turnkey workflow (pass sample, adjudication,
+file. The remaining steps in the [collection workflow](#collection-workflow) (pass sample, adjudication,
 scoring) are unchanged.
 
 Rules that differ from the terminal path:
@@ -106,7 +113,7 @@ Solvers export one JSON file. The reviewer exports `manual-labels.json`,
 `pass-sample-review.json`, and a merged `solver-feedback.json`. Those files
 follow [COLLECTION_FORMAT.md](COLLECTION_FORMAT.md). The page names tasks
 `seat-01` through `seat-05`. Map those ids back to pilot `task_id`s on the
-operator machine, then score with the command in the turnkey workflow:
+operator machine, then score with the command in the collection workflow:
 
 ```bash
 python scripts/build_calibration_app.py --resolve-export path/to/export.json --pilot pilots/human-calibration-20261119.json --out path/to/resolved.json
@@ -116,7 +123,7 @@ Pass the resolved labels, pass reviews, and feedback with `--labels`,
 `--pass-reviews`, and `--feedback`. Keep the resolved file off any machine
 a solver can read.
 
-## Turnkey workflow
+## Collection workflow
 
 Run these steps in order. Do not skip the preflight. A non-zero preflight
 means the seat file and the tree disagree, or a packet leaked a task id or a
@@ -340,7 +347,7 @@ task for that solver.
    `trace.jsonl`.
 3. Adjudicate every fail, every disagreement, and that pass sample, using
    [adjudication.md](adjudication.md).
-4. Run the scoring command in the turnkey workflow above.
+4. Run the scoring command in the [collection workflow](#collection-workflow).
 5. Human artifacts are stored with `human_calibration: true` and
    `validation_only: true`. Leave them that way so `report` keeps them out
    of model cohorts.

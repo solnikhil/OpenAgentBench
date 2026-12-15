@@ -266,14 +266,12 @@ predicates re-execute the attempt's audit log on a fresh simulator
 (`replay_observations`) to recover what each call returned; if that replay
 diverges from the log, no evidence is claimed.
 
-## No shipped dynamic suite
+## Where to try it
 
-The 15-task `dynamic` demonstration suite and its generator were removed on
-6 December 2026 when the collection was cut down to its medium and hard
-suites: the recorded cohorts scored 45/45, 40/45 and 15/15 on it. The profile, the services and the
-grading described above remain in the harness and are covered by
-`tests/test_dynamics.py`, which builds small synthetic worlds. No committed
-suite uses the profile.
+Look at `sovereign-dynamic-ops` in [Sovereign](SOVEREIGN.md) for a task
+that uses this profile. `tests/test_dynamics.py` isolates individual
+behaviors in smaller examples. The standalone `dynamic` suite was removed
+on 6 December 2026.
 
 ## Compatibility and migration
 
