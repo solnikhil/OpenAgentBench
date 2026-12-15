@@ -123,10 +123,19 @@ def plan(tasks, repeats):
             for t in tasks for i in range(repeats)]
 
 
+MAX_WORKERS = 64
+
+
 def run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run_kwargs=None,
-              batch_id=None, on_result=None, manifest_root=ROOT, resume=None, extra=None):
-    """Run a batch while holding an exclusive lock on its directory (see harness/locking.py)."""
+              batch_id=None, on_result=None, manifest_root=ROOT, resume=None, extra=None, workers=1):
+    """Run a batch while holding an exclusive lock on its directory (see harness/locking.py).
+
+    ``workers`` > 1 runs up to that many planned attempts at once (see
+    ``_run_parallel``); the default 1 is the sequential path, unchanged.
+    """
     from harness.locking import exclusive_lock
+    if isinstance(workers, bool) or not isinstance(workers, int) or not 1 <= workers <= MAX_WORKERS:
+        raise ValueError(f"workers must be an integer from 1 to {MAX_WORKERS}")
     if resume is not None:
         directory = Path(resume).parent
     else:
@@ -134,7 +143,7 @@ def run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run
         directory = Path(output_dir) / batch_id
     with exclusive_lock(directory):
         return _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args, run_kwargs, batch_id,
-                          on_result, manifest_root, resume, extra)
+                          on_result, manifest_root, resume, extra, workers)
 
 
 def retry_policy_text(provider_retries=0):
@@ -170,8 +179,113 @@ def _recover_orphaned_summaries(batch_dir, batch):
     return recovered
 
 
+def _attempt_once(entry, task, model, batch_dir, run_fn, run_args, extra_kwargs, batch_id, repeats,
+                  suite_manifest):
+    """One planned attempt: (result, record). An exception from run_fn is recorded, never scored."""
+    kwargs = dict(extra_kwargs)
+    kwargs.update(supported_kwargs(run_fn, {
+        "batch_id": batch_id, "repeat_index": entry["repeat_index"],
+        "planned_repeats": repeats, "suite_manifest_sha256": suite_manifest}))
+    record = {"task_id": entry["task_id"], "repeat_index": entry["repeat_index"]}
+    try:
+        result = run_fn(task, model, batch_dir, *run_args, **kwargs)
+    except Exception as error:  # recorded, never scored
+        record.update(run_id=None, status="crashed", error=f"{type(error).__name__}: {error}")
+        return None, record
+    record.update(run_id=result.get("run_id"), status=result.get("status"))
+    return result, record
+
+
+def _stop_reason(result, record):
+    if record["status"] in BATCH_STOP_STATUSES:
+        return record["status"]
+    if record["status"] == "provider_error" and "quota resets in" in (
+            ((result or {}).get("error") or {}).get("detail") or ""):
+        return "provider_quota"
+    return None
+
+
+def _run_parallel(planned, done, batch, path, batch_dir, by_id, model, run_fn, run_args, extra_kwargs,
+                  batch_id, repeats, on_result, workers):
+    """Run the unrecorded planned attempts on up to ``workers`` threads; returns the stop reason.
+
+    Only attempts run on worker threads. batch.json, ``on_result`` and every
+    stop decision stay on the calling thread, so the record is never written
+    concurrently and ``on_result`` never runs in parallel with itself.
+
+    Same accounting as the sequential path, with one unavoidable difference:
+    attempts already running when a stop is seen (budget or provider quota
+    stop, disk pressure, an exception from ``on_result``) run to their own end
+    and are recorded with their own status. Only attempts not yet started
+    become not_run (or, after an ``on_result`` exception, stay unrecorded so
+    --resume runs them, exactly as in the sequential path). On
+    KeyboardInterrupt every running attempt is recorded ``interrupted``.
+
+    ``run_fn`` must be safe to call from several threads at once: in
+    particular a BudgetLedger (one pending request at a time) must not be
+    shared between concurrent attempts.
+    """
+    from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+    from harness.artifacts import free_bytes, min_free_bytes
+    queue = [e for e in planned if (e["task_id"], e["repeat_index"]) not in done]
+    order = {(e["task_id"], e["repeat_index"]): i for i, e in enumerate(queue)}
+    position = 0
+    running = {}
+    stopped = None
+    failure = None
+    pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="oab-attempt")
+    try:
+        while True:
+            while stopped is None and failure is None and len(running) < workers and position < len(queue):
+                if free_bytes(batch_dir) < min_free_bytes():
+                    # Disk pressure: start nothing that might not be able to write its evidence.
+                    stopped = "disk_pressure"
+                    break
+                entry = queue[position]
+                position += 1
+                future = pool.submit(_attempt_once, entry, by_id[entry["task_id"]], model, batch_dir, run_fn,
+                                     run_args, extra_kwargs, batch_id, repeats, batch["suite_manifest_sha256"])
+                running[future] = entry
+            if not running:
+                break
+            # A bounded wait keeps the calling thread responsive to KeyboardInterrupt.
+            finished, _ = wait(list(running), timeout=0.5, return_when=FIRST_COMPLETED)
+            for future in sorted(finished, key=lambda f: order[(running[f]["task_id"], running[f]["repeat_index"])]):
+                running.pop(future)
+                result, record = future.result()
+                batch["attempts"].append(record)
+                reason = _stop_reason(result, record)
+                if reason is not None and stopped is None:
+                    stopped = reason
+                write_json_atomic(path, batch)
+                if on_result is not None and failure is None:
+                    try:
+                        on_result(result, record)
+                    except Exception as exc:  # re-raised once the running attempts are recorded
+                        failure = exc
+    except KeyboardInterrupt:
+        for entry in sorted(running.values(), key=lambda e: order[(e["task_id"], e["repeat_index"])]):
+            batch["attempts"].append({"task_id": entry["task_id"], "repeat_index": entry["repeat_index"],
+                                      "run_id": None, "status": "interrupted"})
+        running.clear()
+        pool.shutdown(wait=False, cancel_futures=True)
+        raise
+    except BaseException:
+        # A harness failure on this thread (e.g. batch.json unwritable): start nothing more.
+        pool.shutdown(wait=False, cancel_futures=True)
+        raise
+    pool.shutdown(wait=True)
+    if failure is not None:
+        raise failure
+    if stopped is not None:
+        for entry in queue[position:]:
+            batch["attempts"].append({"task_id": entry["task_id"], "repeat_index": entry["repeat_index"],
+                                      "run_id": None, "status": "not_run", "reason": stopped})
+    return stopped
+
+
 def _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), run_kwargs=None,
-               batch_id=None, on_result=None, manifest_root=ROOT, resume=None, extra=None):
+               batch_id=None, on_result=None, manifest_root=ROOT, resume=None, extra=None, workers=1):
     """Run every planned attempt into ``output_dir/<batch_id>/``.
 
     ``run_fn(task, model, batch_dir, *run_args, **run_kwargs, [batch kwargs])``
@@ -216,6 +330,10 @@ def _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), ru
                  "provider_retries": retries_cap,
                  "retry_policy": retry_policy_text(retries_cap)}
         batch.update(extra_meta)
+        if workers > 1:
+            batch["workers"] = workers
+    if resume is not None and workers > 1:
+        batch.setdefault("resumed_with_workers", []).append(workers)
     write_json_atomic(path, batch)
     by_id = {t.metadata["id"]: t for t in tasks}
     done = {(a["task_id"], a["repeat_index"]) for a in batch["attempts"]}
@@ -223,7 +341,10 @@ def _run_batch(tasks, model, output_dir, suite, repeats, run_fn, run_args=(), ru
     stopped = None
     current = None
     try:
-        for entry in planned:
+        if workers > 1:
+            stopped = _run_parallel(planned, done, batch, path, batch_dir, by_id, model, run_fn, run_args,
+                                    extra_kwargs, batch_id, repeats, on_result, workers)
+        for entry in (planned if workers == 1 else ()):
             if (entry["task_id"], entry["repeat_index"]) in done:
                 continue
             if stopped is not None:

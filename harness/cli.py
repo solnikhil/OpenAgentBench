@@ -136,6 +136,13 @@ def main(argv=None):
             p.add_argument("--provider-retries", type=int, default=0, metavar="N",
                            help="Re-send a request that failed transiently (HTTP 429/5xx, dropped connection) "
                                 "up to N times with backoff; each failure is charged to the budget.")
+            p.add_argument("--workers", type=int, default=1, metavar="N",
+                           help="Run up to N planned attempts at once (default 1: sequential). "
+                                "Not combinable with --budget, --show, chatgpt: models or the browser surface.")
+            p.add_argument("--adaptive-concurrency", action="store_true",
+                           help="local: models only. Gate every request through one shared adaptive limiter "
+                                "(x-ratelimit-* headers, Retry-After, at most --workers in flight); "
+                                "see docs/CONCURRENCY.md. Never retries on its own.")
             p.add_argument("--reasoning-effort", choices=["low", "medium", "high"],
                            help="Ask the endpoint for model reasoning (OpenRouter 'reasoning' field; "
                                 "Responses reasoning.effort for chatgpt: models); recorded in the run config.")
@@ -466,6 +473,18 @@ def main(argv=None):
             parser.error("provider-retries must be between 0 and 10")
         if args.repeat < 1 or args.timeout <= 0 or (args.max_steps is not None and args.max_steps < 1):
             parser.error("repeat, timeout and max-steps must be positive")
+        if not 1 <= args.workers <= batches.MAX_WORKERS:
+            parser.error(f"workers must be between 1 and {batches.MAX_WORKERS}")
+        if args.workers > 1:
+            # A BudgetLedger accounts one request at a time and the live view
+            # and the ChatGPT session are single-stream: refuse rather than corrupt them.
+            for flag, used in (("--budget", args.budget is not None), ("--show", args.show),
+                               ("chatgpt: models", args.model.startswith("chatgpt:")),
+                               ("--surface browser", args.surface == "browser")):
+                if used:
+                    parser.error(f"--workers > 1 cannot be combined with {flag}")
+        if args.adaptive_concurrency and not args.model.startswith("local:"):
+            parser.error("--adaptive-concurrency applies only to local: OpenAI-compatible endpoints")
         chatgpt = args.model.startswith("chatgpt:")
         if not (args.model == "mock:reference" or args.model.startswith("local:") or chatgpt):
             parser.error("model must be mock:reference, local:<model-name> or chatgpt:<model-slug>")
@@ -512,18 +531,27 @@ def main(argv=None):
             parser.error("--seed applies only to local: OpenAI-compatible endpoints")
 
         chatgpt_session = None
+        limiter = None
+        if args.adaptive_concurrency:
+            from harness.agent.ratelimit import AdaptiveLimiter
+            # One limiter for the whole batch: every worker shares the model's limits.
+            limiter = AdaptiveLimiter(max_concurrency=args.workers)
 
         def provider_for():
             if chatgpt:
                 from harness.agent.chatgpt import ChatGPTProvider
                 return ChatGPTProvider(args.model.removeprefix("chatgpt:"), chatgpt_session,
                                        reasoning_effort=args.reasoning_effort)
-            if ledger is None and args.reasoning_effort is None and args.seed is None:
+            if ledger is None and args.reasoning_effort is None and args.seed is None and limiter is None:
                 return None
             from harness.agent.providers import MAX_TOKENS, LocalProvider
-            return LocalProvider(args.model.removeprefix("local:"), args.base_url,
-                                 max_tokens=ledger.max_output_tokens if ledger else MAX_TOKENS,
-                                 reasoning_effort=args.reasoning_effort, seed=args.seed)
+            provider = LocalProvider(args.model.removeprefix("local:"), args.base_url,
+                                     max_tokens=ledger.max_output_tokens if ledger else MAX_TOKENS,
+                                     reasoning_effort=args.reasoning_effort, seed=args.seed)
+            if limiter is not None:
+                from harness.agent.ratelimit import LimitedProvider
+                return LimitedProvider(provider, limiter)
+            return provider
 
         observer = None
         if args.show:
@@ -568,16 +596,21 @@ def main(argv=None):
         try:
             batch = batches.run_batch(tasks, args.model, args.output_dir, args.suite, args.repeat,
                                       attempt, on_result=on_result, batch_id=batch_id,
-                                      resume=args.resume,
+                                      resume=args.resume, workers=args.workers,
                                       extra={"budgeted": ledger is not None,
                                              "pricing_version": ledger.pricing_version if ledger else None,
                                              "provider_retries": args.provider_retries,
                                              "call_timeout_s": args.call_timeout,
                                              "reasoning_effort": args.reasoning_effort,
-                                             "seed": args.seed})
+                                             "seed": args.seed,
+                                             # Present only when opted in, so default batch.json is unchanged.
+                                             **({"adaptive_concurrency": limiter.settings()}
+                                                if limiter is not None else {})})
         except (ValueError, LockHeld) as exc:
             parser.error(str(exc))
         except KeyboardInterrupt:
+            if limiter is not None:
+                limiter.close()  # attempts still queued for admission end now, unsent
             print(json.dumps({"batch": "interrupted"}), flush=True)
             return 130
         finally:
@@ -587,7 +620,8 @@ def main(argv=None):
         batch_file = args.resume or args.output_dir / batch["batch_id"] / "batch.json"
         print(json.dumps({"batch_id": batch["batch_id"], "status": batch["status"],
                           "batch_file": str(batch_file),
-                          "budget": ledger.snapshot() if ledger else None}), flush=True)
+                          "budget": ledger.snapshot() if ledger else None,
+                          **({"concurrency": limiter.stats()} if limiter is not None else {})}), flush=True)
         return 2 if any(failed) or batch["status"] != "completed" else 0
     if args.command == "rerun":
         code, outcome = recording.rerun(args.recording, args.suite, args.output_dir,
