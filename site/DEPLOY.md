@@ -76,3 +76,19 @@ CLI alternative: `cd site && vercel --prod`.
 ## Social card
 
 The social card depicts the current reasoning study. Update it and the touch icon when changing the study or brand. The legacy results export does not update these assets.
+
+## Refresh the nine-suite comparison
+
+Run these commands from the repository root with the private Ember, DeepSeek,
+supplementary and Vibe run directories available.
+
+```sh
+python site/scripts/compare_models.py
+python site/scripts/export_sweep.py
+python -m unittest tests.test_sweep_site tests.test_ember_site
+```
+
+Only the aggregate snapshot in `site/data/sweep.js` belongs in the site. The
+Mistral selector defaults to High. Each level uses its own scored attempts.
+The matched comparison uses the same suite, task and repeat at all three
+levels. Token averages exclude attempts with missing CLI usage records.

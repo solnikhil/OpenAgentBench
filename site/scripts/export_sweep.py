@@ -9,10 +9,11 @@ OUT = ROOT / "site" / "data" / "sweep.js"
 PICK = [
     ("Muse Ember 1.1 (max)", "Muse Ember 1.1", "Meta", "Max", "rust"),
     ("DeepSeek V4.1 Flash 1214 (max, Relace)", "DeepSeek V4.1 Flash", "DeepSeek via Relace", "Max", "ocean"),
-    ("Mistral Large 4 via Vibe Code (high) [provisional]", "Mistral Large 4", "Mistral via Vibe", "High", "pine"),
+    *((f"Mistral Large 4 via Vibe Code ({effort})", "Mistral Large 4", "Mistral via Vibe",
+       effort.title(), "pine") for effort in ("high", "medium", "low")),
 ]
 SUITES = ["v6", "v7", "v8", "mesa", "gauntlet", "pivot", "sovereign", "crucible", "abyss"]
-FIELDS = ("attempts", "scored", "safe_success", "core", "stress", "suites", "unsafe_runs",
+FIELDS = ("attempts", "token_samples", "scored", "safe_success", "core", "stress", "suites", "unsafe_runs",
           "committed", "output_tokens_per_attempt", "wins_per_million_tokens", "seconds_per_attempt")
 
 data = json.loads(SOURCE.read_text(encoding="utf-8"))
@@ -23,7 +24,10 @@ for key, name, vendor, effort, color in PICK:
             "provisional": row["attempts"] < 297, "unverified": len(row["unverified"]),
             "substituted": len(row["substituted"]), **{f: row[f] for f in FIELDS}}
     item["suites"] = {s: row["suites"][s] for s in SUITES}
+    if "matched" in row:
+        item["matched"] = row["matched"]
+        item["errors"] = {k: row["statuses"].get(k, 0) for k in ("provider_error", "harness_error")}
     models.append(item)
 OUT.write_text("window.SWEEP=" + json.dumps({"date": date.today().isoformat(), "total": 297,
-               "suites": SUITES, "models": models}, separators=(",", ":")) + ";\n", encoding="utf-8")
+               "suites": SUITES, "models": models[:3], "mistral": models[2:]}, separators=(",", ":")) + ";\n", encoding="utf-8")
 print(OUT)
