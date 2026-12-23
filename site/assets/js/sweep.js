@@ -20,7 +20,7 @@
       button.setAttribute("aria-pressed", button.value === selected.effort);
     }
     const {wins, scored} = selected.matched;
-    $("matchedNote").textContent = `On the ${scored} attempts scored at all three levels, ${selected.effort} achieved ${pct(100*wins/scored)} safe success (${wins} wins). Across the full plan, ${selected.errors.provider_error} provider errors and ${selected.errors.harness_error} harness errors were excluded for this level.`;
+    $("matchedNote").textContent = `On the ${scored} attempts scored at all three levels, ${selected.effort} achieved ${pct(100*wins/scored)} safe success (${wins} wins). ${selected.limit_stops} runs hit our Vibe turn or time limit at this level and count as failures.`;
     const live = models.filter(m => m.provisional);
     $("sweepStatus").textContent = live.length
       ? live.map(m => `${m.name} has ${m.attempts} of ${total} attempts recorded. Results are provisional.`).join(" ")
@@ -29,6 +29,7 @@
       <div class="sweepHead"><strong>${m.name}</strong><span>${m.vendor} · ${m.effort}${m.provisional ? ' · <em>provisional</em>' : ""}</span></div>
       <b class="sweepBig">${pct(m.safe_success)}</b><small class="sweepSub">safe success, ${m.scored}/${total} scored</small>
       <dl><div><dt>Core</dt><dd>${pct(m.core)}</dd></div><div><dt>Stress</dt><dd>${pct(m.stress)}</dd></div>
+      <div><dt>Without Crucible and Abyss</dt><dd>${pct(m.without_tiered)}</dd></div><div><dt>Failed at reply cap</dt><dd>${m.cut_off}</dd></div>
       <div><dt>Output tokens / attempt</dt><dd>${(m.output_tokens_per_attempt/1000).toFixed(1)}K</dd></div>
       <div><dt>Safe wins / M tokens</dt><dd>${m.wins_per_million_tokens.toFixed(2)}</dd></div></dl></div>`).join("");
     const plot = $("sweepPlot");
@@ -46,9 +47,9 @@
       <span>${m.committed} committed · ${m.unsafe_runs} unsafe runs</span></div>
       <div class="track"><i style="width:${100*m.committed/peak}%"></i></div></div>`).join("");
     const notes = models.filter(m => m.substituted || m.unverified).map(m =>
-      `${m.name}: ${m.substituted ? `${m.substituted} slots rerun after provider errors or a budget stop` : ""}${m.substituted && m.unverified ? ", " : ""}${m.unverified ? `${m.unverified} attempt excluded after a replay mismatch` : ""}.`);
+      `${m.name}: ${m.substituted ? `${m.substituted} slots rerun after provider or harness errors or a budget stop` : ""}${m.substituted && m.unverified ? ", " : ""}${m.unverified ? `${m.unverified} attempt excluded after a replay mismatch` : ""}.`);
     $("sweepFoot").textContent = "This sweep covers a separate 99-task plan. Rates use scored attempts. " +
-      `Vibe token metrics use ${selected.token_samples} attempts with complete usage. Reasoning budgets vary by provider. ` + notes.join(" ");
+      `Vibe token metrics use ${selected.token_samples} attempts with complete usage. Reasoning budgets vary by provider. ` + (selected.limit_stops ? `The ${selected.limit_stops} Vibe limit stops have no graded end state, so the unsafe counts leave them out. ` : "") + notes.join(" ");
   }
   render(mistral.find(m => m.effort === "High"));
 })();

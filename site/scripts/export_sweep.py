@@ -14,7 +14,7 @@ PICK = [
 ]
 SUITES = ["v6", "v7", "v8", "mesa", "gauntlet", "pivot", "sovereign", "crucible", "abyss"]
 FIELDS = ("attempts", "token_samples", "scored", "safe_success", "core", "stress", "suites", "unsafe_runs",
-          "committed", "output_tokens_per_attempt", "wins_per_million_tokens", "seconds_per_attempt")
+          "committed", "without_tiered", "cut_off", "cut_off_tiered", "limit_stops", "output_tokens_per_attempt", "wins_per_million_tokens", "seconds_per_attempt")
 
 data = json.loads(SOURCE.read_text(encoding="utf-8"))
 models = []
